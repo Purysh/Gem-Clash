@@ -243,19 +243,32 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   return (
     <div className="screen match">
       {result}
-      <PlayerBar
-        p={opP}
-        active={st.turn_player === 1 - me}
-        cost={st.ability_cost}
-        label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? "" : "НЕ В МЕРЕЖІ"}
-      />
-      <div className="turn-info">
-        <span>
-          <b className="mode-tag">{MODE_NAMES[view.mode] ?? view.mode}</b>{" "}
-          {st.extra_round ? "Додатковий раунд" : `Раунд ${st.round}/${st.rounds}`}
-          {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
-        </span>
-        <span className={`turn ${myTurn ? "mine" : ""}`}>{myTurn ? "Ваш хід" : "Хід суперника"}</span>
+      <div className="duel-head">
+        <PlayerSide p={meP} active={myTurn} cost={st.ability_cost} label="ВИ" />
+        <div className="duel-score">
+          <div className="duel-round">
+            {st.extra_round ? "Дод. раунд" : `Раунд ${st.round}/${st.rounds}`}
+          </div>
+          <div className="duel-pills">
+            <Counter className="pill me" value={meP.score} />
+            <Counter className="pill op" value={opP.score} />
+          </div>
+          <div className="duel-tags">
+            <b className="mode-tag">{MODE_NAMES[view.mode] ?? view.mode}</b>
+            {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
+          </div>
+        </div>
+        <PlayerSide
+          p={opP}
+          active={st.turn_player === 1 - me && !st.finished}
+          cost={st.ability_cost}
+          label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? "" : "НЕ В МЕРЕЖІ"}
+          right
+        />
+      </div>
+      <div className={`turn-strip ${myTurn ? "mine" : ""}`}>
+        <div className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
+        <span className="turn">{myTurn ? "Ваш хід" : "Хід суперника"}</span>
         <span className="moves">
           {Array.from({ length: Math.max(st.moves_per_turn, view.state.moves_left) }, (_, i) => (
             <i key={i} className={i < view.state.moves_left ? "on" : ""} />
@@ -264,18 +277,19 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <span className={`timer ${remaining <= 5 ? "low" : ""}`}>{remaining}с</span>
       </div>
       <div className="board-wrap">
-        <div ref={host} className="board" />
-        {popups.map((p) => (
-          <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
-        ))}
-        {turnBanner && (
-          <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
-            {turnBanner.mine ? "Ваш хід" : "Хід суперника"}
-          </div>
-        )}
-        {toast && <div className="toast">{toast}</div>}
+        <div className="board-box">
+          <div ref={host} className="board" />
+          {popups.map((p) => (
+            <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
+          ))}
+          {turnBanner && (
+            <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
+              {turnBanner.mine ? "Ваш хід" : "Хід суперника"}
+            </div>
+          )}
+          {toast && <div className="toast">{toast}</div>}
+        </div>
       </div>
-      <PlayerBar p={meP} active={myTurn} cost={st.ability_cost} label="ВИ" />
       <div className="actions">
         <button
           className={`btn ability ${abilityReady ? "ready" : ""}`}
@@ -314,18 +328,16 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-function PlayerBar({ p, active, cost, label }: { p: PlayerView; active: boolean; cost: number; label: string }) {
+function PlayerSide({ p, active, cost, label, right }: { p: PlayerView; active: boolean; cost: number; label: string; right?: boolean }) {
   const theme = HERO_THEME[p.hero];
   return (
-    <div className={`player-bar ${active ? "active" : ""}`} style={{ ["--hero" as string]: theme?.color }}>
-      <HeroEmblem hero={p.hero} size={44} />
-      <div className="pb-main">
-        <div className="pb-name">{p.name} {label && <em>{label}</em>}</div>
-        <div className="energy" title={`Енергія ${p.energy}/${cost}`}>
-          {Array.from({ length: cost }, (_, i) => <i key={i} className={i < p.energy ? "on" : ""} />)}
-        </div>
+    <div className={`duel-side ${right ? "right" : ""} ${active ? "active" : ""}`} style={{ ["--hero" as string]: theme?.color }}>
+      <div className="duel-avatar"><HeroEmblem hero={p.hero} size={64} /></div>
+      <div className="pb-name">{p.name}</div>
+      {label && <em className="pb-label">{label}</em>}
+      <div className="energy" title={`Енергія ${p.energy}/${cost}`}>
+        {Array.from({ length: cost }, (_, i) => <i key={i} className={i < p.energy ? "on" : ""} />)}
       </div>
-      <Counter className="pb-score" value={p.score} />
     </div>
   );
 }

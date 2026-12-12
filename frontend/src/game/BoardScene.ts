@@ -50,7 +50,9 @@ const IDLE = [
   { sway: 0.018, swayF: 0.9, br: 0.03, brF: 1.2, bob: 0 },
   { sway: 0.045, swayF: 1.3, br: 0.016, brF: 1.8, bob: 1 },
 ];
-const BODY_OY = 0.32 * TEX * 0.92; // fruit is anchored near its bottom so squashes stay planted
+/** How much of a cell a fruit fills: the 3D sprites carry transparent margins, so 1.0 looked small on phones. */
+const FRUIT_K = 1.24;
+const BODY_OY = 0.32 * TEX * 0.92 * FRUIT_K; // fruit is anchored near its bottom so squashes stay planted
 /** Flesh colour of the chunks that fly out of each fruit, and seed colour (-1: none). */
 const FLESH = [0xfff0c4, 0xb9cc8a, 0xffe04a, 0xff3550, 0xffb048];
 const SEEDS = [0x4a2a12, -1, -1, 0x161010, -1];
@@ -475,7 +477,7 @@ export class BoardScene extends Phaser.Scene {
       const seed = this.add.image(0, 0, "coreseed");
       v.kind = "core";
       v.fruitImg = seed;
-      v.base = 1;
+      v.base = 1.12;
       v.oy = 0;
       v.add([rays, ...v.orbit, seed]);
     } else {
@@ -483,10 +485,10 @@ export class BoardScene extends Phaser.Scene {
       const special = lance ? `lance_${color}` : vortex ? `vortex_${color}` : null;
       const has3d = special && this.textures.exists(`${special}_3d`);
       const [gk, gs] = this.fruitTex(has3d ? special : `gem_${color}`);
-      const body = this.add.image(0, 0, gk).setScale(0.92 * gs);
+      const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
       // apple and plum are small next to a long skewer: let their Lance spill past the cell a little
-      v.base = (has3d ? (lance ? [1.35, 1.1, 1, 1, 1.25][color] : 1) : 0.92) * gs;
+      v.base = (has3d ? (lance ? [1.35, 1.1, 1, 1, 1.25][color] * 1.08 : 1.14) : 0.92 * FRUIT_K) * gs;
       v.fi = color;
       if (has3d) {
         v.kind = lance ? "lance" : "vortex";
@@ -948,7 +950,7 @@ export class BoardScene extends Phaser.Scene {
   private sliceFruit(i: number, x: number, y: number, delay: number) {
     const ang = (Math.random() - 0.5) * 1.1;
     const halves = [this.fruitTex(`half_l_${i}`), this.fruitTex(`half_r_${i}`)].map(([key, s]) =>
-      this.add.image(x, y, key).setScale(0.92 * s),
+      this.add.image(x, y, key).setScale(0.92 * s * FRUIT_K),
     );
     halves.forEach((hv, k) => {
       const dir = k ? 1 : -1;
