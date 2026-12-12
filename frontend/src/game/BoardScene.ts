@@ -4,6 +4,7 @@ import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx } from "../sound";
 import { JUICE, drawDrop, drawFruit, drawHalf, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
+import { FRUIT_SPRITES } from "./fruitSprites";
 
 /*
  * GEM CLASH board — juicy 3D fruit look.
@@ -61,6 +62,22 @@ export class BoardScene extends Phaser.Scene {
 
   private get full() {
     return this.fx === "full";
+  }
+
+  preload() {
+    // 3D-rendered fruit sprites; any that fail to load fall back to the Canvas drawing.
+    const base = `${import.meta.env.BASE_URL}fruits/`;
+    for (const key of FRUIT_SPRITES) if (!this.textures.exists(`${key}_3d`)) this.load.image(`${key}_3d`, `${base}${key}.png`);
+  }
+
+  /** Texture key for a fruit piece and the scale that maps it to the TEX-sized layout. */
+  private fruitTex(key: string): [string, number] {
+    const k3 = `${key}_3d`;
+    if (this.textures.exists(k3)) {
+      const w = this.textures.get(k3).getSourceImage().width || TEX;
+      return [k3, TEX / w];
+    }
+    return [key, 1];
   }
 
   create() {
@@ -292,7 +309,8 @@ export class BoardScene extends Phaser.Scene {
       this.spinners.add(core);
       v.add([rays, core]);
     } else {
-      v.add(this.add.image(0, 0, `gem_${color}`).setScale(0.92));
+      const [gk, gs] = this.fruitTex(`gem_${color}`);
+      v.add(this.add.image(0, 0, gk).setScale(0.92 * gs));
       if (sp === "rh" || sp === "rv") {
         const l = this.add.image(0, 0, "lance").setScale(0.86).setBlendMode("ADD");
         if (sp === "rv") l.setAngle(90);
@@ -655,10 +673,12 @@ export class BoardScene extends Phaser.Scene {
   /** Fruit is cut in two: halves fly apart and drop, juice splats on the board. */
   private sliceFruit(i: number, x: number, y: number, delay: number) {
     const ang = (Math.random() - 0.5) * 1.1;
-    const halves = [this.add.image(x, y, `half_l_${i}`), this.add.image(x, y, `half_r_${i}`)];
+    const halves = [this.fruitTex(`half_l_${i}`), this.fruitTex(`half_r_${i}`)].map(([key, s]) =>
+      this.add.image(x, y, key).setScale(0.92 * s),
+    );
     halves.forEach((hv, k) => {
       const dir = k ? 1 : -1;
-      hv.setDepth(6).setScale(0.92).setRotation(ang);
+      hv.setDepth(6).setRotation(ang);
       const dx = Math.cos(ang) * dir * (this.full ? 38 : 24);
       const dy = Math.sin(ang) * dir * 20;
       this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
