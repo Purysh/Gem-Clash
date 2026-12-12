@@ -58,7 +58,7 @@ const IDLE = [
   { sway: 0.045, swayF: 1.3, br: 0.016, brF: 1.8, bob: 1 },
 ];
 /** How much of a cell a fruit fills: the 3D sprites carry transparent margins, so 1.0 looked small on phones. */
-const FRUIT_K = 1.24;
+const FRUIT_K = 1.15; // owner's reference: fruit sits inside its tile with a little air around it
 const BODY_OY = 0.32 * TEX * 0.92 * FRUIT_K; // fruit is anchored near its bottom so squashes stay planted
 /** Flesh colour of the chunks that fly out of each fruit, and seed colour (-1: none). */
 /** Where each leaf / crown layer is attached to its fruit (fraction of the sprite): it flutters around this point. */
@@ -117,9 +117,8 @@ export class BoardScene extends Phaser.Scene {
     // 3D-rendered fruit sprites; any that fail to load fall back to the Canvas drawing.
     const base = `${import.meta.env.BASE_URL}fruits/`;
     for (const key of FRUIT_SPRITES) if (!this.textures.exists(`${key}_3d`)) this.load.image(`${key}_3d`, `${base}${key}.png`);
-    // live light: matte fruit (painted gloss taken out) + 24 highlight / shadow frames, one per light direction
+    // live light: 24 highlight / shadow frames, one per light direction
     for (let i = 0; i < 5; i++) {
-      if (!this.textures.exists(`matte_${i}_3d`)) this.load.image(`matte_${i}_3d`, `${base}matte_${i}.png`);
       for (const k of ["lit", "shd"])
         if (!this.textures.exists(`${k}_${i}_3d`)) this.load.spritesheet(`${k}_${i}_3d`, `${base}${k}_${i}.png`, { frameWidth: 256, frameHeight: 256 });
     }
@@ -258,7 +257,7 @@ export class BoardScene extends Phaser.Scene {
           if (ex) az += 40 * Math.sin(t * 2.2);
           if (v.turnAt !== undefined) az += 360 * Math.min(1, Math.max(0, (this.clock - v.turnAt) / 760));
           const f = ((Math.round(az / 15) % 24) + 24) % 24;
-          const a = Math.min(1, 0.82 + (v.lift ?? 0) * 0.015 + Math.max(0, (v.oy ?? 0) - y) * 0.01);
+          const a = Math.min(0.6, 0.22 + (v.lift ?? 0) * 0.02 + Math.max(0, (v.oy ?? 0) - y) * 0.012);
           for (const o of [v.lit, v.shd]) {
             if (o.frame.name !== String(f)) o.setFrame(f);
             o.setScale(sx, sy).setRotation(rot).setPosition(b.x, y);
@@ -306,7 +305,7 @@ export class BoardScene extends Phaser.Scene {
         if (!v?.fruitImg) continue;
         if (v.jel) { this.tweens.killTweensOf(v.jel); v.jel.sx = v.jel.sy = 1; }
         v.fruitImg.setScale(v.base ?? 1).setRotation(v.baseRot ?? 0).setY(v.oy ?? 0);
-        for (const o of [v.lit, v.shd]) o?.setFrame(LIGHT_FRAME).setScale(v.base ?? 1).setRotation(0).setY(v.oy ?? 0).setAlpha(0.82);
+        for (const o of [v.lit, v.shd]) o?.setFrame(LIGHT_FRAME).setScale(v.base ?? 1).setRotation(0).setY(v.oy ?? 0).setAlpha(0.22);
       }
     this.applyAmbient();
     this.onFxChange(fx);
@@ -409,10 +408,13 @@ export class BoardScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(0);
     for (let r = 0; r < this.n; r++)
       for (let c = 0; c < this.n; c++) {
-        // dark violet checkerboard: bright fruit pops against it
-        g.fillStyle((r + c) % 2 ? 0x2b1a6e : 0x22145a, 1);
-        g.fillRect(c * CELL, r * CELL, CELL, CELL);
-        g.fillStyle(0xffffff, 0.05).fillRect(c * CELL, r * CELL, CELL, 4);
+        // owner's reference (2026-12-12): every cell is its own rounded violet tile with a soft rim and a gap
+        const x = c * CELL + 3, y = r * CELL + 3, w = CELL - 6, rad = 14;
+        g.fillStyle(0x0d0822, 0.6).fillRoundedRect(x, y + 2, w, w, rad);
+        g.fillStyle(0x221b46, 1).fillRoundedRect(x, y, w, w, rad);
+        g.fillStyle(0x282050, 1).fillRoundedRect(x + 2, y + 2, w - 4, w * 0.5, { tl: rad - 2, tr: rad - 2, bl: 6, br: 6 });
+        g.fillStyle(0x221b46, 1).fillRoundedRect(x + 2, y + w * 0.32, w - 4, w * 0.66, rad - 2);
+        g.lineStyle(2, 0x41357a, 0.5).strokeRoundedRect(x + 1, y + 1, w - 2, w - 2, rad - 1);
       }
   }
 
@@ -546,8 +548,8 @@ export class BoardScene extends Phaser.Scene {
       const bomb3 = vortex && this.textures.exists(`bomb3_${color}_3d`);
       const bombArt = vortex && (bomb3 || this.textures.exists(`vortex_${color}_3d`));
       const layered = !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
-      const lit = !lance && !vortex && this.textures.exists(`lit_${color}_3d`) && this.textures.exists(`matte_${color}_3d`);
-      const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : lit ? `matte_${color}` : layered ? `body_${color}` : `gem_${color}`);
+      const lit = !lance && !vortex && this.textures.exists(`lit_${color}_3d`);
+      const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : layered ? `body_${color}` : `gem_${color}`);
       const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
       v.fi = color;
@@ -573,7 +575,8 @@ export class BoardScene extends Phaser.Scene {
       v.lit = v.shd = undefined;
       if (lit) {
         // the light is drawn, not painted: a shadow and a highlight that slide over the fruit as it moves
-        v.shd = this.add.image(0, v.oy, `shd_${color}_3d`, LIGHT_FRAME).setOrigin(body.originX, body.originY).setScale(body.scaleX);
+        // painted art stays as the owner drew it; the live highlight only shimmers on top, no extra shadow
+        v.shd = this.add.image(0, v.oy, `shd_${color}_3d`, LIGHT_FRAME).setOrigin(body.originX, body.originY).setScale(body.scaleX).setVisible(false);
         v.lit = this.add.image(0, v.oy, `lit_${color}_3d`, LIGHT_FRAME).setOrigin(body.originX, body.originY).setScale(body.scaleX).setBlendMode("ADD");
         v.add([v.shd, v.lit]);
       }

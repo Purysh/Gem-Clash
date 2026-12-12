@@ -97,9 +97,12 @@ def matte(rgba):
 def main():
     for i in range(5):
         name, rgba = load(i)
+        # the cleaned sprite (crumbs and pin-holes from the leaf cut removed) is the one the game shows
+        Image.fromarray((rgba * 255).round().astype(np.uint8)).save(os.path.join(FR, name), optimize=True)
         n, a = normals(rgba)
         m, _ = matte(rgba)
-        Image.fromarray((m * 255).round().astype(np.uint8)).save(os.path.join(FR, f"matte_{i}.png"), optimize=True)
+        if os.environ.get("MATTE"):  # optional: the fruit with its painted gloss taken out (not used in the game now)
+            Image.fromarray((m * 255).round().astype(np.uint8)).save(os.path.join(FR, f"matte_{i}.png"), optimize=True)
         rows = N_FRAMES // COLS
         lit = np.zeros((rows * SZ, COLS * SZ, 4), np.float32)
         shd = np.zeros_like(lit)
