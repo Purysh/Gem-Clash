@@ -38,7 +38,7 @@ type PieceView = Phaser.GameObjects.Container & {
   leafOff?: [number, number]; // leaf pivot relative to the body origin, in texture px
   lit?: Phaser.GameObjects.Image; // live highlight (ADD), frame = light direction, see make-fruit-light.py
   shd?: Phaser.GameObjects.Image; // matching shadow on the side away from the light
-  spin3d?: boolean; // body is a 24-frame 3D turntable (watermelon trial): the idle turn is a real 360 spin
+  spin3d?: boolean; // body is a 24-frame 3D turntable: the idle turn is a real 360 spin
   kind?: "fruit" | "lance" | "vortex" | "core";
   oy?: number; // rest y of the fruit image inside the cell
   baseRot?: number; // a vertical Lance is the horizontal one turned 90 degrees
@@ -118,13 +118,9 @@ export class BoardScene extends Phaser.Scene {
     // 3D-rendered fruit sprites; any that fail to load fall back to the Canvas drawing.
     const base = `${import.meta.env.BASE_URL}fruits/`;
     for (const key of FRUIT_SPRITES) if (!this.textures.exists(`${key}_3d`)) this.load.image(`${key}_3d`, `${base}${key}.png`);
-    // trial: real 3D watermelon, 24 turntable frames (scripts/melon3d-sheet.py)
-    if (!this.textures.exists("melon3d_3d")) this.load.spritesheet("melon3d_3d", `${base}melon3d.png`, { frameWidth: 256, frameHeight: 256 });
-    // live light: 24 highlight / shadow frames, one per light direction
-    for (let i = 0; i < 5; i++) {
-      for (const k of ["lit", "shd"])
-        if (!this.textures.exists(`${k}_${i}_3d`)) this.load.spritesheet(`${k}_${i}_3d`, `${base}${k}_${i}.png`, { frameWidth: 256, frameHeight: 256 });
-    }
+    // 3D fruit: 24-frame turntable per fruit (scripts/fruit3d/build.py); frame 0 is the fruit at rest
+    for (let i = 0; i < 5; i++)
+      if (!this.textures.exists(`f3d_${i}_3d`)) this.load.spritesheet(`f3d_${i}_3d`, `${base}f3d_${i}.webp`, { frameWidth: 256, frameHeight: 256 });
   }
 
   /** Texture key for a fruit piece and the scale that maps it to the TEX-sized layout. */
@@ -556,12 +552,12 @@ export class BoardScene extends Phaser.Scene {
       const rocket = lance && this.textures.exists(`rocket_${color}_3d`);
       const bomb3 = vortex && this.textures.exists(`bomb3_${color}_3d`);
       const bombArt = vortex && (bomb3 || this.textures.exists(`vortex_${color}_3d`));
-      const layered = !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
-      const melon3d = !lance && !vortex && color === 3 && this.textures.exists("melon3d_3d");
-      const lit = !melon3d && !lance && !vortex && this.textures.exists(`lit_${color}_3d`);
+      const f3d = !lance && !vortex && this.textures.exists(`f3d_${color}_3d`);
+      const layered = !f3d && !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
+      const lit = !f3d && !lance && !vortex && this.textures.exists(`lit_${color}_3d`);
       const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : layered ? `body_${color}` : `gem_${color}`);
-      const body = melon3d ? this.add.image(0, 0, "melon3d_3d", 0) : this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
-      v.spin3d = melon3d;
+      const body = (f3d ? this.add.image(0, 0, `f3d_${color}_3d`, 0) : this.add.image(0, 0, gk)).setScale(0.92 * gs * FRUIT_K);
+      v.spin3d = f3d;
       v.fruitImg = body;
       v.fi = color;
       if (rocket) {
@@ -1090,6 +1086,8 @@ export class BoardScene extends Phaser.Scene {
       return this.add.image(x, y, k).setScale(sc * s).setDepth(6);
     };
     const fly = this.full ? 1 : 0.55;
+    // the blade goes through first: the pieces hold together for a beat and slide a little along the cut
+    if (this.full && mode !== "x") delay += 70;
     if (mode === "x") {
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy], k) => {
         const q = img(`q${k}_${i}`);
@@ -1102,6 +1100,7 @@ export class BoardScene extends Phaser.Scene {
     } else if (mode === "h") {
       const top = img(`half_t_${i}`), bot = img(`half_b_${i}`);
       const side = Math.random() < 0.5 ? -1 : 1;
+      if (this.full) this.tweens.add({ targets: top, x: x + side * 5, duration: 70, delay: delay - 70, ease: "Quad.easeOut" });
       // the top half pops up off the blade and tumbles away
       this.tweens.add({ targets: top, x: x + side * 26 * fly, duration: 620, delay, ease: "Linear" });
       this.tweens.add({ targets: top, y: y - 34 * fly, duration: 220, delay, ease: "Quad.easeOut",
@@ -1116,6 +1115,7 @@ export class BoardScene extends Phaser.Scene {
       [img(`half_l_${i}`), img(`half_r_${i}`)].forEach((hv, k) => {
         const dir = k ? 1 : -1;
         hv.setRotation(ang);
+        if (this.full) this.tweens.add({ targets: hv, y: y + (k ? 4 : -4), duration: 70, delay: delay - 70, ease: "Quad.easeOut" });
         const dx = Math.cos(ang) * dir * (this.full ? HALF_FLY[i] : 24);
         const dy = Math.sin(ang) * dir * 20;
         this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
