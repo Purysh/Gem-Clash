@@ -131,7 +131,11 @@ def test_ranked_match_between_two_players(client):
         final = play_turns(ws, {s1["you"]: s1, s2["you"]: s2}, mid, seqs)
         r0, r1 = final[0]["rewards"], final[1]["rewards"]
         winner = final[0]["state"]["winner"]
-        assert winner in (0, 1)
+        if winner is None:
+            # a rare draw after the extra round (seeds are random): both sides see a draw, nobody gains trophies
+            assert r0["outcome"] == r1["outcome"] == "draw"
+            assert r0["granted"].get("trophies", 0) == 0 == r1["granted"].get("trophies", 0)
+            return
         w, l = (r0, r1) if winner == 0 else (r1, r0)
         assert w["outcome"] == "win" and w["granted"] == {"coins": 160, "xp": 50, "trophies": 25}  # 80 + first-win-of-day 80
         assert w["bonus"]["streak"] == 1 and w["bonus"]["daily_wins"] == 1 and w["bonus"]["daily_coins"] == 80
