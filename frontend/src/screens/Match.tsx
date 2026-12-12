@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from "react";
+import type Phaser from "phaser";
+import type { GameSocket, HeroInfo, MatchView, PlayerView } from "../api";
+import { BoardScene, createBoardGame } from "../game/BoardScene";
+import { HERO_THEME, HeroEmblem } from "../heroes";
+import { haptic, setClosingConfirmation } from "../telegram";
+import { sfx } from "../sound";
+
+const ERR_TEXT: Record<string, string> = {
+  invalid_move: "Такий хід не створює збігу",
+  not_your_turn: "Зараз хід суперника",
+  not_enough_energy: "Недостатньо енергії",
+  ability_already_used: "Здібність уже використана в цій черзі",
+  match_finished: "Матч завершено",
+  rate_limited: "Забагато дій, зачекайте",
+};
+
+type Props = {
+  initial: MatchView;
+  sock: GameSocket;
+  heroes: HeroInfo[];
+  onExit: () => void;
+  onRematch: () => void;
+};
+
+export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<BoardScene | null>(null);
+  const [view, setView] = useState<MatchView>(initial);
+  const [shown, setShown] = useState<MatchView>(initial); // HUD trails the animation
+  const [toast, setToast] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number }[]>([]);
+  const offset = useRef(initial.server_time_ms - Date.now());
+  const me = view.you;
+
+  // ------------------------------------------------------------ phaser
+  useEffect(() => {
+    const scene = new BoardScene();
+    sceneRef.current = scene;
+    let game: Phaser.Game | null = null;
+    scene.onReady = () => {
+      scene.setBoard(initial.state.board);
+      scene.interactive = canMove(initial);
+    };
+    scene.onSwap = (a, b) => {
+      if (!sock.command({ t: "match.swap", match_id: initial.match_id, a, b })) {
+        scene.revertPending();
+        showToast("Немає з'єднання");
+      }
+    };
+    if (host.current) game = createBoardGame(host.current, scene);
+    setClosingConfirmation(true);
+    return () => {
+      setClosingConfirmation(false);
+      game?.destroy(true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ------------------------------------------------------------ socket
+  useEffect(() => {
+    let pid = 0;
+    const off = sock.on((msg) => {
+      if (msg.match_id && msg.match_id !== initial.match_id) return;
+      const scene = sceneRef.current;
+      if (msg.t === "match.event") {
+        offset.current = msg.server_time_ms - Date.now();
+        setView(msg);
+        const ev = msg.event;
+        const mine = ev.player === msg.you;
+        if (scene) {
+          scene.interactive = false;
+          void scene
+            .playEvent(ev, mine, (n, x, y) => {
+              const id = ++pid;
+              setPopups((p) => [...p, { id, text: `+${n * 10}`, x, y }]);
+              window.setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 900);
+            })
+            .then(() => {
+              setShown(msg);
+              scene.interactive = canMove(msg) && !scene.isBusy;
+              if (msg.state.finished) (msg.rewards?.outcome === "win" ? sfx.win : sfx.lose)();
+            });
+        }
+        if (ev.extra_move) showToast("Додатковий хід!");
+        if (ev.type === "timeout" && mine) showToast("Час вичерпано");
+      } else if (msg.t === "match.state") {
+        // resync after reconnect: authoritative snapshot replaces everything
+        offset.current = msg.server_time_ms - Date.now();
+        sock.syncSeq(msg.last_seq);
+        setView(msg);
+        setShown(msg);
+        scene?.enqueue(async () => scene.setBoard(msg.state.board));
+        if (scene) scene.interactive = canMove(msg);
+      } else if (msg.t === "error" && msg.code) {
+        if (["invalid_move", "not_your_turn", "bad_cells"].includes(msg.code)) {
+          scene?.revertPending();
+          sock.send({ t: "match.resync", match_id: initial.match_id });
+        }
+        showToast(ERR_TEXT[msg.code] ?? "Помилка: " + msg.code);
+        haptic("error");
+      } else if (msg.t === "hello") {
+        sock.send({ t: "match.resync", match_id: initial.match_id });
+      }
+    });
+    const tick = window.setInterval(() => setNow(Date.now()), 250);
+    return () => {
+      off();
+      window.clearInterval(tick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // test hook for the E2E script (dev builds only, stripped from production)
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { __maView: view, __maScene: sceneRef.current });
+  }, [view]);
+
+  function canMove(v: MatchView) {
+    return !v.state.finished && v.state.turn_player === v.you;
+  }
+
+  function showToast(t: string) {
+    setToast(t);
+    window.setTimeout(() => setToast((cur) => (cur === t ? null : cur)), 1600);
+  }
+
+  const st = shown.state;
+  const remaining = Math.min(view.state.turn_seconds, Math.max(0, Math.ceil((view.deadline_ms - (now + offset.current)) / 1000)));
+  const myTurn = view.state.turn_player === me && !view.state.finished;
+  const meP = shown.players[me];
+  const opP = shown.players[1 - me];
+  const abilityReady =
+    myTurn && !view.state.ability_used && view.players[me].energy >= view.state.ability_cost;
+  const heroInfo = (id: string) => heroes.find((h) => h.id === id);
+
+  let result = null;
+  if (shown.state.finished) {
+    const r = shown.rewards;
+    const outcome = r?.outcome ?? (st.winner === null ? "draw" : st.winner === me ? "win" : "loss");
+    result = (
+      <div className={`result-overlay ${outcome}`}>
+        <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
+        <div className="result-score">
+          <div><HeroEmblem hero={meP.hero} size={72} /><b>{meP.score}</b><span>{meP.name}</span></div>
+          <div className="vs">:</div>
+          <div><HeroEmblem hero={opP.hero} size={72} /><b>{opP.score}</b><span>{opP.name}</span></div>
+        </div>
+        {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
+        <div className="rewards">
+          {r && Object.entries(r.granted).map(([k, v]) => (
+            <span key={k} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
+              {v > 0 ? "+" : ""}{v} {k === "xp" ? "XP" : ""}
+            </span>
+          ))}
+        </div>
+        <div className="row">
+          <button className="btn primary" onClick={onRematch}>Реванш</button>
+          <button className="btn" onClick={onExit}>На головну</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="screen match">
+      {result}
+      <PlayerBar p={opP} active={st.turn_player === 1 - me} cost={st.ability_cost} label={opP.is_bot ? "БОТ" : ""} />
+      <div className="turn-info">
+        <span>{st.extra_round ? "Додатковий раунд" : `Раунд ${st.round}/${st.rounds}`}</span>
+        <span className={`turn ${myTurn ? "mine" : ""}`}>{myTurn ? "Ваш хід" : "Хід суперника"}</span>
+        <span className="moves">
+          {Array.from({ length: Math.max(st.moves_per_turn, view.state.moves_left) }, (_, i) => (
+            <i key={i} className={i < view.state.moves_left ? "on" : ""} />
+          ))}
+        </span>
+        <span className={`timer ${remaining <= 5 ? "low" : ""}`}>{remaining}с</span>
+      </div>
+      <div className="board-wrap">
+        <div ref={host} className="board" />
+        {popups.map((p) => (
+          <div key={p.id} className="popup" style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
+        ))}
+        {toast && <div className="toast">{toast}</div>}
+      </div>
+      <PlayerBar p={meP} active={myTurn} cost={st.ability_cost} label="ВИ" />
+      <div className="actions">
+        <button
+          className={`btn ability ${abilityReady ? "ready" : ""}`}
+          disabled={!abilityReady || !!sceneRef.current?.isBusy}
+          style={{ ["--hero" as string]: HERO_THEME[meP.hero]?.color }}
+          onClick={() => {
+            haptic("big");
+            sock.command({ t: "match.ability", match_id: view.match_id });
+          }}
+        >
+          {heroInfo(meP.hero)?.ability_name ?? "Здібність"}
+        </button>
+        <button className="btn ghost" onClick={() => setConfirmQuit(true)}>Здатися</button>
+      </div>
+      {confirmQuit && (
+        <div className="modal-bg">
+          <div className="modal">
+            <h2>Здатися?</h2>
+            <p>Матч буде зараховано як поразку.</p>
+            <div className="row">
+              <button className="btn" onClick={() => setConfirmQuit(false)}>Грати далі</button>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  setConfirmQuit(false);
+                  sock.command({ t: "match.forfeit", match_id: view.match_id });
+                }}
+              >
+                Здатися
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlayerBar({ p, active, cost, label }: { p: PlayerView; active: boolean; cost: number; label: string }) {
+  const theme = HERO_THEME[p.hero];
+  return (
+    <div className={`player-bar ${active ? "active" : ""}`} style={{ ["--hero" as string]: theme?.color }}>
+      <HeroEmblem hero={p.hero} size={44} />
+      <div className="pb-main">
+        <div className="pb-name">{p.name} {label && <em>{label}</em>}</div>
+        <div className="energy" title={`Енергія ${p.energy}/${cost}`}>
+          {Array.from({ length: cost }, (_, i) => <i key={i} className={i < p.energy ? "on" : ""} />)}
+        </div>
+      </div>
+      <div className="pb-score">{p.score}</div>
+    </div>
+  );
+}

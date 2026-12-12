@@ -1,0 +1,265 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from engine import DEFAULT_RULES, CommandError, HEROES
+from engine.match import ENGINE_VERSION
+
+from .config import Settings, get_settings
+from .db import Database, HeroOwnership, MatchRecord, User, utcnow
+from .economy import ECONOMY_VERSION, REWARDS, STARTER_HEROES, STARTING_BALANCE, level_from_xp
+from .ledger import apply_delta
+from .matches import MatchService
+from .security import AuthError, ReplayGuard, TokenBucket, issue_token, read_token, validate_init_data
+
+log = logging.getLogger("match_arena")
+
+
+class TelegramAuth(BaseModel):
+    init_data: str = Field(max_length=8192)
+
+
+class DevAuth(BaseModel):
+    telegram_id: int = Field(ge=1, le=10**12)
+    first_name: str = Field(default="Dev", max_length=64)
+
+
+class Prefs(BaseModel):
+    selected_hero: str | None = None
+    tutorial_done: bool | None = None
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    db = Database(settings.database_url)
+    service = MatchService(db, bot_think_ms=settings.bot_think_ms)
+    guard = ReplayGuard(settings.init_data_max_reuse, settings.init_data_max_age_seconds)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if settings.env in ("development", "test"):
+            await db.create_all()  # production uses Alembic migrations
+        await service.start()
+        yield
+        await service.stop()
+        await db.dispose()
+
+    app = FastAPI(title="MATCH ARENA API", version=ENGINE_VERSION, lifespan=lifespan)
+    app.state.settings, app.state.db, app.state.service = settings, db, service
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    # ----------------------------------------------------------------- helpers
+    async def upsert_user(tg: dict) -> User:
+        async with db.sessions() as s:
+            async with s.begin():
+                user = await s.scalar(select(User).where(User.telegram_id == int(tg["id"])))
+                if user is None:
+                    user = User(telegram_id=int(tg["id"]), coins=0, crystals=0, xp=0, trophies=0)
+                    s.add(user)
+                    await s.flush()
+                    for cur, amount in STARTING_BALANCE.items():
+                        await apply_delta(s, user, cur, amount, "starting_balance", "", f"start:{user.id}:{cur}")
+                    for h in STARTER_HEROES:
+                        s.add(HeroOwnership(user_id=user.id, hero_id=h, source="starter"))
+                user.username = (tg.get("username") or None)
+                user.first_name = str(tg.get("first_name") or "")[:128]
+                user.language = str(tg.get("language_code") or "uk")[:8]
+                user.last_seen_at = utcnow()
+            return user
+
+    def session_response(user: User) -> dict:
+        token, exp = issue_token(user.id, settings.session_secret, settings.session_ttl_seconds)
+        return {"token": token, "expires_at": exp}
+
+    async def current_user(authorization: str = Header(default="")) -> User:
+        if not authorization.startswith("Bearer "):
+            raise HTTPException(401, "no_token")
+        try:
+            sess = read_token(authorization[7:], settings.session_secret)
+        except AuthError as e:
+            raise HTTPException(401, e.code)
+        async with db.sessions() as s:
+            user = await s.get(User, sess.user_id)
+        if user is None or user.banned:
+            raise HTTPException(403, "forbidden")
+        return user
+
+    # ------------------------------------------------------------------ routes
+
+
+    @app.get("/api/health")
+    async def health():
+        return {"ok": True, "engine": ENGINE_VERSION, "rules": DEFAULT_RULES.version}
+
+    @app.post("/api/auth/telegram")
+    async def auth_telegram(body: TelegramAuth):
+        try:
+            data = validate_init_data(body.init_data, settings.bot_token, settings.init_data_max_age_seconds)
+            guard.check(data["hash"])
+        except AuthError as e:
+            raise HTTPException(401, e.code)
+        user = await upsert_user(data["user"])
+        if user.banned:
+            raise HTTPException(403, "banned")
+        return session_response(user)
+
+    @app.post("/api/auth/dev")
+    async def auth_dev(body: DevAuth):
+        if not settings.dev_auth or settings.env == "production":
+            raise HTTPException(404, "not_found")
+        user = await upsert_user({"id": body.telegram_id, "first_name": body.first_name})
+        return session_response(user)
+
+    @app.post("/api/auth/refresh")
+    async def refresh(user: User = Depends(current_user)):
+        return session_response(user)
+
+    @app.get("/api/me")
+    async def me(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            owned = (await s.scalars(select(HeroOwnership.hero_id).where(HeroOwnership.user_id == user.id))).all()
+        level, into, need = level_from_xp(user.xp)
+        active = service.active_match_for(user.id)
+        return {
+            "id": user.id, "first_name": user.first_name, "username": user.username,
+            "coins": user.coins, "crystals": user.crystals, "xp": user.xp, "trophies": user.trophies,
+            "level": level, "level_xp": into, "level_xp_needed": need,
+            "heroes": sorted(owned), "selected_hero": user.selected_hero,
+            "tutorial_done": user.tutorial_done,
+            "active_match_id": active.id if active else None,
+        }
+
+
+    @app.post("/api/me/prefs")
+    async def set_prefs(body: Prefs, user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            async with s.begin():
+                u = await s.get(User, user.id)
+                if body.selected_hero is not None:
+                    owned = await s.scalar(select(HeroOwnership).where(
+                        HeroOwnership.user_id == u.id, HeroOwnership.hero_id == body.selected_hero))
+                    if owned is None:
+                        raise HTTPException(400, "hero_not_owned")
+                    u.selected_hero = body.selected_hero
+                if body.tutorial_done is not None:
+                    u.tutorial_done = u.tutorial_done or body.tutorial_done
+        return {"ok": True}
+
+    @app.get("/api/config")
+    async def public_config():
+        return {
+            "rules": DEFAULT_RULES.to_dict(),
+            "economy_version": ECONOMY_VERSION,
+            "rewards": REWARDS,
+            "heroes": [
+                {"id": h.id, "name": h.name, "color": h.color, "ability": h.ability,
+                 "ability_name": h.ability_name, "description": h.description}
+                for h in HEROES.values()
+            ],
+        }
+
+    @app.get("/api/matches/{match_id}/replay")
+    async def match_replay(match_id: str, user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            rec = await s.get(MatchRecord, match_id)
+        if rec is None or user.id not in rec.player_user_ids:
+            raise HTTPException(404, "not_found")
+        return {
+            "id": rec.id, "mode": rec.mode, "status": rec.status, "engine_version": rec.engine_version,
+            "rules": rec.rules, "rules_digest": rec.rules_digest, "seed": rec.seed, "heroes": rec.heroes,
+            "commands": rec.commands, "scores": rec.scores, "winner_seat": rec.winner_seat,
+            "end_reason": rec.end_reason, "final_hash": rec.final_hash,
+        }
+
+    # --------------------------------------------------------------- websocket
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket):
+        await ws.accept()
+        bucket = TokenBucket(settings.ws_rate_per_second, settings.ws_rate_burst)
+        try:
+            first = await asyncio.wait_for(ws.receive_text(), timeout=10)
+            msg = json.loads(first)
+            sess = read_token(str(msg.get("token", "")), settings.session_secret)
+            if msg.get("t") != "auth":
+                raise AuthError("expected_auth")
+        except (asyncio.TimeoutError, ValueError, AuthError, WebSocketDisconnect) as e:
+            code = getattr(e, "code", "auth_failed")
+            try:
+                await ws.send_json({"t": "error", "code": code if isinstance(code, str) else "auth_failed"})
+                await ws.close(code=4401)
+            except Exception:
+                pass
+            return
+        async with db.sessions() as s:
+            user = await s.get(User, sess.user_id)
+        if user is None or user.banned:
+            await ws.close(code=4403)
+            return
+
+        send_lock = asyncio.Lock()
+
+        async def send(payload: dict) -> None:
+            async with send_lock:
+                await ws.send_json(payload)
+
+        service.subscribe(user.id, send)
+        active = service.active_match_for(user.id)
+        await send({"t": "hello", "user_id": user.id, "active_match_id": active.id if active else None,
+                    "token_expires_at": sess.exp})
+        try:
+            while True:
+                raw = await ws.receive_text()
+                if len(raw) > settings.ws_max_message_bytes:
+                    await send({"t": "error", "code": "too_large"})
+                    continue
+                if not bucket.take():
+                    await send({"t": "error", "code": "rate_limited"})
+                    continue
+                try:
+                    msg = json.loads(raw)
+                    if not isinstance(msg, dict):
+                        raise ValueError
+                except ValueError:
+                    await send({"t": "error", "code": "bad_json"})
+                    continue
+                t = msg.get("t")
+                ref = msg.get("seq") or msg.get("req")
+                try:
+                    if t == "ping":
+                        await send({"t": "pong", "server_time_ms": int(service.clock() * 1000)})
+                    elif t == "training.start":
+                        async with db.sessions() as s:
+                            u = await s.get(User, user.id)
+                        lm = await service.start_training(u, str(msg.get("hero", u.selected_hero)),
+                                                          str(msg.get("difficulty", "normal")))
+                        await send(service.snapshot_for(user.id, lm.id))
+                    elif t == "match.resync":
+                        await send(service.snapshot_for(user.id, str(msg.get("match_id", ""))))
+                    elif t in ("match.swap", "match.ability", "match.forfeit"):
+                        await send(await service.client_command(user.id, msg))
+                    else:
+                        await send({"t": "error", "code": "unknown_type", "ref": ref})
+                except CommandError as e:
+                    await send({"t": "error", "code": e.code, "ref": ref})
+        except WebSocketDisconnect:
+            pass
+        finally:
+            service.unsubscribe(user.id, send)
+
+    return app
+
+
+app = create_app()  # uvicorn app.main:app

@@ -1,0 +1,195 @@
+"""Integration tests: HTTP auth, profile, and a full training match over WebSocket."""
+import asyncio
+import json
+import os
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.db import Base, Database
+from app.main import create_app
+from app.security import sign_init_data
+from engine import DEFAULT_RULES, replay
+from engine.rules import Rules
+
+BOT = "123456:TEST-token"
+
+
+def _db_url(tmp_path):
+    """TEST_DATABASE_URL=postgresql+asyncpg://... runs the suite on PostgreSQL."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        return f"sqlite+aiosqlite:///{tmp_path}/t.db"
+
+    async def reset():
+        db = Database(url)
+        async with db.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+        await db.dispose()
+
+    asyncio.run(reset())
+    return url
+
+
+@pytest.fixture
+def client(tmp_path):
+    s = Settings(env="test", bot_token=BOT, database_url=_db_url(tmp_path),
+                 session_secret="t" * 40, dev_auth=True, bot_think_ms=0, init_data_max_reuse=3)
+    with TestClient(create_app(s)) as c:
+        yield c
+
+
+def login(c, tg_id=1001):
+    r = c.post("/api/auth/dev", json={"telegram_id": tg_id, "first_name": "Тест"})
+    assert r.status_code == 200
+    return r.json()["token"]
+
+
+def H(tok):
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def test_telegram_auth_and_profile(client):
+    init = sign_init_data({"auth_date": str(int(time.time())),
+                           "user": json.dumps({"id": 42, "first_name": "Ann"})}, BOT)
+    r = client.post("/api/auth/telegram", json={"init_data": init})
+    assert r.status_code == 200
+    me = client.get("/api/me", headers=H(r.json()["token"])).json()
+    assert me["first_name"] == "Ann" and me["coins"] == 200 and me["level"] == 1
+    assert me["heroes"] == ["frost", "inferno", "volt"]
+    # a second login must not grant the starting balance again
+    r2 = client.post("/api/auth/telegram", json={"init_data": init})
+    assert client.get("/api/me", headers=H(r2.json()["token"])).json()["coins"] == 200
+    client.post("/api/auth/telegram", json={"init_data": init})
+    assert client.post("/api/auth/telegram", json={"init_data": init}).status_code == 401  # reuse cap
+
+
+def test_bad_auth(client):
+    assert client.post("/api/auth/telegram", json={"init_data": "user=1&hash=00"}).status_code == 401
+    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/me", headers=H("x.y")).status_code == 401
+
+
+def test_prefs_require_owned_hero(client):
+    tok = login(client)
+    assert client.post("/api/me/prefs", json={"selected_hero": "king"}, headers=H(tok)).status_code == 400
+    assert client.post("/api/me/prefs", json={"selected_hero": "volt"}, headers=H(tok)).status_code == 200
+    assert client.get("/api/me", headers=H(tok)).json()["selected_hero"] == "volt"
+
+
+def recv_until(ws, pred, limit=400):
+    for _ in range(limit):
+        m = ws.receive_json()
+        if pred(m):
+            return m
+    raise AssertionError("message not received")
+
+
+def test_ws_rejects_bad_token(client):
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": "nope"})
+        assert ws.receive_json()["t"] == "error"
+
+
+def test_full_training_match_over_websocket(client):
+    tok = login(client)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": tok})
+        assert ws.receive_json()["t"] == "hello"
+        ws.send_json({"t": "training.start", "hero": "king", "difficulty": "easy", "req": 1})
+        assert ws.receive_json()["code"] == "hero_not_owned"
+        ws.send_json({"t": "training.start", "hero": "inferno", "difficulty": "easy", "req": 2})
+        st = recv_until(ws, lambda m: m["t"] == "match.state")
+        mid, me = st["match_id"], st["you"]
+        assert st["players"][1]["is_bot"] is True
+        seq = 0
+        last = st
+        bad_tested = dup_tested = False
+        while not last["state"]["finished"]:
+            if last["state"]["turn_player"] == me:
+                from engine.board import Board
+                b = Board.from_snapshot(DEFAULT_RULES, last["state"]["board"])
+                if not bad_tested:
+                    seq += 1
+                    ws.send_json({"t": "match.swap", "match_id": mid, "a": [0, 0], "b": [5, 5], "seq": seq})
+                    assert recv_until(ws, lambda m: m["t"] == "error")["code"] == "invalid_move"
+                    bad_tested = True
+                a, c = b.valid_moves()[0]
+                seq += 1
+                ws.send_json({"t": "match.swap", "match_id": mid, "a": list(a), "b": list(c), "seq": seq})
+                last = recv_until(ws, lambda m: m["t"] == "match.event")
+                recv_until(ws, lambda m: m["t"] == "ack")
+                if not dup_tested:
+                    ws.send_json({"t": "match.swap", "match_id": mid, "a": list(a), "b": list(c), "seq": seq})
+                    assert recv_until(ws, lambda m: m["t"] == "ack")["duplicate"] is True
+                    dup_tested = True
+            else:
+                last = recv_until(ws, lambda m: m["t"] == "match.event")
+        rewards = last["rewards"]
+        assert rewards["outcome"] in ("win", "loss", "draw")
+        assert rewards["granted"]["xp"] > 0
+    me_json = client.get("/api/me", headers=H(tok)).json()
+    assert me_json["xp"] == rewards["granted"]["xp"]
+    assert me_json["coins"] == 200  # training gives no currency
+    assert me_json["active_match_id"] is None
+    rep = client.get(f"/api/matches/{mid}/replay", headers=H(tok)).json()
+    m = replay(Rules(**rep["rules"]), int(rep["seed"]), rep["heroes"], rep["commands"])
+    assert m.state_hash() == rep["final_hash"]
+    assert [p.score for p in m.players] == rep["scores"]
+    # another user cannot read this replay
+    other = login(client, 2002)
+    assert client.get(f"/api/matches/{mid}/replay", headers=H(other)).status_code == 404
+
+
+def test_reconnect_and_forfeit(client):
+    tok = login(client)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": tok})
+        ws.receive_json()
+        ws.send_json({"t": "training.start", "hero": "frost", "difficulty": "normal"})
+        mid = recv_until(ws, lambda m: m["t"] == "match.state")["match_id"]
+    # connection lost; the match keeps running on the server
+    assert client.get("/api/me", headers=H(tok)).json()["active_match_id"] == mid
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": tok})
+        hello = ws.receive_json()
+        assert hello["active_match_id"] == mid
+        ws.send_json({"t": "match.resync", "match_id": mid})
+        st = recv_until(ws, lambda m: m["t"] == "match.state")
+        assert st["match_id"] == mid
+        ws.send_json({"t": "match.forfeit", "match_id": mid, "seq": st["last_seq"] + 1})
+        end = recv_until(ws, lambda m: m["t"] == "match.event" and m["state"]["finished"])
+        assert end["state"]["end_reason"] == "forfeit" and end["rewards"]["outcome"] == "loss"
+
+
+def test_other_user_cannot_command_match(client):
+    tok = login(client)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": tok})
+        ws.receive_json()
+        ws.send_json({"t": "training.start", "hero": "frost"})
+        mid = recv_until(ws, lambda m: m["t"] == "match.state")["match_id"]
+    other = login(client, 3003)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": other})
+        ws.receive_json()
+        ws.send_json({"t": "match.forfeit", "match_id": mid, "seq": 1})
+        assert recv_until(ws, lambda m: m["t"] == "error")["code"] == "not_a_player"
+
+
+def test_ws_rate_limit_and_size(client):
+    tok = login(client)
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"t": "auth", "token": tok})
+        ws.receive_json()
+        ws.send_text("x" * 5000)
+        assert ws.receive_json()["code"] == "too_large"
+        codes = set()
+        for _ in range(60):
+            ws.send_json({"t": "ping"})
+        for _ in range(60):
+            m = ws.receive_json()
+            codes.add(m.get("code") or m["t"])
+        assert "rate_limited" in codes
