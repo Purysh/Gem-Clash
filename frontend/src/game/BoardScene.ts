@@ -142,7 +142,11 @@ export class BoardScene extends Phaser.Scene {
     const pulse = 0.65 + 0.35 * Math.sin(this.clock / 170);
     for (const s of this.pulsers) {
       if (!s.active) this.pulsers.delete(s);
-      else s.setAlpha(pulse);
+      else {
+        s.setAlpha(s.getData("breath") ? 0.85 + 0.15 * pulse : pulse);
+        const b0 = s.getData("breath") as number | undefined;
+        if (b0) s.setScale(b0 * (0.94 + 0.1 * pulse), b0 * (1 - 0.04 * pulse));
+      }
     }
     if (this.heat > 1) this.heatGlow.setAlpha(0.55 + 0.3 * Math.sin(this.clock / 300));
     if (!this.full) return;
@@ -180,7 +184,7 @@ export class BoardScene extends Phaser.Scene {
         if (!v || !b || !b.active) continue;
         const ph = v.ph ?? 0, j = v.jel ?? { sx: 1, sy: 1 }, base = v.base ?? 1;
         const ex = v === sel;
-        let rot = v.baseRot ?? 0, br = 0, roll = 1, y = v.oy ?? 0;
+        let rot = v.baseRot ?? 0, br = 0, y = v.oy ?? 0;
         if (v.kind === "core") {
           // heartbeat: lub-dub once every 1.2 s, the juice drops orbit around it
           const k = (t / 1.2 + ph) % 1;
@@ -191,14 +195,15 @@ export class BoardScene extends Phaser.Scene {
             d.setAlpha(0.65 + 0.35 * Math.sin(a));
           });
         } else if (v.kind === "vortex") {
-          rot += t * 1.3 * (ex ? 3 : 1) + ph;
-          br = 0.02 * Math.sin(t * 3 + ph);
+          // a ticking bomb: quick double throb, a nervous wobble when selected
+          const k = (t * 1.4 + ph) % 1;
+          br = 0.07 * Math.exp(-k * 10);
+          rot += (ex ? 0.12 : 0.05) * Math.sin(t * (ex ? 26 : 5) + ph);
         } else {
           const P = IDLE[v.fi ?? 0];
           rot += P.sway * Math.sin(t * P.swayF * (ex ? 4 : 1) + ph) * (ex ? 2.6 : 1);
           br = P.br * Math.sin(t * P.brF * 2 + ph);
-          if (v.kind === "lance") roll = 0.86 + 0.14 * Math.abs(Math.cos(t * 2.2 + ph)); // turning on the skewer
-          else y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
+          y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
         }
         if (v.hopAt !== undefined) {
           const k = (this.clock - v.hopAt) / 420;
@@ -210,7 +215,7 @@ export class BoardScene extends Phaser.Scene {
             rot += 0.06 * Math.sin(2 * Math.PI * k);
           }
         }
-        b.setScale(base * j.sx * (1 - br * 0.6), base * j.sy * (1 + br) * roll);
+        b.setScale(base * j.sx * (1 - br * 0.6), base * j.sy * (1 + br));
         b.rotation = rot;
         b.y = y;
         if (v.glaze) v.glaze.setScale(b.scaleX, b.scaleY).setRotation(rot).setY(y).setAlpha(0.38 + 0.15 * Math.sin(t * 2.5 + ph));
@@ -472,40 +477,50 @@ export class BoardScene extends Phaser.Scene {
       rays.setData("spin", 0.9);
       this.spinners.add(rays);
       v.orbit = JUICE.map((tint, i) => this.add.image(Math.cos(i * 1.257) * 36, Math.sin(i * 1.257) * 15, "drop").setTint(tint));
-      const seed = this.add.image(0, 0, "coreseed");
+      const [ck, cs] = this.fruitTex("core");
+      const seed = this.add.image(0, 0, ck === "core" ? "coreseed" : ck);
       v.kind = "core";
       v.fruitImg = seed;
-      v.base = 1.12;
+      v.base = ck === "core" ? 1.12 : 1.18 * cs;
       v.oy = 0;
       v.add([rays, ...v.orbit, seed]);
     } else {
       const lance = sp === "rh" || sp === "rv", vortex = sp === "bomb";
-      const special = lance ? `lance_${color}` : vortex ? `vortex_${color}` : null;
-      const has3d = special && this.textures.exists(`${special}_3d`);
-      const [gk, gs] = this.fruitTex(has3d ? special : `gem_${color}`);
+      // 2D art: the bomb is its own sprite; a lance is the plain fruit under a big double arrow
+      const bombArt = vortex && this.textures.exists(`vortex_${color}_3d`);
+      const [gk, gs] = this.fruitTex(bombArt ? `vortex_${color}` : `gem_${color}`);
       const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
-      // apple and plum are small next to a long skewer: let their Lance spill past the cell a little
-      v.base = (has3d ? (lance ? [1.35, 1.1, 1, 1, 1.25][color] * 1.08 : 1.14) : 0.92 * FRUIT_K) * gs;
       v.fi = color;
-      if (has3d) {
-        v.kind = lance ? "lance" : "vortex";
+      if (bombArt) {
+        v.kind = "vortex";
+        v.base = 1.3 * gs;
         v.oy = 0;
-        v.baseRot = sp === "rv" ? Math.PI / 2 : 0;
       } else {
+        v.kind = lance ? "lance" : "fruit";
+        v.base = 0.92 * FRUIT_K * gs;
         body.setOrigin(0.5, 0.82);
         v.oy = BODY_OY;
       }
       body.y = v.oy;
-      body.rotation = v.baseRot;
       v.add(body);
       if (lance) {
-        const l = this.add.image(0, 0, "lance").setScale(0.86).setBlendMode("ADD").setAlpha(has3d ? 0.28 : 1);
+        const [ak, as] = this.fruitTex("arrow");
+        const l = this.add.image(0, 0, ak === "arrow" ? "lance" : ak).setScale(ak === "arrow" ? 0.86 : 1.02 * as);
         if (sp === "rv") l.setAngle(90);
-        if (!has3d) this.pulsers.add(l); // over the 3D skewer the glow stays faint and still
+        l.setData("breath", l.scaleX);
+        this.pulsers.add(l);
         v.add(l);
+      } else if (vortex && bombArt) {
+        // the lit fuse: a spark that twinkles at the fuse tip
+        const k = (TEX * 1.3) / 192;
+        const f = this.add.image(72 * k, -62 * k, "flare").setBlendMode("ADD").setScale(1.6);
+        f.setData("spin", 5);
+        this.spinners.add(f);
+        this.pulsers.add(f);
+        v.add(f);
       } else if (vortex) {
-        const vx = this.add.image(0, 0, "vortex").setScale(has3d ? 0.95 : 0.8).setAlpha(has3d ? 0.5 : 1).setBlendMode(has3d ? "ADD" : "NORMAL");
+        const vx = this.add.image(0, 0, "vortex").setScale(0.8);
         vx.setData("spin", 3.2);
         this.spinners.add(vx);
         v.addAt(vx, 0);
@@ -1091,26 +1106,60 @@ export class BoardScene extends Phaser.Scene {
     if (this.full && combo) this.cameras.main.flash(160, 255, 240, 220);
   }
 
-  private cascadeLabel: Phaser.GameObjects.Text | null = null;
+  private cascadeLabel: Phaser.GameObjects.Container | null = null;
 
+  /** "Каскад ×2"-style callout: a sunburst, a big outlined word with a juicy gradient and a ×N badge. */
   private cascadeText(combo: number) {
     if (this.cascadeLabel?.active) {
       this.tweens.killTweensOf(this.cascadeLabel);
       this.cascadeLabel.destroy();
     }
-    const words = ["", "", "Каскад ×2", "Ланцюг ×3", "Буря ×4", "Нестримно ×" + combo];
-    const text = words[Math.min(combo, 5)];
-    const size = 46 + Math.min(combo, 6) * 6;
+    const words = ["", "", "Каскад", "Ланцюг", "Буря", "Нестримно"];
+    const palette = [
+      ["#fff7b0", "#ffc21a", "#ff8a00"], // gold
+      ["#fff7b0", "#ffc21a", "#ff8a00"],
+      ["#fff7b0", "#ffc21a", "#ff8a00"],
+      ["#e6fbff", "#6fe0ff", "#2f8bff"], // ice blue
+      ["#ffe0f4", "#ff7ad0", "#c23cff"], // pink-violet
+      ["#fff0d0", "#ff9a3a", "#ff2a4a"], // fire
+    ][Math.min(combo, 5)];
     const mid = (CELL * this.n) / 2;
-    const t = this.add
-      .text(mid, mid - 40, text, {
-        fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-        fontSize: `${size}px`, fontStyle: "900", color: "#fff4e0", stroke: "#7a2f10", strokeThickness: 10,
-      })
-      .setOrigin(0.5).setDepth(12).setScale(0.3).setAngle(-6);
-    this.cascadeLabel = t;
-    this.tweens.add({ targets: t, scale: 1, angle: 0, duration: 260, ease: "Back.easeOut" });
-    this.tweens.add({ targets: t, y: mid - 120, alpha: 0, duration: 420, delay: 520, ease: "Quad.easeIn", onComplete: () => t.destroy() });
+    const box = this.add.container(mid, mid - 30).setDepth(12);
+    const burst = this.add.image(0, 0, "rays").setScale(3.2).setTint(Phaser.Display.Color.HexStringToColor(palette[1]).color).setAlpha(0.32).setBlendMode("ADD");
+    burst.setData("spin", 1.2);
+    this.spinners.add(burst);
+    const size = 64 + Math.min(combo, 6) * 5;
+    const word = this.add.text(0, 0, words[Math.min(combo, 5)], {
+      fontFamily: "Rubik, system-ui, sans-serif", fontSize: `${size}px`, fontStyle: "900",
+      color: "#ffffff", stroke: "#2b0f45", strokeThickness: 16,
+      shadow: { offsetX: 0, offsetY: 8, color: "#2b0f45", blur: 0, fill: true, stroke: true },
+    }).setOrigin(0.5);
+    const gr = word.context.createLinearGradient(0, 0, 0, word.height);
+    gr.addColorStop(0.15, palette[0]);
+    gr.addColorStop(0.55, palette[1]);
+    gr.addColorStop(0.9, palette[2]);
+    word.setFill(gr);
+    const badge = this.add.text(word.width / 2 + 6, -size * 0.45, `×${combo}`, {
+      fontFamily: "Rubik, system-ui, sans-serif", fontSize: `${Math.round(size * 0.62)}px`, fontStyle: "900",
+      color: "#ffffff", stroke: "#2b0f45", strokeThickness: 12,
+      shadow: { offsetX: 0, offsetY: 5, color: "#2b0f45", blur: 0, fill: true, stroke: true },
+    }).setOrigin(0.5).setAngle(12);
+    const bg = badge.context.createLinearGradient(0, 0, 0, badge.height);
+    bg.addColorStop(0.2, "#ffffff");
+    bg.addColorStop(0.9, palette[1]);
+    badge.setFill(bg);
+    box.add([burst, word, badge]);
+    box.setScale(0.2).setAngle(-8);
+    this.cascadeLabel = box;
+    this.tweens.add({ targets: box, scale: 1, angle: -3, duration: 300, ease: "Back.easeOut", easeParams: [2.2] });
+    this.tweens.add({ targets: badge, scale: { from: 1.6, to: 1 }, duration: 260, delay: 140, ease: "Back.easeOut" });
+    if (this.full)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const sp = this.add.image(mid, mid - 30, "flare").setDepth(12).setBlendMode("ADD").setScale(2.2);
+        this.tweens.add({ targets: sp, x: mid + Math.cos(a) * 230, y: mid - 30 + Math.sin(a) * 120, scale: 0.4, alpha: 0, duration: 650, ease: "Quad.easeOut", onComplete: () => sp.destroy() });
+      }
+    this.tweens.add({ targets: box, y: mid - 130, alpha: 0, scale: 1.12, duration: 380, delay: 760, ease: "Quad.easeIn", onComplete: () => box.destroy() });
   }
 
   banner(text: string, color = COPPER) {
@@ -1119,8 +1168,9 @@ export class BoardScene extends Phaser.Scene {
     band.setDisplaySize(CELL * this.n, 120);
     const t = this.add
       .text(mid, mid, text, {
-        fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-        fontSize: "58px", fontStyle: "900", color: "#ffffff", stroke: "#2a0f05", strokeThickness: 10,
+        fontFamily: "Rubik, system-ui, sans-serif",
+        fontSize: "58px", fontStyle: "900", color: "#ffffff", stroke: "#2b0f45", strokeThickness: 12,
+        shadow: { offsetX: 0, offsetY: 6, color: "#2b0f45", blur: 0, fill: true, stroke: true },
       })
       .setOrigin(0.5).setDepth(12);
     band.scaleY = 0;

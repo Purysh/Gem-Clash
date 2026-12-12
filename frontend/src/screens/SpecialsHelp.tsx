@@ -1,0 +1,80 @@
+// "Особливі фрукти": what each special does, how to make it, and what two specials do together.
+import type { JSX } from "react";
+
+const BASE = import.meta.env.BASE_URL ?? "/";
+const img = (n: string) => `${BASE}fruits/${n}.png`;
+
+function Pic({ n, v, gold }: { n: string; v?: boolean; gold?: boolean }) {
+  return (
+    <span className={`sp-pic ${v ? "v" : ""} ${gold ? "gold" : ""}`}>
+      {n.startsWith("lance_") ? (
+        <>
+          <img src={img(`gem_${n.slice(6)}`)} alt="" />
+          <img className="arr" src={img("arrow")} alt="" />
+        </>
+      ) : (
+        <img src={img(n)} alt="" />
+      )}
+    </span>
+  );
+}
+
+const SPECIALS: { pic: JSX.Element; name: string; how: string; what: string }[] = [
+  { pic: <Pic n="lance_0" />, name: "Стріла", how: "4 в ряд", what: "Знищує весь ряд або стовпець, куди дивиться стрілка." },
+  { pic: <Pic n="vortex_1" />, name: "Бомба", how: "Т або Г", what: "Вибухає і знищує квадрат 3×3 навколо себе." },
+  { pic: <Pic n="core" />, name: "Райдужне ядро", how: "5 в ряд", what: "Поміняй з будь-яким фруктом: зникнуть усі фрукти цього кольору." },
+  { pic: <Pic n="gem_2" gold />, name: "Золотий фрукт", how: "випадає сам", what: "Дає ×3 очок, коли його знищити." },
+];
+
+const COMBOS: { a: JSX.Element; b: JSX.Element; what: string }[] = [
+  { a: <Pic n="lance_3" />, b: <Pic n="lance_4" v />, what: "Хрест: весь ряд і весь стовпець." },
+  { a: <Pic n="lance_2" />, b: <Pic n="vortex_0" />, what: "Три ряди і три стовпці одразу." },
+  { a: <Pic n="vortex_4" />, b: <Pic n="vortex_3" />, what: "Великий вибух 5×5." },
+  { a: <Pic n="core" />, b: <Pic n="lance_1" />, what: "Найчастіші фрукти стають стрілами і вибухають." },
+  { a: <Pic n="core" />, b: <Pic n="vortex_2" />, what: "Найчастіші фрукти стають бомбами і вибухають." },
+  { a: <Pic n="core" />, b: <Pic n="core" />, what: "Очищує все поле!" },
+];
+
+export function SpecialsList({ compact }: { compact?: boolean }) {
+  return (
+    <div className={`sp-help ${compact ? "compact" : ""}`}>
+      {SPECIALS.map((s) => (
+        <div key={s.name} className="sp-row">
+          {s.pic}
+          <div className="sp-txt">
+            <b>{s.name} <em>{s.how}</em></b>
+            <span>{s.what}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CombosList() {
+  return (
+    <div className="sp-help">
+      {COMBOS.map((c, i) => (
+        <div key={i} className="sp-row combo">
+          {c.a}<i className="plus">+</i>{c.b}
+          <div className="sp-txt"><span>{c.what}</span></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Full sheet opened from the match screen. */
+export function SpecialsHelp({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal sp-modal" onClick={(e) => e.stopPropagation()}>
+        <h2>Особливі фрукти</h2>
+        <SpecialsList />
+        <h3>Поміняй два особливі між собою</h3>
+        <CombosList />
+        <button className="btn primary" onClick={onClose}>Зрозуміло</button>
+      </div>
+    </div>
+  );
+}

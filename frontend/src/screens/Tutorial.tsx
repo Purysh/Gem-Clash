@@ -4,18 +4,20 @@ import { FRUIT_SPRITES } from "../game/fruitSprites";
 import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
 import { SkillDemo } from "../game/SkillDemo";
 import { haptic } from "../telegram";
+import { CombosList, SpecialsList } from "./SpecialsHelp";
 
 const STARTERS = ["volt", "inferno", "frost"];
 const BASE = import.meta.env.BASE_URL ?? "/";
 const fruit = (i: number | string) => { const n = typeof i === "number" ? `gem_${i}` : i; return FRUIT_SPRITES.includes(n) ? `${BASE}fruits/${n}.png` : ""; };
 
-type Step = { title: string; text: string; mood?: "joy" | "power" | "idle"; fruits?: (number | string)[] };
+type Step = { title: string; text: string; mood?: "joy" | "power" | "idle"; fruits?: (number | string)[]; list?: "specials" | "combos" };
 const STEPS: Step[] = [
   { title: "Привіт! Це GEM CLASH", text: "Тут ти б'єшся з іншими гравцями на одному полі з фруктами. Хто збере більше соку за 3 раунди, той і переміг!", mood: "joy", fruits: [0, 3, 1] },
   { title: "Обери свій перший скіл", text: "Скіл — це твій суперудар у бою. З рівнем відкриються нові, а перед кожним боєм можна взяти інший." },
   { title: "Міняй сусідні фрукти", text: "Проведи пальцем, щоб поставити 3 однакові фрукти в ряд. Кожен знищений фрукт дає 10 очок, каскади теж рахуються.", fruits: [0, 0, 0] },
   { title: "Черги і раунди", text: "У кожній черзі 3 ходи і 30 секунд. Збери 4+ фрукти разом, і отримаєш додатковий хід. Останній раунд «Гарт» рахується ×2!" },
-  { title: "Особливі фрукти", text: "4 в ряд дають Спис (ріже весь ряд), фігура Т або Г дає Вихор (3×3), 5 в ряд дають Ядро (усі такі фрукти). Поміняй два особливі між собою для комбо!", fruits: ["lance_2", "vortex_3", "lance_0"] },
+  { title: "Особливі фрукти", text: "Збери більше трьох, і на полі з'явиться особливий фрукт. Зістав його в ряд або поміняй, щоб він спрацював.", fruits: ["lance_2", "vortex_3", "core"], list: "specials" },
+  { title: "Комбо", text: "Поміняй два особливі фрукти між собою, і вони спрацюють разом. У бою підказка завжди під кнопкою «?».", fruits: ["vortex_4", "core", "lance_0"], list: "combos" },
   { title: "Твій суперудар", text: "Знищуй фрукти кольору свого скіла: шкала заряджається до 7. Коли значок скіла засвітиться, натисни його. Суперудар не забирає хід!", mood: "power" },
 ];
 
@@ -44,6 +46,8 @@ export function Tutorial({ heroes, first, current, onDone }: {
       <div className="bubble">
         <h2>{s.title}</h2>
         <p>{s.text}</p>
+        {s.list === "specials" && <SpecialsList compact />}
+        {s.list === "combos" && <CombosList />}
         {s.mood === "power" && color >= 0 && fruit(color) && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "center", marginTop: 8, fontWeight: 900 }}>
             Твій заряд: <img src={fruit(color)} alt="" width={40} height={40} />

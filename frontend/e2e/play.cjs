@@ -21,7 +21,7 @@ fs.mkdirSync(out, { recursive: true });
   await page.getByRole("button", { name: "Далі" }).click();
   await page.getByRole("radio", { name: /Ланцюгова/ }).click();
   await page.screenshot({ path: `${out}/02_tutorial_pick.png` });
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Далі" }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Далі" }).click();
   await page.screenshot({ path: `${out}/03_tutorial_power.png` });
   await page.getByRole("button", { name: "Перший бій!" }).click(); // first launch goes straight into an easy bot match
   await page.locator(".vs-intro").waitFor();

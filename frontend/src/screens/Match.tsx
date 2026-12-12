@@ -7,6 +7,7 @@ import { BoardScene, createBoardGame } from "../game/BoardScene";
 import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
+import { SpecialsHelp } from "./SpecialsHelp";
 import { RewardChips } from "./RewardChips";
 
 const ERR_TEXT: Record<string, string> = {
@@ -53,6 +54,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [turnBanner, setTurnBanner] = useState<{ id: number; mine: boolean } | null>(null);
   const offset = useRef(initial.server_time_ms - Date.now());
   const [vs, setVs] = useState(initial.state.round === 1 && initial.state.turn_number <= 1 && !initial.state.finished);
+  const [help, setHelp] = useState(false);
   const [cut, setCut] = useState<{ id: number; seat: number } | null>(null);
   const [moods, setMoods] = useState<Record<number, { m: "joy" | "hit" | "power"; k: number }>>({});
   const react = (seat: number, m: "joy" | "hit" | "power", delay = 0) =>
@@ -349,6 +351,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className={`turn-strip ${myTurn ? "mine" : ""}`}>
         <div className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
         <span className="turn">{myTurn ? `ВАШ ХІД · ${remaining}` : `Хід суперника · ${remaining}`}</span>
+        <button className="sp-q ol1" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
       </div>
       <div className="board-wrap">
         <div className="board-box">
@@ -364,6 +367,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           {toast && <div className="toast">{toast}</div>}
         </div>
       </div>
+      {help && <SpecialsHelp onClose={() => setHelp(false)} />}
       {confirmQuit && (
         <div className="modal-bg">
           <div className="modal">
