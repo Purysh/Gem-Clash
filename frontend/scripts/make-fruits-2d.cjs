@@ -1,6 +1,7 @@
 // 2D fruit art generator for GEM CLASH: writes PNG sprites (256 px) into frontend/public/fruits.
-// node scripts/make-fruits-2d.cjs public/fruits [--sheet /tmp/sheet.png]
+// node scripts/make-fruits-2d.cjs public/fruits [--sheet /tmp/sheet.png]   (FRUIT_SET=A|B|C|D|old, default B)
 const { chromium } = require("playwright");
+const { BODIES, CLIPS } = require("./fruit-shapes-2d.cjs");
 const fs = require("fs");
 const OUT = process.argv[2];
 const INK = "#2b0f45";
@@ -14,6 +15,23 @@ const F = [
   { name: "melon", g: ["#a6f07a", "#33b84a", "#126b2a"], flesh: "#ff4d63", fleshEdge: "#ffffff", seed: "#2b1a1a" },
   { name: "plum", g: ["#f0a8ff", "#b23cf0", "#5b138f"], flesh: "#ffcf5a", fleshEdge: "#ffe9a8", seed: "#8a4a12" },
 ];
+
+// fruit sets for slots 2 (yellow), 3 (green), 4 (purple); apple and blueberry stay
+const EXTRA = {
+  banana: { g: ["#fff6a0", "#ffd83a", "#f0a800"], flesh: "#fff3c8", fleshEdge: "#ffe9a0" },
+  banana3: { g: ["#fff6a0", "#ffd83a", "#f0a800"], flesh: "#fff3c8", fleshEdge: "#ffe9a0" },
+  lemon2: { g: ["#fffde0", "#ffe640", "#f5b800"], flesh: "#fff6b0", fleshEdge: "#ffe04a" },
+  pineapple: { g: ["#fff1a0", "#ffc21a", "#d97a00"], flesh: "#fff0a0", fleshEdge: "#ffd84a" },
+  grapes: { g: ["#f0b8ff", "#a63ae8", "#4c0f86"], flesh: "#e4f7c4", fleshEdge: "#c9ec9a" },
+  plum2: { g: ["#e7a6ff", "#8e2fd8", "#3a0a6e"], flesh: "#ffcf5a", fleshEdge: "#ffe9a8" },
+  melon2: { g: ["#b8ff8a", "#3fc457", "#137a2e"], flesh: "#ff4d63", fleshEdge: "#ffffff" },
+  kiwi: { g: ["#c9ff6e", "#62d02a", "#2a8a16"], flesh: "#a8e05a", fleshEdge: "#d8ff9a" },
+  pear: { g: ["#e6ff8a", "#7bd43a", "#2f8a1e"], flesh: "#fbf6d8", fleshEdge: "#eef5b0" },
+};
+const SETS = { A: ["banana", "melon", "grapes"], B: ["banana3", "kiwi", "grapes"], C: ["lemon2", "melon2", "plum2"], D: ["pineapple", "pear", "grapes"], old: ["lemon", "melon", "plum"] };
+const CUT_STRIP = new Set(["apple", "berry", "lemon", "melon", "plum", "lemon2", "plum2", "melon2", "kiwi", "pear", "pineapple"]);
+const SET = SETS[process.env.FRUIT_SET || "B"];
+SET.forEach((name, k) => { if (EXTRA[name]) F[2 + k] = { name, ...EXTRA[name] }; });
 
 const grad = (id, [a, b, c], cx = "36%", cy = "30%") =>
   `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="75%"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
@@ -34,6 +52,7 @@ const SHAPES = {
 
 function fruitBody(i, id = `b${i}`) {
   const f = F[i];
+  if (BODIES[f.name]) return `<defs>${COMMON}<clipPath id="clip${id}">${CLIPS[f.name]}</clipPath></defs>${BODIES[f.name]()}`;
   const p = SHAPES[f.name];
   let deco = "";
   if (f.name === "apple") deco = `<path d="M96 64 C96 52 99 42 106 32" stroke="#6b3a12" stroke-width="8" fill="none" stroke-linecap="round"/>${leaf(104, 42, -20, 0.95)}` + shine(66, 88, 13, 24, -25) + shine(76, 64, 5, 5, 0, 0.9);
@@ -54,6 +73,8 @@ function fruitBody(i, id = `b${i}`) {
 // a cut half: the left or right half of the fruit, with its flesh showing on the cut
 function half(i, side) {
   const f = F[i];
+  // a bunch of bananas breaks apart into one banana and the other two, peeled ends showing
+  if (f.name === "banana3") return `<defs>${COMMON}</defs><g transform="translate(${side < 0 ? -6 : 18} 0)">${BODIES.banana3(side < 0 ? [1, 2] : [0])}</g>`;
   const id = `h${i}${side}`;
   const clipX = side < 0 ? "0 0 96 192" : "96 0 96 192";
   const [x, y, w, h] = clipX.split(" ").map(Number);
@@ -64,10 +85,11 @@ function half(i, side) {
   if (f.name === "plum") seeds = `<ellipse cx="96" cy="108" rx="9" ry="16" fill="${f.seed}" stroke="${INK}" stroke-width="3"/>`;
   if (f.name === "lemon") seeds = [0, 60, 120].map((a) => `<line x1="96" y1="104" x2="${96 + 11 * Math.sin(a * Math.PI / 180)}" y2="${104 - 40 * Math.cos(a * Math.PI / 180)}" stroke="${f.fleshEdge}" stroke-width="3"/>`).join("");
   if (f.name === "berry") seeds = `<circle cx="96" cy="104" r="6" fill="${f.seed}" opacity=".5"/>`;
-  const p = SHAPES[f.name];
+  if (f.name === "grapes") seeds = [74, 128].map((yy) => `<ellipse cx="96" cy="${yy}" rx="7" ry="15" fill="${f.fleshEdge}" stroke="${INK}" stroke-width="3"/><ellipse cx="96" cy="${yy}" rx="2.4" ry="4.5" fill="#8a5a1c"/>`).join("");
+  if (f.name === "kiwi") seeds = [86, 104, 122].map((yy) => `<ellipse cx="96" cy="${yy}" rx="2.5" ry="4.5" fill="#1a1208"/>`).join("");
   return `<g transform="translate(${side < 0 ? 0 : 0} 0)"><defs><clipPath id="c${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs>
     <g clip-path="url(#c${id})">${fruitBody(i, id)}</g>
-    <g clip-path="url(#clip${id})"><ellipse cx="${cutCx}" cy="105" rx="13" ry="70" fill="${f.fleshEdge}"/><ellipse cx="${cutCx}" cy="105" rx="9" ry="66" fill="${f.flesh}"/>${seeds}</g>
+    ${CUT_STRIP.has(f.name) ? `<g clip-path="url(#clip${id})"><ellipse cx="${cutCx}" cy="105" rx="13" ry="70" fill="${f.fleshEdge}"/><ellipse cx="${cutCx}" cy="105" rx="9" ry="66" fill="${f.flesh}"/>${seeds}</g>` : seeds}
     <path d="M96 30 L96 176" stroke="${INK}" stroke-width="0"/></g>`;
 }
 

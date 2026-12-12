@@ -1,16 +1,17 @@
 // Procedural 3D-look fruit art for GEM CLASH (original, drawn with Canvas 2D).
-// Apple, blueberry, lemon, watermelon, plum + cut halves, juice drops, splats, blade streak.
+// Apple, blueberry, banana, kiwi, grapes (fallback shapes) + cut halves, juice drops, splats, blade streak.
 
 type Fruit = { skin: [string, string, string]; flesh: [string, string]; juice: string; shape: string };
 
 export const FRUITS: Fruit[] = [
   { skin: ["#ff9a8a", "#e8262b", "#6e0710"], flesh: ["#fff6d8", "#f3df9e"], juice: "#ffe9a8", shape: "apple" },
   { skin: ["#9fc4ff", "#2f5fd8", "#0c1a5c"], flesh: ["#d8f0c8", "#8d6fc4"], juice: "#6a4bd1", shape: "berry" },
-  { skin: ["#fff7a0", "#ffd21a", "#a86d00"], flesh: ["#fff5b0", "#ffe04a"], juice: "#ffe94a", shape: "lemon" },
-  { skin: ["#b8ff9c", "#2fae3a", "#0b4214"], flesh: ["#ff8a9a", "#ff2f4a"], juice: "#ff3d5a", shape: "melon" },
-  { skin: ["#e6b0ff", "#8e2fd0", "#2e0848"], flesh: ["#ffd27a", "#f39a1a"], juice: "#c24bff", shape: "plum" },
+  // slots 2-4 are banana, kiwi and grapes on the board (sprites); the Canvas fallback keeps simple round shapes
+  { skin: ["#fff7a0", "#ffd21a", "#a86d00"], flesh: ["#fff5c8", "#ffe9a0"], juice: "#ffe24a", shape: "lemon" },
+  { skin: ["#c9ff6e", "#62d02a", "#2a8a16"], flesh: ["#d8ff9a", "#a8e05a"], juice: "#8ee03a", shape: "melon" },
+  { skin: ["#f0b8ff", "#a63ae8", "#4c0f86"], flesh: ["#e4f7c4", "#c9ec9a"], juice: "#b04dff", shape: "plum" },
 ];
-export const FRUIT_NAMES = ["яблука", "чорниці", "лимони", "кавуни", "сливи"];
+export const FRUIT_NAMES = ["яблука", "чорниці", "банани", "ківі", "виноград"];
 /** Juice colour per fruit as 0xRRGGBB (used to tint drops and splats). */
 export const JUICE = FRUITS.map((f) => parseInt(f.juice.slice(1), 16));
 
@@ -378,5 +379,24 @@ export function drawCoreSeed(ctx: CanvasRenderingContext2D, s: number) {
   ctx.fillStyle = "rgba(255,255,255,.85)";
   ctx.beginPath();
   ctx.ellipse(cx - w * 0.38, cy - h * 0.4, w * 0.18, h * 0.22, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** One loose grape that rolls off a broken bunch. */
+export function drawGrape(ctx: CanvasRenderingContext2D, d: number) {
+  const g = ctx.createRadialGradient(d * 0.36, d * 0.32, 1, d / 2, d / 2, d * 0.55);
+  g.addColorStop(0, "#f0b8ff");
+  g.addColorStop(0.55, "#a63ae8");
+  g.addColorStop(1, "#4c0f86");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(d / 2, d / 2, d / 2 - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#2b0f45";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath();
+  ctx.ellipse(d * 0.36, d * 0.33, d * 0.09, d * 0.15, -0.6, 0, Math.PI * 2);
   ctx.fill();
 }

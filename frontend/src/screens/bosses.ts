@@ -17,11 +17,11 @@ const pic = (file: string) => ({ src: `${BASE}heroes/${file}.webp`, face: `${BAS
 
 export const BOSSES: Boss[] = [
   { id: "panda", name: "Панда Жарко", region: "Яблуневий пасаж", skill: "inferno", ...pic("inferno"), taunt: "Ха! Новенький? Я з тебе сік вичавлю!" },
-  { id: "raccoon", name: "Єнот Хапко", region: "Лимонний базар", skill: "volt", ...pic("raccoon"), taunt: "Твої фрукти тепер мої. Я їх уже порахував!" },
+  { id: "raccoon", name: "Єнот Хапко", region: "Банановий базар", skill: "volt", ...pic("raccoon"), taunt: "Твої фрукти тепер мої. Я їх уже порахував!" },
   { id: "penguin", name: "Пінгвін Льодик", region: "Чорничний льодовик", skill: "frost", ...pic("frost"), taunt: "Охолонь трохи. Тут усе замерзає." },
-  { id: "frog", name: "Жаба Кавуся", region: "Кавунове болото", skill: "forest", ...pic("forest"), taunt: "Ква! На моєму болоті кавуни ростуть швидше." },
+  { id: "frog", name: "Жаба Кавуся", region: "Ківі-болото", skill: "forest", ...pic("forest"), taunt: "Ква! На моєму болоті ківі ростуть швидше." },
   { id: "hedgehog", name: "Їжак Колючко", region: "Ягідний ліс", skill: "frost", ...pic("hedgehog"), taunt: "Обережно, я колючий і дуже швидкий!" },
-  { id: "owl", name: "Сова Професорка", region: "Сливова бібліотека", skill: "cosmos", ...pic("owl"), taunt: "Я прорахувала всі твої ходи наперед." },
+  { id: "owl", name: "Сова Професорка", region: "Виноградна бібліотека", skill: "cosmos", ...pic("owl"), taunt: "Я прорахувала всі твої ходи наперед." },
   { id: "cat", name: "Кіт Зорян", region: "Зоряний сад", skill: "cosmos", ...pic("cosmos"), taunt: "Мур. Подивимось, чи сяють твої фрукти." },
   { id: "bulldog", name: "Бульдог Бетон", region: "Горіхова фортеця", skill: "inferno", ...pic("bulldog"), taunt: "Звідси ще ніхто не пройшов. І ти не пройдеш." },
   { id: "fennec", name: "Фенек Шустрик", region: "Пустельна оаза", skill: "volt", ...pic("volt"), taunt: "Встигнеш за мною? Я швидший за блискавку!" },
