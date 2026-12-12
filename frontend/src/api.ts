@@ -36,6 +36,7 @@ export type PlayerView = {
   name: string;
   is_bot: boolean;
   hero_color: number;
+  online: boolean;
 };
 
 export type MatchView = {
@@ -63,7 +64,13 @@ export type MatchView = {
   deadline_ms: number;
   server_time_ms: number;
   last_seq: number;
-  rewards: { outcome: "win" | "loss" | "draw"; granted: Record<string, number> } | null;
+  rewards: {
+    outcome: "win" | "loss" | "draw";
+    granted: Record<string, number>;
+    rating_delta: number | null;
+    flags: string[];
+  } | null;
+  rematch: { requested: number[]; match_id: string | null; available: boolean };
 };
 
 export type Me = {
@@ -76,6 +83,9 @@ export type Me = {
   level: number;
   level_xp: number;
   level_xp_needed: number;
+  league: string;
+  ranked_played: number;
+  ranked_won: number;
   heroes: string[];
   selected_hero: string;
   tutorial_done: boolean;
@@ -197,6 +207,10 @@ export class GameSocket {
     ws.onopen = () => ws.send(JSON.stringify({ t: "auth", token }));
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data);
+      if (msg.t === "rtt.probe") {
+        ws.send(JSON.stringify({ t: "rtt.echo", ts: msg.ts }));
+        return;
+      }
       if (msg.t === "hello") {
         this.retry = 0;
         this.setStatus("online");

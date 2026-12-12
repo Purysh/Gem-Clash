@@ -30,6 +30,10 @@ class User(Base):
     crystals: Mapped[int] = mapped_column(Integer, default=0)
     xp: Mapped[int] = mapped_column(Integer, default=0)
     trophies: Mapped[int] = mapped_column(Integer, default=0)
+    # hidden skill rating used by matchmaking (Elo); trophies are the visible ladder
+    mmr: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")
+    ranked_played: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    ranked_won: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     tutorial_done: Mapped[bool] = mapped_column(Boolean, default=False)
     selected_hero: Mapped[str] = mapped_column(String(32), default="inferno")
 
@@ -73,6 +77,14 @@ class MatchRecord(Base):
     seed: Mapped[str] = mapped_column(String(24))  # string: 63-bit ints overflow some drivers
     heroes: Mapped[list] = mapped_column(JSON)
     player_user_ids: Mapped[list] = mapped_column(JSON)  # null for a bot seat
+    p0_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    p1_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    names: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    bot_seed: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    client_seqs: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # anti-cheat / audit: why rewards were reduced, rating change per seat
+    flags: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    rating_delta: Mapped[list | None] = mapped_column(JSON, nullable=True)
     bot_difficulty: Mapped[str | None] = mapped_column(String(16), nullable=True)
     commands: Mapped[list] = mapped_column(JSON, default=list)
     scores: Mapped[list] = mapped_column(JSON, default=list)

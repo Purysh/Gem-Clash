@@ -71,25 +71,18 @@ def sign_init_data(fields: dict, bot_token: str) -> str:
 class ReplayGuard:
     """Limits how many sessions one initData can create inside its validity window.
 
-    In-memory implementation; the Redis-backed one for multi-instance deploys is
-    planned in DEVELOPMENT_ROADMAP.md (stage 3).
+    Backed by the shared KV store (Redis in multi-instance deployments).
     """
 
-    def __init__(self, max_reuse: int, ttl: int) -> None:
+    def __init__(self, kv, max_reuse: int, ttl: int) -> None:
+        self.kv = kv
         self.max_reuse = max_reuse
         self.ttl = ttl
-        self._seen: dict[str, tuple[int, float]] = {}
 
-    def check(self, key: str, now: float | None = None) -> None:
-        now = time.time() if now is None else now
-        if len(self._seen) > 50_000:
-            self._seen = {k: v for k, v in self._seen.items() if v[1] > now}
-        count, exp = self._seen.get(key, (0, now + self.ttl))
-        if exp < now:
-            count, exp = 0, now + self.ttl
-        if count >= self.max_reuse:
+    async def check(self, key: str) -> None:
+        n = await self.kv.incr(f"initdata:{key}", self.ttl)
+        if n > self.max_reuse:
             raise AuthError("init_data_reused")
-        self._seen[key] = (count + 1, exp)
 
 
 def _b64(b: bytes) -> str:

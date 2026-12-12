@@ -79,6 +79,17 @@ def test_prefs_require_owned_hero(client):
     assert client.get("/api/me", headers=H(tok)).json()["selected_hero"] == "volt"
 
 
+def auth(ws, tok):
+    """Authenticate a socket; answers the server's latency probe. Returns the hello message."""
+    ws.send_json({"t": "auth", "token": tok})
+    hello = ws.receive_json()
+    assert hello["t"] == "hello"
+    probe = ws.receive_json()
+    assert probe["t"] == "rtt.probe"
+    ws.send_json({"t": "rtt.echo", "ts": probe["ts"]})
+    return hello
+
+
 def recv_until(ws, pred, limit=400):
     for _ in range(limit):
         m = ws.receive_json()
@@ -96,8 +107,7 @@ def test_ws_rejects_bad_token(client):
 def test_full_training_match_over_websocket(client):
     tok = login(client)
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": tok})
-        assert ws.receive_json()["t"] == "hello"
+        auth(ws, tok)
         ws.send_json({"t": "training.start", "hero": "king", "difficulty": "easy", "req": 1})
         assert ws.receive_json()["code"] == "hero_not_owned"
         ws.send_json({"t": "training.start", "hero": "inferno", "difficulty": "easy", "req": 2})
@@ -146,15 +156,13 @@ def test_full_training_match_over_websocket(client):
 def test_reconnect_and_forfeit(client):
     tok = login(client)
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": tok})
-        ws.receive_json()
+        auth(ws, tok)
         ws.send_json({"t": "training.start", "hero": "frost", "difficulty": "normal"})
         mid = recv_until(ws, lambda m: m["t"] == "match.state")["match_id"]
     # connection lost; the match keeps running on the server
     assert client.get("/api/me", headers=H(tok)).json()["active_match_id"] == mid
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": tok})
-        hello = ws.receive_json()
+        hello = auth(ws, tok)
         assert hello["active_match_id"] == mid
         ws.send_json({"t": "match.resync", "match_id": mid})
         st = recv_until(ws, lambda m: m["t"] == "match.state")
@@ -167,14 +175,12 @@ def test_reconnect_and_forfeit(client):
 def test_other_user_cannot_command_match(client):
     tok = login(client)
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": tok})
-        ws.receive_json()
+        auth(ws, tok)
         ws.send_json({"t": "training.start", "hero": "frost"})
         mid = recv_until(ws, lambda m: m["t"] == "match.state")["match_id"]
     other = login(client, 3003)
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": other})
-        ws.receive_json()
+        auth(ws, other)
         ws.send_json({"t": "match.forfeit", "match_id": mid, "seq": 1})
         assert recv_until(ws, lambda m: m["t"] == "error")["code"] == "not_a_player"
 
@@ -182,8 +188,7 @@ def test_other_user_cannot_command_match(client):
 def test_ws_rate_limit_and_size(client):
     tok = login(client)
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"t": "auth", "token": tok})
-        ws.receive_json()
+        auth(ws, tok)
         ws.send_text("x" * 5000)
         assert ws.receive_json()["code"] == "too_large"
         codes = set()

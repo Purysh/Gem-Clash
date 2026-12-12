@@ -13,6 +13,8 @@ const ERR_TEXT: Record<string, string> = {
   ability_already_used: "Здібність уже використана в цій черзі",
   match_finished: "Матч завершено",
   rate_limited: "Забагато дій, зачекайте",
+  rematch_not_available: "Реванш уже недоступний",
+  opponent_offline: "Суперник вийшов із гри",
 };
 
 type Props = {
@@ -20,10 +22,20 @@ type Props = {
   sock: GameSocket;
   heroes: HeroInfo[];
   onExit: () => void;
-  onRematch: () => void;
+  onRematchTraining: () => void;
 };
 
-export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props) {
+const MODE_NAMES: Record<string, string> = {
+  ranked: "Рейтинг", quick: "Швидкий", friendly: "Дружній", training: "Тренування",
+};
+
+const FLAG_TEXT: Record<string, string> = {
+  early_forfeit: "Суперник здався на початку: нараховано лише досвід.",
+  pair_limit: "Забагато рейтингових ігор із цим суперником за добу: нагороди не нараховано.",
+  no_moves: "У матчі не було жодного ходу: нагороди не нараховано.",
+};
+
+export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene | null>(null);
   const [view, setView] = useState<MatchView>(initial);
@@ -31,6 +43,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props)
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [presence, setPresence] = useState<Record<number, boolean>>({});
+  const [rematchSent, setRematchSent] = useState(false);
   const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number }[]>([]);
   const offset = useRef(initial.server_time_ms - Date.now());
   const me = view.you;
@@ -94,6 +108,11 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props)
         setShown(msg);
         scene?.enqueue(async () => scene.setBoard(msg.state.board));
         if (scene) scene.interactive = canMove(msg);
+      } else if (msg.t === "match.presence") {
+        setPresence((p) => ({ ...p, [msg.seat]: msg.online }));
+      } else if (msg.t === "match.rematch") {
+        setView(msg);
+        setShown((cur) => ({ ...cur, rematch: msg.rematch }));
       } else if (msg.t === "error" && msg.code) {
         if (["invalid_move", "not_your_turn", "bad_cells"].includes(msg.code)) {
           scene?.revertPending();
@@ -149,6 +168,10 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props)
           <div><HeroEmblem hero={opP.hero} size={72} /><b>{opP.score}</b><span>{opP.name}</span></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
+        {r?.rating_delta != null && r.rating_delta !== 0 && (
+          <p className="muted">Рейтинг навичок: {r.rating_delta > 0 ? "+" : ""}{r.rating_delta}</p>
+        )}
+        {r?.flags?.map((f) => FLAG_TEXT[f] && <p key={f} className="flag-note">{FLAG_TEXT[f]}</p>)}
         <div className="rewards">
           {r && Object.entries(r.granted).map(([k, v]) => (
             <span key={k} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
@@ -157,7 +180,26 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props)
           ))}
         </div>
         <div className="row">
-          <button className="btn primary" onClick={onRematch}>Реванш</button>
+          {shown.mode === "training" ? (
+            <button className="btn primary" onClick={onRematchTraining}>Реванш</button>
+          ) : (
+            <button
+              className="btn primary"
+              disabled={rematchSent || !shown.rematch?.available}
+              onClick={() => {
+                setRematchSent(true);
+                sock.send({ t: "match.rematch", match_id: shown.match_id });
+              }}
+            >
+              {!shown.rematch?.available
+                ? "Реванш недоступний"
+                : rematchSent
+                  ? "Чекаємо суперника…"
+                  : shown.rematch.requested.includes(1 - me)
+                    ? "Прийняти реванш"
+                    : "Реванш"}
+            </button>
+          )}
           <button className="btn" onClick={onExit}>На головну</button>
         </div>
       </div>
@@ -167,9 +209,17 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematch }: Props)
   return (
     <div className="screen match">
       {result}
-      <PlayerBar p={opP} active={st.turn_player === 1 - me} cost={st.ability_cost} label={opP.is_bot ? "БОТ" : ""} />
+      <PlayerBar
+        p={opP}
+        active={st.turn_player === 1 - me}
+        cost={st.ability_cost}
+        label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? "" : "НЕ В МЕРЕЖІ"}
+      />
       <div className="turn-info">
-        <span>{st.extra_round ? "Додатковий раунд" : `Раунд ${st.round}/${st.rounds}`}</span>
+        <span>
+          <b className="mode-tag">{MODE_NAMES[view.mode] ?? view.mode}</b>{" "}
+          {st.extra_round ? "Додатковий раунд" : `Раунд ${st.round}/${st.rounds}`}
+        </span>
         <span className={`turn ${myTurn ? "mine" : ""}`}>{myTurn ? "Ваш хід" : "Хід суперника"}</span>
         <span className="moves">
           {Array.from({ length: Math.max(st.moves_per_turn, view.state.moves_left) }, (_, i) => (
