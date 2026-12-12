@@ -1,6 +1,6 @@
 /*
  * Generates the 10 fruit models (5 whole + 5 halved) with the Tripo3D API.
- * Key comes from the environment only: TRIPO_API_KEY=... node scripts/tripo-fruits.cjs <out-dir> [--balance] [--only whole_0,half_0]
+ * Key comes from the environment only: TRIPO_API_KEY=... node scripts/tripo-fruits.cjs <out-dir> [--balance] [--only whole_0,half_0] [--set specials]
  * Never commit the key. Output: <out-dir>/whole_<i>.glb, half_<i>.glb (fed to render-fruits.cjs).
  */
 const fs = require("fs");
@@ -18,6 +18,16 @@ const FRUITS = [
   ["a bright yellow lemon with textured glossy peel", "a lemon cut in half across, juicy yellow segments and white pith ring on the flat cut face"],
   ["a small round watermelon with striped dark and light green rind", "a round watermelon cut in half, bright red juicy flesh with black seeds and green rind ring on the flat cut face"],
   ["a ripe purple plum with a powdery bloom and short stem", "a purple plum cut in half, juicy golden-orange flesh with the stone on the flat cut face"],
+];
+
+// Special pieces: Lance = the fruit pierced by a skewer, Vortex = the fruit spiral-cut.
+// Generated with --set specials -> lance_<i>.glb, vortex_<i>.glb
+const SPECIALS = [
+  ["a ripe glossy red apple pierced straight through the middle by a long thin wooden skewer sticking out on both sides, horizontal skewer", "a red apple spiral-cut into one continuous twisted spiral, red peel and pale juicy flesh on the spiral"],
+  ["three large plump blueberries threaded in a row on a long thin wooden skewer, horizontal skewer", "a large blueberry with a juicy blue-purple spiral swirl carved around it, glossy"],
+  ["a thick lemon wheel slice with peel and juicy yellow segments, pierced through the middle by a long thin wooden skewer sticking out on both sides, horizontal skewer", "a whole lemon with its peel cut into a long curling spiral twist unwinding around it"],
+  ["a triangular watermelon slice with green rind, red juicy flesh and black seeds, pierced by a long thin wooden skewer sticking out on both sides, horizontal skewer", "a small round watermelon spiral-cut, alternating green rind and red flesh twisting in a spiral"],
+  ["a ripe purple plum pierced straight through the middle by a long thin wooden skewer sticking out on both sides, horizontal skewer", "a purple plum spiral-cut into a twisted spiral, purple skin and golden-orange flesh"],
 ];
 
 async function api(method, url, body) {
@@ -58,10 +68,14 @@ async function generate(prompt, file) {
   // --only whole_0,half_0 limits the batch (e.g. a trial run)
   const oi = process.argv.indexOf("--only");
   const only = oi > 0 ? process.argv[oi + 1].split(",") : null;
-  for (let i = 0; i < FRUITS.length; i++) {
-    for (const [k, name] of [[0, `whole_${i}`], [1, `half_${i}`]]) {
+  const si = process.argv.indexOf("--set");
+  const set = si > 0 && process.argv[si + 1] === "specials" ? SPECIALS : FRUITS;
+  const names = set === SPECIALS ? ["lance", "vortex"] : ["whole", "half"];
+  for (let i = 0; i < set.length; i++) {
+    for (const k of [0, 1]) {
+      const name = `${names[k]}_${i}`;
       if (only && !only.includes(name)) continue;
-      await generate(FRUITS[i][k], path.join(out, `${name}.glb`));
+      await generate(set[i][k], path.join(out, `${name}.glb`));
     }
   }
   console.log("balance after", await api("GET", "/user/balance"));

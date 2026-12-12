@@ -3,7 +3,7 @@ import type { BoardJ, MatchEvent, PieceJ, Step } from "../api";
 import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx, warmSounds } from "../sound";
-import { JUICE, drawChunk, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
+import { JUICE, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
 import { FRUIT_SPRITES } from "./fruitSprites";
 
 /*
@@ -32,6 +32,11 @@ type PieceView = Phaser.GameObjects.Container & {
   ph?: number; // idle phase, so the board never moves in lockstep
   jel?: Jelly; // squash-and-stretch factors, tweened (survives reconcile)
   hopAt?: number; // start of a "wave" hop, in scene clock ms
+  kind?: "fruit" | "lance" | "vortex" | "core";
+  oy?: number; // rest y of the fruit image inside the cell
+  baseRot?: number; // a vertical Lance is the horizontal one turned 90 degrees
+  glaze?: Phaser.GameObjects.Image; // honey glaze of a gilded fruit, follows the fruit image
+  orbit?: Phaser.GameObjects.Image[]; // juice drops circling the Core
 };
 
 /*
@@ -170,12 +175,29 @@ export class BoardScene extends Phaser.Scene {
     for (const row of this.views)
       for (const v of row) {
         const b = v?.fruitImg;
-        if (!v || !b || !b.active || v.fi === undefined) continue;
-        const P = IDLE[v.fi], ph = v.ph ?? 0, j = v.jel ?? { sx: 1, sy: 1 };
+        if (!v || !b || !b.active) continue;
+        const ph = v.ph ?? 0, j = v.jel ?? { sx: 1, sy: 1 }, base = v.base ?? 1;
         const ex = v === sel;
-        let rot = P.sway * Math.sin(t * P.swayF * (ex ? 4 : 1) + ph) * (ex ? 2.6 : 1);
-        let br = P.br * Math.sin(t * P.brF * 2 + ph);
-        let y = BODY_OY - P.bob * Math.abs(Math.sin(t * P.brF + ph));
+        let rot = v.baseRot ?? 0, br = 0, roll = 1, y = v.oy ?? 0;
+        if (v.kind === "core") {
+          // heartbeat: lub-dub once every 1.2 s, the juice drops orbit around it
+          const k = (t / 1.2 + ph) % 1;
+          br = 0.13 * Math.exp(-k * 14) + 0.08 * Math.exp(-Math.max(0, k - 0.18) * 14) * (k > 0.18 ? 1 : 0);
+          v.orbit?.forEach((d, i) => {
+            const a = t * 1.6 + (i / 5) * Math.PI * 2;
+            d.setPosition(Math.cos(a) * 36, Math.sin(a) * 15 + 2).setScale(1.15 + 0.4 * Math.sin(a));
+            d.setAlpha(0.65 + 0.35 * Math.sin(a));
+          });
+        } else if (v.kind === "vortex") {
+          rot += t * 1.3 * (ex ? 3 : 1) + ph;
+          br = 0.02 * Math.sin(t * 3 + ph);
+        } else {
+          const P = IDLE[v.fi ?? 0];
+          rot += P.sway * Math.sin(t * P.swayF * (ex ? 4 : 1) + ph) * (ex ? 2.6 : 1);
+          br = P.br * Math.sin(t * P.brF * 2 + ph);
+          if (v.kind === "lance") roll = 0.86 + 0.14 * Math.abs(Math.cos(t * 2.2 + ph)); // turning on the skewer
+          else y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
+        }
         if (v.hopAt !== undefined) {
           const k = (this.clock - v.hopAt) / 420;
           if (k >= 1) v.hopAt = undefined;
@@ -186,10 +208,10 @@ export class BoardScene extends Phaser.Scene {
             rot += 0.06 * Math.sin(2 * Math.PI * k);
           }
         }
-        const base = v.base ?? 1;
-        b.setScale(base * j.sx * (1 - br * 0.6), base * j.sy * (1 + br));
+        b.setScale(base * j.sx * (1 - br * 0.6), base * j.sy * (1 + br) * roll);
         b.rotation = rot;
         b.y = y;
+        if (v.glaze) v.glaze.setScale(b.scaleX, b.scaleY).setRotation(rot).setY(y).setAlpha(0.38 + 0.15 * Math.sin(t * 2.5 + ph));
       }
   }
 
@@ -221,7 +243,7 @@ export class BoardScene extends Phaser.Scene {
       for (const v of this.views.flat()) {
         if (!v?.fruitImg) continue;
         if (v.jel) { this.tweens.killTweensOf(v.jel); v.jel.sx = v.jel.sy = 1; }
-        v.fruitImg.setScale(v.base ?? 1).setRotation(0).setY(BODY_OY);
+        v.fruitImg.setScale(v.base ?? 1).setRotation(v.baseRot ?? 0).setY(v.oy ?? 0);
       }
     this.applyAmbient();
     this.onFxChange(fx);
@@ -247,6 +269,7 @@ export class BoardScene extends Phaser.Scene {
     if (!this.textures.exists("drop")) this.textures.addCanvas("drop", makeCanvas(16, 16, (c) => drawDrop(c, 16)));
     for (let k = 0; k < 3; k++)
       if (!this.textures.exists(`splat_${k}`)) this.textures.addCanvas(`splat_${k}`, makeCanvas(128, 128, (c) => drawSplat(c, 128, 31 + k * 17)));
+    if (!this.textures.exists("coreseed")) this.textures.addCanvas("coreseed", makeCanvas(TEX, TEX, (c) => drawCoreSeed(c, TEX)));
     if (!this.textures.exists("seed")) this.textures.addCanvas("seed", makeCanvas(9, 13, (c) => drawSeed(c, 9, 13)));
     if (!this.textures.exists("chunk")) this.textures.addCanvas("chunk", makeCanvas(16, 16, (c) => drawChunk(c, 16)));
     if (!this.textures.exists("pit")) this.textures.addCanvas("pit", makeCanvas(18, 24, (c) => drawPit(c, 18, 24)));
@@ -437,37 +460,65 @@ export class BoardScene extends Phaser.Scene {
     v.fruitImg = undefined;
     const [color, sp] = p;
     v.pkey = pieceKey(p);
+    v.kind = "fruit";
+    v.baseRot = 0;
+    v.glaze = undefined;
+    v.orbit = undefined;
+    v.ph ??= Math.random() * Math.PI * 2;
+    v.jel ??= { sx: 1, sy: 1 };
     if (sp === "prism") {
-      const rays = this.add.image(0, 0, "rays").setScale(0.78).setAlpha(0.7).setBlendMode("ADD");
+      // the Core: a beating golden fruit stone with five juice drops in orbit
+      const rays = this.add.image(0, 0, "rays").setScale(0.78).setAlpha(0.5).setBlendMode("ADD");
       rays.setData("spin", 0.9);
       this.spinners.add(rays);
-      const core = this.add.image(0, 0, "core").setScale(0.92);
-      core.setData("spin", -0.5);
-      this.spinners.add(core);
-      v.add([rays, core]);
+      v.orbit = JUICE.map((tint, i) => this.add.image(Math.cos(i * 1.257) * 36, Math.sin(i * 1.257) * 15, "drop").setTint(tint));
+      const seed = this.add.image(0, 0, "coreseed");
+      v.kind = "core";
+      v.fruitImg = seed;
+      v.base = 1;
+      v.oy = 0;
+      v.add([rays, ...v.orbit, seed]);
     } else {
-      const [gk, gs] = this.fruitTex(`gem_${color}`);
-      const body = this.add.image(0, BODY_OY, gk).setOrigin(0.5, 0.82).setScale(0.92 * gs);
+      const lance = sp === "rh" || sp === "rv", vortex = sp === "bomb";
+      const special = lance ? `lance_${color}` : vortex ? `vortex_${color}` : null;
+      const has3d = special && this.textures.exists(`${special}_3d`);
+      const [gk, gs] = this.fruitTex(has3d ? special : `gem_${color}`);
+      const body = this.add.image(0, 0, gk).setScale(0.92 * gs);
       v.fruitImg = body;
-      v.base = 0.92 * gs;
+      // apple and plum are small next to a long skewer: let their Lance spill past the cell a little
+      v.base = (has3d ? (lance ? [1.35, 1.1, 1, 1, 1.25][color] : 1) : 0.92) * gs;
       v.fi = color;
-      v.ph ??= Math.random() * Math.PI * 2;
-      v.jel ??= { sx: 1, sy: 1 };
+      if (has3d) {
+        v.kind = lance ? "lance" : "vortex";
+        v.oy = 0;
+        v.baseRot = sp === "rv" ? Math.PI / 2 : 0;
+      } else {
+        body.setOrigin(0.5, 0.82);
+        v.oy = BODY_OY;
+      }
+      body.y = v.oy;
+      body.rotation = v.baseRot;
       v.add(body);
-      if (sp === "rh" || sp === "rv") {
-        const l = this.add.image(0, 0, "lance").setScale(0.86).setBlendMode("ADD");
+      if (lance) {
+        const l = this.add.image(0, 0, "lance").setScale(0.86).setBlendMode("ADD").setAlpha(has3d ? 0.28 : 1);
         if (sp === "rv") l.setAngle(90);
         this.pulsers.add(l);
         v.add(l);
-      } else if (sp === "bomb") {
-        const vx = this.add.image(0, 0, "vortex").setScale(0.8);
+      } else if (vortex) {
+        const vx = this.add.image(0, 0, "vortex").setScale(has3d ? 0.95 : 0.8).setAlpha(has3d ? 0.5 : 1).setBlendMode(has3d ? "ADD" : "NORMAL");
         vx.setData("spin", 3.2);
         this.spinners.add(vx);
-        v.add(vx);
+        v.addAt(vx, 0);
+      }
+      if (isGilded(p)) {
+        // honey glaze: a gold-tinted copy of the fruit, glowing softly, plus a travelling sparkle
+        const gl = this.add.image(0, v.oy, gk).setOrigin(body.originX, body.originY).setTint(0xffc23a).setBlendMode("ADD").setAlpha(0.45);
+        v.glaze = gl;
+        v.add(gl);
       }
     }
     if (isGilded(p)) {
-      v.add(this.add.image(0, 0, "gold_rim").setScale(0.94));
+      v.add(this.add.image(0, 0, "gold_rim").setScale(0.94).setAlpha(v.glaze ? 0.55 : 1));
       const f = this.add.image(CELL * 0.26, -CELL * 0.26, "flare").setBlendMode("ADD");
       f.setData("spin", 1.4);
       this.spinners.add(f);
@@ -712,10 +763,11 @@ export class BoardScene extends Phaser.Scene {
       this.reconcile(step.board);
       return;
     }
-    // specials go off first
+    // specials go off first, after a short wind-up so the blast reads as caused by them
+    if (step.triggered.length && this.full) await this.chargeUp(step);
     for (const [r, c, kind] of step.triggered) this.specialFx(r, c, kind, step);
     if (step.triggered.length) {
-      sfx.special();
+      sfx.special(step.triggered[0][2]);
       haptic("big");
       await this.wait(this.full ? 120 : 60);
     } else if (step.cleared.length) {
@@ -728,6 +780,13 @@ export class BoardScene extends Phaser.Scene {
     let sx = 0, sy = 0, gold = false;
     const per = this.full ? 10 : 3;
     if (step.cleared.length >= 2) this.slash(step.cleared.map(([r, c]) => this.pos(r, c)));
+    // fruit of the match that forges a special flies into it instead of being sliced
+    const forgeTo = (r: number, c: number, p: PieceJ) => {
+      if (!this.full || p[1]) return null;
+      const t = step.created.find(([cr, cc, cp]) => cp[0] === p[0] && (cr === r || cc === c) && Math.abs(cr - r) + Math.abs(cc - c) <= 4)
+        ?? step.created.find(([cr, cc, cp]) => cp[0] === p[0] && Math.abs(cr - r) + Math.abs(cc - c) <= 3);
+      return t ? this.pos(t[0], t[1]) : null;
+    };
     step.cleared.forEach(([r, c, p], k) => {
       const v = this.views[r][c];
       this.views[r][c] = null;
@@ -736,7 +795,12 @@ export class BoardScene extends Phaser.Scene {
       sy += y;
       if (v) dying.push(v);
       const fruit = p[1] === "prism" ? -1 : p[0];
-      if (v && fruit >= 0) {
+      const into = v ? forgeTo(r, c, p) : null;
+      if (v && into) {
+        v.setDepth(4);
+        this.tweens.add({ targets: v, x: into.x, y: into.y, scale: 0.55, duration: 170, ease: "Cubic.easeIn" });
+        this.shards[fruit]?.explode(3, x, y);
+      } else if (v && fruit >= 0) {
         v.setVisible(false);
         this.sliceFruit(fruit, x, y, k * 14);
         this.fruitBurst(fruit, x, y, k * 14, step.cleared.length);
@@ -772,6 +836,8 @@ export class BoardScene extends Phaser.Scene {
       this.views[r][c] = v;
       const { x, y } = this.pos(r, c);
       this.tweens.add({ targets: v, scale: 1, angle: { from: -120, to: 0 }, duration: 320, ease: "Back.easeOut" });
+      this.jelly(v, 0.7, 1.35, 120, 640);
+      sfx.forge();
       this.ringBurst(x, y, 0xffffff, 0.7);
       this.sparks.explode(this.full ? 14 : 4, x, y);
     }
@@ -828,6 +894,56 @@ export class BoardScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ fx
+  /**
+   * Wind-up before specials fire (~140 ms): a Lance draws back, a Vortex spins up and pulls its 3x3 in,
+   * a Core swells. A combo first slams its two specials together while the board dims.
+   */
+  private async chargeUp(step: Step) {
+    const first = step.triggered[0];
+    const isCombo = String(first[2]).includes("+");
+    const tasks: Promise<void>[] = [];
+    if (isCombo) {
+      const [r, c] = first;
+      const at = this.pos(r, c);
+      const partner = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+        .map(([dr, dc]) => [r + dr, c + dc] as Cell)
+        .find(([pr, pc]) => this.board[pr]?.[pc]?.[1] && this.views[pr]?.[pc]);
+      const vm = this.views[r][c], vp = partner ? this.views[partner[0]][partner[1]] : null;
+      const dim = this.add.rectangle(CELL * this.n / 2, CELL * this.n / 2, CELL * this.n, CELL * this.n, 0x05080a, 0).setDepth(3.5);
+      this.tweens.add({ targets: dim, fillAlpha: 0.45, duration: 140, yoyo: true, hold: 140, onComplete: () => dim.destroy() });
+      [vm, vp].forEach((v) => v?.setDepth(5));
+      if (vp) tasks.push(this.tween({ targets: vp, x: at.x, y: at.y, angle: 180, scale: 0.9, duration: 200, ease: "Cubic.easeIn" }));
+      if (vm) tasks.push(this.tween({ targets: vm, scale: 1.35, angle: -60, duration: 200, ease: "Back.easeIn" }));
+      this.cameras.main.zoomTo(1.05, 200, "Sine.easeOut");
+      sfx.comboCharge();
+      await Promise.all(tasks);
+      this.cameras.main.zoomTo(1, 260, "Sine.easeOut");
+      this.cameras.main.flash(120, 255, 250, 235);
+      return;
+    }
+    for (const [r, c, kind] of step.triggered.slice(0, 4)) {
+      const v = this.views[r]?.[c];
+      if (!v) continue;
+      v.setDepth(5);
+      if (kind === "bomb") {
+        const at = this.pos(r, c);
+        tasks.push(this.tween({ targets: v, angle: 200, scale: 1.25, duration: 150, ease: "Quad.easeIn" }));
+        for (let dr = -1; dr <= 1; dr++)
+          for (let dc = -1; dc <= 1; dc++) {
+            const n = (dr || dc) ? this.views[r + dr]?.[c + dc] : null;
+            if (n) this.tweens.add({ targets: n, x: n.x + (at.x - n.x) * 0.28, y: n.y + (at.y - n.y) * 0.28, angle: 25, duration: 150, ease: "Quad.easeIn" });
+          }
+      } else if (kind === "prism") {
+        tasks.push(this.tween({ targets: v, scale: 1.4, duration: 150, ease: "Back.easeIn" }));
+      } else {
+        // the lance draws back along its own axis, then snaps
+        const horiz = kind === "rh";
+        tasks.push(this.tween({ targets: v, scaleX: horiz ? 0.7 : 1.15, scaleY: horiz ? 1.15 : 0.7, duration: 120, ease: "Quad.easeOut" }));
+      }
+    }
+    await Promise.all(tasks);
+  }
+
   /** Fruit is cut in two: halves fly apart and drop, juice splats on the board. */
   private sliceFruit(i: number, x: number, y: number, delay: number) {
     const ang = (Math.random() - 0.5) * 1.1;
@@ -935,8 +1051,16 @@ export class BoardScene extends Phaser.Scene {
     const src = this.board[r]?.[c];
     const color = src ? COLORS[src[0]] : 0xffffff;
     const combo = kind.includes("+");
-    if (kind.includes("rh") || combo) this.beam(x, y, false, color);
-    if (kind.includes("rv") || combo) this.beam(x, y, true, color);
+    const juice = src && src[0] >= 0 ? JUICE[src[0]] : color;
+    if (kind.includes("rh") || combo) this.beam(x, y, false, juice);
+    if (kind.includes("rv") || combo) this.beam(x, y, true, juice);
+    if (this.full && (kind.includes("rh") || kind.includes("rv")) && src && src[0] >= 0) {
+      // the lance leaves a trail of juice drops along its line
+      for (let k = 0; k < this.n; k++) {
+        const [px, py] = kind.includes("rv") && !combo ? [x, (k + 0.5) * CELL] : [(k + 0.5) * CELL, y];
+        this.time.delayedCall(Math.abs(kind.includes("rv") ? py - y : px - x) * 0.35, () => this.shards[src[0]]?.explode(2, px, py));
+      }
+    }
     if (kind.includes("bomb")) {
       const big = combo ? 2.6 : 1.7;
       this.ringBurst(x, y, color, big * 1.4);

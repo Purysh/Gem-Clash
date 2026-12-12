@@ -1,8 +1,9 @@
 /*
  * Renders 3D fruit models (GLB, e.g. from Tripo3D) into transparent PNG sprites for the board.
- * Usage: node scripts/render-fruits.cjs <models-dir> [--size 192] [--clip 1]
+ * Usage: node scripts/render-fruits.cjs <models-dir> [--size 192] [--clip 1] [--slab 0:0.27]
  *   <models-dir>/whole_<i>.glb  -> public/fruits/gem_<i>.png
  *   <models-dir>/half_<i>.glb   -> public/fruits/half_l_<i>.png + mirrored half_r_<i>.png
+ *   <models-dir>/lance_<i>.glb, vortex_<i>.glb -> special pieces (Lance laid along X)
  * Fruit order: 0 apple, 1 blueberry, 2 lemon, 3 watermelon, 4 plum.
  * Each model is centred, scaled to fit, lit from the top-left, with a soft contact shadow.
  * Rewrites src/game/fruitSprites.ts with the list of sprites produced.
@@ -25,6 +26,9 @@ const FLESH = {
   3: ["#ff5a6a", "#ff3a50", "#f03048", "#3a8a2a", "#1a1010"],
   4: ["#ffcf70", "#ffb648", "#f59a30", "#5a1f6a", "#a0602a"],
 };
+const SLAB = {};
+const sl = args.indexOf("--slab");
+if (sl >= 0) for (const pair of args[sl + 1].split(",")) { const [i, f] = pair.split(":"); SLAB[Number(i)] = Number(f); }
 const ci = args.indexOf("--clip");
 const CLIP = {};
 if (ci >= 0) for (const n of args[ci + 1].split(",")) CLIP[Number(n)] = FLESH[Number(n)];
@@ -89,11 +93,27 @@ window.renderModel = async (url, kind, flesh) => {
     obj.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(best.v.normalize(), target));
     obj.updateMatrixWorld(true);
   }
+  if (kind === "lance") {
+    // the skewer is the longest extent: lay it along X, tilted a little toward the camera
+    const b0 = new THREE.Box3().setFromObject(obj), s0 = b0.getSize(new THREE.Vector3());
+    if (s0.y >= s0.x && s0.y >= s0.z) obj.rotateZ(Math.PI / 2);
+    else if (s0.z >= s0.x && s0.z >= s0.y) obj.rotateY(Math.PI / 2);
+    const g0 = new THREE.Group(); scene.add(g0); g0.add(obj); g0.rotation.y = -0.35; g0.updateMatrixWorld(true);
+    scene.remove(g0); obj.applyMatrix4(g0.matrixWorld);
+  }
   const box = new THREE.Box3().setFromObject(obj);
   const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-  const k = 1.45 / Math.max(sz.x, sz.y, sz.z * 0.8);
+  const k = kind === "lance"
+    ? Math.min(1.5 / Math.max(sz.y, sz.z * 0.8), 2.15 / sz.x)
+    : 1.45 / Math.max(sz.x, sz.y, sz.z * 0.8);
   obj.position.sub(c.multiplyScalar(k)); obj.scale.setScalar(k);
   const g = new THREE.Group(); g.add(obj); scene.add(g);
+  if (kind === "lance" && flesh) {
+    // --slab i:f trims a stray second skewer: keep only |y| < f x skewer length
+    const h = flesh * sz.x * k;
+    const planes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), h), new THREE.Plane(new THREE.Vector3(0, 1, 0), h)];
+    obj.traverse((m) => { if (m.isMesh) [].concat(m.material).forEach((mt) => { mt.clippingPlanes = planes; }); });
+  }
   if (kind === "clip") {
     // no usable halved model: cut the whole one in 3D and cap the cut with a flesh disc
     const target = new THREE.Vector3(0.55, 0.15, 0.82).normalize();
@@ -158,6 +178,9 @@ const server = http.createServer((req, res) => {
   for (let i = 0; i < 5; i++) {
     if (fs.existsSync(path.join(dir, `whole_${i}.glb`)))
       save(`gem_${i}`, await page.evaluate((u) => window.renderModel(u, "whole"), `/models/whole_${i}.glb`));
+    for (const sp of ["lance", "vortex"])
+      if (fs.existsSync(path.join(dir, `${sp}_${i}.glb`)))
+        save(`${sp}_${i}`, await page.evaluate(([u, k, f]) => window.renderModel(u, k, f), [`/models/${sp}_${i}.glb`, sp === "lance" ? "lance" : "whole", sp === "lance" ? SLAB[i] : undefined]));
     const clip = CLIP[i] && fs.existsSync(path.join(dir, `whole_${i}.glb`));
     if (clip || fs.existsSync(path.join(dir, `half_${i}.glb`))) {
       const png = clip

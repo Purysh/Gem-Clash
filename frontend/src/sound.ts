@@ -120,36 +120,46 @@ const FRUIT_SFX: ((v: number) => void)[] = [
  * loaded once on the first sound and played with a small random pitch so repeats don't sound identical.
  * Until they are decoded (or if loading fails) the synthesized FRUIT_SFX above stand in.
  */
-const SAMPLE_NAMES = ["apple", "berry", "lemon", "melon", "plum"];
-const samples: (AudioBuffer | undefined)[][] = SAMPLE_NAMES.map(() => []);
+const FRUIT_SAMPLES = ["apple", "berry", "lemon", "melon", "plum"];
+const SAMPLE_FILES: Record<string, string[]> = {
+  ...Object.fromEntries(FRUIT_SAMPLES.map((n) => [n, [`${n}_0`, `${n}_1`]])),
+  lance: ["sp_lance"],
+  vortex: ["sp_vortex"],
+  core: ["sp_core"],
+  forge: ["forge"],
+  comboCharge: ["combo_charge"],
+};
+const samples: Record<string, AudioBuffer[]> = {};
 let samplesRequested = false;
 
 function loadSamples(a: AudioContext) {
   if (samplesRequested) return;
   samplesRequested = true;
   const base = `${import.meta.env.BASE_URL}sfx/`;
-  SAMPLE_NAMES.forEach((name, i) =>
-    [0, 1].forEach(async (k) => {
-      try {
-        const res = await fetch(`${base}${name}_${k}.mp3`);
-        if (!res.ok) return;
-        samples[i][k] = await a.decodeAudioData(await res.arrayBuffer());
-      } catch {
-        /* keep the synthesized fallback */
-      }
-    }),
-  );
+  for (const [key, files] of Object.entries(SAMPLE_FILES))
+    for (const f of files)
+      void (async () => {
+        try {
+          const res = await fetch(`${base}${f}.mp3`);
+          if (!res.ok) return;
+          const buf = await a.decodeAudioData(await res.arrayBuffer());
+          (samples[key] ??= []).push(buf);
+        } catch {
+          /* keep the synthesized fallback */
+        }
+      })();
 }
 
-function playSample(i: number, v: number): boolean {
+/** Plays a recorded sample; false when it isn't loaded (yet), so the caller can fall back. */
+function playSample(key: string, v: number, pitchJitter = 0.12): boolean {
   const a = ac();
   if (!a) return true; // sound off: nothing to play, no fallback either
   loadSamples(a);
-  const ready = samples[i].filter(Boolean) as AudioBuffer[];
-  if (!ready.length) return false;
+  const ready = samples[key];
+  if (!ready?.length) return false;
   const src = a.createBufferSource();
   src.buffer = ready[Math.floor(Math.random() * ready.length)];
-  src.playbackRate.value = 0.94 + Math.random() * 0.12;
+  src.playbackRate.value = 1 - pitchJitter / 2 + Math.random() * pitchJitter;
   const g = a.createGain();
   g.gain.value = 0.55 * v;
   src.connect(g).connect(a.destination);
@@ -171,7 +181,7 @@ export const sfx = {
   /** A cut of `n` fruits of kind `i`. */
   fruit: (i: number, n: number, delay = 0) => {
     const v = Math.min(1, 0.55 + n * 0.09);
-    const play = () => playSample(i, v) || FRUIT_SFX[i]?.(v);
+    const play = () => playSample(FRUIT_SAMPLES[i], v) || FRUIT_SFX[i]?.(v);
     if (delay > 0) setTimeout(play, delay);
     else play();
   },
@@ -181,10 +191,17 @@ export const sfx = {
   swap: () => tone(420, 0.08, "triangle", 0.06),
   invalid: () => tone(180, 0.12, "sawtooth", 0.04),
   match: (combo: number) => tone(520 + 80 * Math.min(combo, 8), 0.12, "sine", 0.07),
-  special: () => {
+  /** A special goes off: kind is the engine's id (rh, rv, bomb, prism, or a combo like "rh+bomb"). */
+  special: (kind = "") => {
+    const key = kind.includes("prism") ? "core" : kind.includes("bomb") ? "vortex" : "lance";
+    if (playSample(key, kind.includes("+") ? 1 : 0.85, 0.06)) return;
     tone(300, 0.25, "square", 0.04);
     tone(900, 0.2, "sine", 0.05, 0.05);
   },
+  /** Fruit of a match squeezes into a new special. */
+  forge: () => playSample("forge", 0.8) || tone(520, 0.12, "triangle", 0.05),
+  /** Two specials slam together before a combo. */
+  comboCharge: () => playSample("comboCharge", 1, 0.04) || tone(200, 0.2, "sawtooth", 0.04),
   gold: () => [0, 0.06, 0.12].forEach((d, i) => tone(1200 + i * 240, 0.09, "sine", 0.045, d)),
   turn: () => tone(740, 0.1, "triangle", 0.05),
   ability: () => [0, 0.08, 0.16].forEach((d, i) => tone(500 + i * 200, 0.2, "triangle", 0.06, d)),
