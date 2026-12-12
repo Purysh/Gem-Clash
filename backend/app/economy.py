@@ -8,6 +8,14 @@ REWARDS = {
     "ranked_win": {"coins": 80, "xp": 50, "trophies": 25},
     "ranked_loss": {"coins": 30, "xp": 20, "trophies": -15},
     "ranked_draw": {"coins": 45, "xp": 30, "trophies": 0},
+    # quick match (unranked PvP): smaller rewards, no trophies
+    "quick_win": {"coins": 40, "xp": 30},
+    "quick_loss": {"coins": 15, "xp": 12},
+    "quick_draw": {"coins": 25, "xp": 20},
+    # friendly duel / rematch: XP only, cannot be farmed for currency
+    "friendly_win": {"xp": 10},
+    "friendly_loss": {"xp": 10},
+    "friendly_draw": {"xp": 10},
     # training vs bot: XP only, so bots cannot be farmed for currency
     "training_win": {"xp": 15},
     "training_loss": {"xp": 5},
@@ -34,3 +42,8 @@ def level_from_xp(total_xp: int) -> tuple[int, int, int]:
         xp -= xp_for_level(level)
         level += 1
     return level, xp, (xp_for_level(level) if level < 100 else 0)
+
+
+# Anti-abuse limits (see docs/SECURITY.md)
+RANKED_PAIR_LIMIT_24H = 3  # rewarded ranked games vs the same opponent per day
+EARLY_FORFEIT_TURNS = 2  # a forfeit before this turn gives the winner XP only

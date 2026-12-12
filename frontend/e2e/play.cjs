@@ -2,33 +2,9 @@
 // Usage: NODE_PATH=$(npm root -g) node e2e/play.cjs http://localhost:5173 /tmp/shots
 const { chromium } = require("playwright");
 const fs = require("fs");
+const { validMoves } = require("./moves.cjs");
 const [, , base = "http://localhost:5173", out = "/tmp/shots"] = process.argv;
 fs.mkdirSync(out, { recursive: true });
-
-function validMoves(board) {
-  const n = board.length, res = [];
-  const col = (g, r, c) => (r >= 0 && r < n && c >= 0 && c < n && g[r][c] && g[r][c][0] >= 0 ? g[r][c][0] : -2);
-  const matchAt = (g, r, c) => {
-    const k = col(g, r, c); if (k < 0) return false;
-    let h = 1, v = 1;
-    for (let i = c - 1; col(g, r, i) === k; i--) h++;
-    for (let i = c + 1; col(g, r, i) === k; i++) h++;
-    for (let i = r - 1; col(g, i, c) === k; i--) v++;
-    for (let i = r + 1; col(g, i, c) === k; i++) v++;
-    return h >= 3 || v >= 3;
-  };
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [r2, c2] of [[r, c + 1], [r + 1, c]]) {
-    if (r2 >= n || c2 >= n) continue;
-    const pa = board[r][c], pb = board[r2][c2];
-    let ok = (pa[1] && pb[1]) || pa[1] === "prism" || pb[1] === "prism";
-    if (!ok) {
-      const g = board.map((x) => x.slice()); g[r][c] = pb; g[r2][c2] = pa;
-      ok = matchAt(g, r, c) || matchAt(g, r2, c2);
-    }
-    if (ok) res.push([[r, c], [r2, c2]]);
-  }
-  return res;
-}
 
 (async () => {
   const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
@@ -44,7 +20,7 @@ function validMoves(board) {
   for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Далі" }).click();
   await page.screenshot({ path: `${out}/02_tutorial_heroes.png` });
   await page.getByRole("button", { name: "До арени!" }).click();
-  await page.getByRole("button", { name: "Тренування з ботом" }).waitFor();
+  await page.getByRole("button", { name: "Рейтинговий бій" }).waitFor();
   await page.getByRole("button", { name: /Volt/ }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/03_home.png` });
@@ -52,8 +28,10 @@ function validMoves(board) {
   await page.getByText("Вібрація").waitFor();
   await page.screenshot({ path: `${out}/04_settings.png` });
   await page.getByRole("button", { name: "Закрити" }).click();
+  await page.getByRole("button", { name: "Тренування", exact: true }).click();
   await page.getByRole("radio", { name: "Легкий" }).click();
-  await page.getByRole("button", { name: "Тренування з ботом" }).click();
+  await page.screenshot({ path: `${out}/04b_training_modal.png` });
+  await page.getByRole("button", { name: "Почати тренування" }).click();
   await page.locator(".board canvas").waitFor();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${out}/05_match_start.png` });
@@ -107,7 +85,7 @@ function validMoves(board) {
   await page.locator(".result-overlay").waitFor({ timeout: 10000 });
   const forfeitText = await page.locator(".result-overlay").innerText();
   await page.getByRole("button", { name: "На головну" }).click();
-  await page.getByRole("button", { name: "Тренування з ботом" }).waitFor();
+  await page.getByRole("button", { name: "Рейтинговий бій" }).waitFor();
   const lvl = await page.locator(".wallet").innerText();
   await page.screenshot({ path: `${out}/10_home_after.png` });
   console.log(JSON.stringify({ myMoves, abilities, resultText, rewards, forfeit: forfeitText.includes("здачею"), wallet: lvl, errors }, null, 1));

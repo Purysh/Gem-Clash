@@ -23,6 +23,7 @@ type WebApp = {
   HapticFeedback?: Haptic;
   onEvent(name: string, cb: () => void): void;
   openTelegramLink?: (url: string) => void;
+  initDataUnsafe?: { start_param?: string };
 };
 
 declare global {
@@ -80,4 +81,29 @@ export function setClosingConfirmation(on: boolean) {
   if (!tg || !tg.isVersionAtLeast("6.2")) return;
   if (on) tg.enableClosingConfirmation?.();
   else tg.disableClosingConfirmation?.();
+}
+
+/** Deep-link payload: Telegram start_param, or ?startapp= when opened via the bot button. */
+export function startParam(): string | null {
+  const p = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get("startapp");
+  return p && /^[A-Za-z0-9_-]{1,64}$/.test(p) ? p : null;
+}
+
+const BOT = import.meta.env.VITE_BOT_USERNAME as string | undefined;
+const APP = import.meta.env.VITE_APP_NAME as string | undefined;
+
+/** Link a friend can open to join a duel, or null when the bot is not configured. */
+export function duelLink(code: string): string | null {
+  if (!BOT) return null;
+  return APP ? `https://t.me/${BOT}/${APP}?startapp=duel_${code}` : `https://t.me/${BOT}?start=duel_${code}`;
+}
+
+export function shareLink(url: string, text: string): boolean {
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  if (tg?.openTelegramLink && tg.isVersionAtLeast("6.1")) {
+    tg.openTelegramLink(share);
+    return true;
+  }
+  window.open(share, "_blank", "noopener");
+  return true;
 }

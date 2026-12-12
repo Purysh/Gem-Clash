@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { HeroInfo, Me } from "../api";
 import { HERO_THEME, HeroEmblem } from "../heroes";
-import { getPrefs, haptic, setPref } from "../telegram";
+import { duelLink, getPrefs, haptic, setPref, shareLink } from "../telegram";
+
+export type PlayMode = "ranked" | "quick" | "training";
 
 const DIFFS = [
   { id: "easy", label: "Легкий" },
@@ -13,15 +15,24 @@ type Props = {
   me: Me;
   heroes: HeroInfo[];
   online: boolean;
+  invite: string | null;
+  error: string | null;
+  onClearError: () => void;
   onSelectHero: (h: string) => Promise<void>;
-  onPlay: (hero: string, difficulty: string) => void;
+  onPlay: (mode: PlayMode, hero: string, difficulty: string) => void;
+  onCreateInvite: () => void;
+  onCancelInvite: () => void;
+  onJoinInvite: (code: string) => void;
   onTutorial: () => void;
 };
 
-export function Home({ me, heroes, online, onSelectHero, onPlay, onTutorial }: Props) {
+export function Home(props: Props) {
+  const { me, heroes, online, invite, error, onClearError, onSelectHero, onPlay, onTutorial } = props;
   const [diff, setDiff] = useState(localStorage.getItem("ma.diff") ?? "normal");
-  const [panel, setPanel] = useState<null | "settings" | "support">(null);
+  const [panel, setPanel] = useState<null | "settings" | "support" | "training" | "duel">(null);
   const [starting, setStarting] = useState(false);
+  const [code, setCode] = useState("");
+  const [copied, setCopied] = useState(false);
   const [prefs, setPrefsState] = useState(getPrefs());
   const hero = heroes.find((h) => h.id === me.selected_hero) ?? heroes[0];
   const theme = HERO_THEME[hero?.id ?? "king"];
@@ -80,21 +91,9 @@ export function Home({ me, heroes, online, onSelectHero, onPlay, onTutorial }: P
       </section>
 
       <section className="play">
-        <div className="seg" role="radiogroup" aria-label="Складність бота">
-          {DIFFS.map((d) => (
-            <button
-              key={d.id}
-              role="radio"
-              aria-checked={diff === d.id}
-              className={diff === d.id ? "on" : ""}
-              onClick={() => {
-                setDiff(d.id);
-                localStorage.setItem("ma.diff", d.id);
-              }}
-            >
-              {d.label}
-            </button>
-          ))}
+        <div className="league-line">
+          <span className="league">{me.league}</span>
+          <span className="muted">Рейтингових ігор: {me.ranked_played} · перемог: {me.ranked_won}</span>
         </div>
         <button
           className="btn primary big"
@@ -102,13 +101,20 @@ export function Home({ me, heroes, online, onSelectHero, onPlay, onTutorial }: P
           onClick={() => {
             haptic("tap");
             setStarting(true);
-            onPlay(me.selected_hero, diff);
-            window.setTimeout(() => setStarting(false), 4000);
+            onPlay("ranked", me.selected_hero, diff);
+            window.setTimeout(() => setStarting(false), 1500);
           }}
         >
-          {starting ? "Готуємо арену…" : "Тренування з ботом"}
+          Рейтинговий бій
         </button>
-        <p className="hint">Суперник у тренуванні завжди позначений як бот. За тренування нараховується лише досвід.</p>
+        <div className="mode-grid">
+          <button className="btn" disabled={!online} onClick={() => onPlay("quick", me.selected_hero, diff)}>Швидкий матч</button>
+          <button className="btn" disabled={!online} onClick={() => setPanel("duel")}>Дуель з другом</button>
+          <button className="btn" disabled={!online} onClick={() => setPanel("training")}>Тренування</button>
+        </div>
+        {error && (
+          <div className="lobby-error" role="alert" onClick={onClearError}>{error}</div>
+        )}
       </section>
 
       <footer className="bottom-links">
@@ -119,7 +125,80 @@ export function Home({ me, heroes, online, onSelectHero, onPlay, onTutorial }: P
       {panel && (
         <div className="modal-bg" onClick={() => setPanel(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            {panel === "settings" ? (
+            {panel === "training" ? (
+              <>
+                <h2>Тренування з ботом</h2>
+                <div className="seg" role="radiogroup" aria-label="Складність бота">
+                  {DIFFS.map((d) => (
+                    <button
+                      key={d.id}
+                      role="radio"
+                      aria-checked={diff === d.id}
+                      className={diff === d.id ? "on" : ""}
+                      onClick={() => {
+                        setDiff(d.id);
+                        localStorage.setItem("ma.diff", d.id);
+                      }}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="hint">Суперник у тренуванні завжди позначений як бот. За тренування нараховується лише досвід.</p>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    setPanel(null);
+                    onPlay("training", me.selected_hero, diff);
+                  }}
+                >
+                  Почати тренування
+                </button>
+              </>
+            ) : panel === "duel" ? (
+              <>
+                <h2>Дуель з другом</h2>
+                {invite ? (
+                  <>
+                    <p>Код запрошення (діє 10 хвилин, одноразовий):</p>
+                    <div className="invite-code">{invite}</div>
+                    <div className="row">
+                      {duelLink(invite) && (
+                        <button className="btn primary" onClick={() => shareLink(duelLink(invite)!, "Зіграймо дуель у Gem Clash!")}>
+                          Надіслати в Telegram
+                        </button>
+                      )}
+                      <button
+                        className="btn"
+                        onClick={async () => {
+                          await navigator.clipboard?.writeText(duelLink(invite) ?? invite).catch(() => undefined);
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 1500);
+                        }}
+                      >
+                        {copied ? "Скопійовано" : "Копіювати"}
+                      </button>
+                    </div>
+                    <p className="hint">Матч почнеться, щойно друг прийме запрошення. Не закривайте гру.</p>
+                    <button className="link" onClick={props.onCancelInvite}>Створити інше</button>
+                  </>
+                ) : (
+                  <button className="btn primary" onClick={props.onCreateInvite}>Створити запрошення</button>
+                )}
+                <div className="divider">або</div>
+                <div className="row">
+                  <input
+                    className="code-input"
+                    placeholder="Код друга"
+                    value={code}
+                    maxLength={32}
+                    onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9]/g, ""))}
+                  />
+                  <button className="btn" disabled={!code} onClick={() => props.onJoinInvite(code)}>Приєднатися</button>
+                </div>
+                <p className="hint">Дружні матчі не впливають на рейтинг і дають лише досвід.</p>
+              </>
+            ) : panel === "settings" ? (
               <>
                 <h2>Налаштування</h2>
                 {(["sound", "haptics"] as const).map((k) => (

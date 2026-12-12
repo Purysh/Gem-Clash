@@ -6,3 +6,4 @@ aiosqlite
 alembic
 pydantic-settings
 aiogram==3.34.0
+redis>=5

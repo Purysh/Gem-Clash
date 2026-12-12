@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, GameSocket, login, type HeroInfo, type MatchView, type Me } from "./api";
-import { Home } from "./screens/Home";
+import { Home, type PlayMode } from "./screens/Home";
 import { MatchScreen } from "./screens/Match";
+import { Searching } from "./screens/Searching";
 import { Tutorial } from "./screens/Tutorial";
+import { startParam } from "./telegram";
 
 type Screen =
   | { name: "loading" }
@@ -18,11 +20,24 @@ const ERRORS: Record<string, string> = {
   banned: "Акаунт заблоковано. Зверніться в /support.",
 };
 
+export const LOBBY_ERRORS: Record<string, string> = {
+  invite_expired: "Запрошення недійсне або вже використане.",
+  own_invite: "Це ваше власне запрошення: надішліть його другові.",
+  host_busy: "Друг зараз грає інший матч.",
+  host_offline: "Друг вийшов із гри. Попросіть нове запрошення.",
+  already_in_match: "Спершу завершіть поточний матч.",
+  hero_not_owned: "Цей герой ще не відкритий.",
+  bad_invite: "Невірний код запрошення.",
+};
+
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "loading" });
   const [me, setMe] = useState<Me | null>(null);
   const [heroes, setHeroes] = useState<HeroInfo[]>([]);
   const [net, setNet] = useState<GameSocket["status"]>("connecting");
+  const [queue, setQueue] = useState<{ mode: "ranked" | "quick"; since: number } | null>(null);
+  const [invite, setInvite] = useState<string | null>(null);
+  const [lobbyError, setLobbyError] = useState<string | null>(null);
   const sockRef = useRef<GameSocket | null>(null);
   const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
 
@@ -43,16 +58,30 @@ export function App() {
         const sock = new GameSocket();
         sock.onStatus = setNet;
         sockRef.current = sock;
+        let pendingDuel = startParam()?.startsWith("duel_") ? startParam()!.slice(5) : null;
         off = sock.on((msg) => {
-          // reconnect: if the server still has our match, go back into it
-          if (msg.t === "hello" && msg.active_match_id) sock.send({ t: "match.resync", match_id: msg.active_match_id });
+          if (msg.t === "hello") {
+            // reconnect: if the server still has our match, go back into it
+            if (msg.active_match_id) sock.send({ t: "match.resync", match_id: msg.active_match_id });
+            else if (pendingDuel) sock.send({ t: "invite.accept", code: pendingDuel });
+            pendingDuel = null;
+            setQueue(null); // the server drops queue tickets when the socket closes
+          }
           if (msg.t === "match.state") {
             sock.syncSeq(msg.last_seq);
+            setQueue(null);
+            setInvite(null);
             setScreen((s) => (s.name === "match" && s.initial.match_id === msg.match_id ? s : { name: "match", initial: msg }));
+          }
+          if (msg.t === "queue.left") setQueue(null);
+          if (msg.t === "invite.created") setInvite(msg.code);
+          if (msg.t === "error" && LOBBY_ERRORS[msg.code]) {
+            setQueue(null);
+            setLobbyError(LOBBY_ERRORS[msg.code]);
           }
         });
         sock.connect();
-        setScreen(m.tutorial_done ? { name: "home" } : { name: "tutorial" });
+        setScreen(m.tutorial_done || pendingDuel ? { name: "home" } : { name: "tutorial" });
       } catch (e) {
         const code = e instanceof ApiError ? e.code : "network";
         setScreen({ name: "error", message: ERRORS[code] ?? "Немає з'єднання із сервером. Спробуйте ще раз." });
@@ -64,27 +93,35 @@ export function App() {
     };
   }, []);
 
-  const startTraining = (hero: string, difficulty: string) => {
-    setLastStart({ hero, difficulty });
-    sockRef.current?.send({ t: "training.start", hero, difficulty });
+  const play = (mode: PlayMode, hero: string, difficulty: string) => {
+    const sock = sockRef.current;
+    if (!sock) return;
+    setLobbyError(null);
+    if (mode === "training") {
+      setLastStart({ hero, difficulty });
+      sock.send({ t: "training.start", hero, difficulty });
+    } else {
+      if (sock.send({ t: "queue.join", mode, hero })) setQueue({ mode, since: Date.now() });
+    }
   };
 
   if (screen.name === "loading")
     return (
       <div className="center-screen">
-        <div className="logo">MATCH<span>ARENA</span></div>
+        <div className="logo">GEM<span>CLASH</span></div>
         <div className="spinner" />
       </div>
     );
   if (screen.name === "error")
     return (
       <div className="center-screen">
-        <div className="logo">MATCH<span>ARENA</span></div>
+        <div className="logo">GEM<span>CLASH</span></div>
         <p className="muted">{screen.message}</p>
         <button className="btn primary" onClick={() => location.reload()}>Спробувати ще раз</button>
       </div>
     );
   if (!me || !sockRef.current) return null;
+  const sock = sockRef.current;
   return (
     <>
       {net !== "online" && <div className="net-banner">Відновлюємо з'єднання…</div>}
@@ -103,28 +140,51 @@ export function App() {
           me={me}
           heroes={heroes}
           online={net === "online"}
+          invite={invite}
+          error={lobbyError}
+          onClearError={() => setLobbyError(null)}
           onSelectHero={async (h) => {
             await api.prefs({ selected_hero: h });
             await refreshMe();
           }}
-          onPlay={startTraining}
+          onPlay={play}
+          onCreateInvite={() => sock.send({ t: "invite.create", hero: me.selected_hero })}
+          onCancelInvite={() => setInvite(null)}
+          onJoinInvite={(code) => {
+            setLobbyError(null);
+            sock.send({ t: "invite.accept", code, hero: me.selected_hero });
+          }}
           onTutorial={() => setScreen({ name: "tutorial" })}
+        />
+      )}
+      {screen.name === "home" && queue && (
+        <Searching
+          mode={queue.mode}
+          since={queue.since}
+          onCancel={() => {
+            sock.send({ t: "queue.leave" });
+            setQueue(null);
+          }}
+          onTraining={() => {
+            sock.send({ t: "queue.leave" });
+            setQueue(null);
+            play("training", me.selected_hero, "normal");
+          }}
         />
       )}
       {screen.name === "match" && (
         <MatchScreen
           key={screen.initial.match_id}
           initial={screen.initial}
-          sock={sockRef.current}
+          sock={sock}
           heroes={heroes}
           onExit={async () => {
             await refreshMe();
             setScreen({ name: "home" });
           }}
-          onRematch={async () => {
+          onRematchTraining={async () => {
             await refreshMe();
-            const h = lastStart?.hero ?? me.selected_hero;
-            startTraining(h, lastStart?.difficulty ?? "normal");
+            play("training", lastStart?.hero ?? me.selected_hero, lastStart?.difficulty ?? "normal");
           }}
         />
       )}

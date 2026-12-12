@@ -17,7 +17,9 @@ from .config import Settings, get_settings
 from .db import Database, HeroOwnership, MatchRecord, User, utcnow
 from .economy import ECONOMY_VERSION, REWARDS, STARTER_HEROES, STARTING_BALANCE, level_from_xp
 from .ledger import apply_delta
+from .kv import make_kv
 from .matches import MatchService
+from .rating import league_for
 from .security import AuthError, ReplayGuard, TokenBucket, issue_token, read_token, validate_init_data
 
 log = logging.getLogger("gem_clash")
@@ -40,8 +42,9 @@ class Prefs(BaseModel):
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     db = Database(settings.database_url)
-    service = MatchService(db, bot_think_ms=settings.bot_think_ms)
-    guard = ReplayGuard(settings.init_data_max_reuse, settings.init_data_max_age_seconds)
+    kv = make_kv(settings.redis_url)
+    service = MatchService(db, bot_think_ms=settings.bot_think_ms, kv=kv)
+    guard = ReplayGuard(kv, settings.init_data_max_reuse, settings.init_data_max_age_seconds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -50,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await service.start()
         yield
         await service.stop()
+        await kv.close()
         await db.dispose()
 
     app = FastAPI(title="GEM CLASH API", version=ENGINE_VERSION, lifespan=lifespan)
@@ -108,7 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def auth_telegram(body: TelegramAuth):
         try:
             data = validate_init_data(body.init_data, settings.bot_token, settings.init_data_max_age_seconds)
-            guard.check(data["hash"])
+            await guard.check(data["hash"])
         except AuthError as e:
             raise HTTPException(401, e.code)
         user = await upsert_user(data["user"])
@@ -137,6 +141,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "id": user.id, "first_name": user.first_name, "username": user.username,
             "coins": user.coins, "crystals": user.crystals, "xp": user.xp, "trophies": user.trophies,
             "level": level, "level_xp": into, "level_xp_needed": need,
+            "league": league_for(user.trophies), "ranked_played": user.ranked_played,
+            "ranked_won": user.ranked_won,
             "heroes": sorted(owned), "selected_hero": user.selected_hero,
             "tutorial_done": user.tutorial_done,
             "active_match_id": active.id if active else None,
@@ -215,10 +221,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with send_lock:
                 await ws.send_json(payload)
 
+        async def load_user() -> User:
+            async with db.sessions() as s:
+                u = await s.get(User, user.id)
+            if u is None or u.banned:
+                raise CommandError("forbidden")
+            return u
+
         service.subscribe(user.id, send)
         active = service.active_match_for(user.id)
         await send({"t": "hello", "user_id": user.id, "active_match_id": active.id if active else None,
                     "token_expires_at": sess.exp})
+        await send({"t": "rtt.probe", "ts": service.clock()})
         try:
             while True:
                 raw = await ws.receive_text()
@@ -240,6 +254,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     if t == "ping":
                         await send({"t": "pong", "server_time_ms": int(service.clock() * 1000)})
+                    elif t == "rtt.echo":
+                        # latency measured by the server itself (client only echoes our timestamp)
+                        sent = msg.get("ts")
+                        if isinstance(sent, (int, float)):
+                            rtt = int((service.clock() - float(sent)) * 1000)
+                            if 0 <= rtt < 10_000:
+                                service.rtt[user.id] = rtt
+                    elif t == "queue.join":
+                        u = await load_user()
+                        await send(await service.queue_join(u, str(msg.get("mode", "")),
+                                                            str(msg.get("hero", u.selected_hero))))
+                    elif t == "queue.leave":
+                        await send(service.queue_leave(user.id))
+                    elif t == "invite.create":
+                        u = await load_user()
+                        await send(await service.invite_create(u, str(msg.get("hero", u.selected_hero))))
+                    elif t == "invite.accept":
+                        u = await load_user()
+                        await service.invite_accept(u, str(msg.get("code", "")), str(msg.get("hero", u.selected_hero)))
+                    elif t == "match.rematch":
+                        await send(await service.request_rematch(user.id, str(msg.get("match_id", ""))))
                     elif t == "training.start":
                         async with db.sessions() as s:
                             u = await s.get(User, user.id)
