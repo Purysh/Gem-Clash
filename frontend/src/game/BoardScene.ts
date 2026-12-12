@@ -477,24 +477,33 @@ export class BoardScene extends Phaser.Scene {
       rays.setData("spin", 0.9);
       this.spinners.add(rays);
       v.orbit = JUICE.map((tint, i) => this.add.image(Math.cos(i * 1.257) * 36, Math.sin(i * 1.257) * 15, "drop").setTint(tint));
-      const [ck, cs] = this.fruitTex("core");
+      const [ck, cs] = this.fruitTex(this.textures.exists("core3_3d") ? "core3" : "core");
       const seed = this.add.image(0, 0, ck === "core" ? "coreseed" : ck);
       v.kind = "core";
       v.fruitImg = seed;
-      v.base = ck === "core" ? 1.12 : 1.18 * cs;
+      v.base = ck === "core" ? 1.12 : (ck === "core3_3d" ? 1.25 : 1.18) * cs;
       v.oy = 0;
       v.add([rays, ...v.orbit, seed]);
     } else {
       const lance = sp === "rh" || sp === "rv", vortex = sp === "bomb";
       // 2D art: the bomb is its own sprite; a lance is the plain fruit under a big double arrow
-      const bombArt = vortex && this.textures.exists(`vortex_${color}_3d`);
-      const [gk, gs] = this.fruitTex(bombArt ? `vortex_${color}` : `gem_${color}`);
+      // 3D renders: a toy rocket for the lance, a round bomb with a lit fuse (older 2D art as fallback)
+      const rocket = lance && this.textures.exists(`rocket_${color}_3d`);
+      const bomb3 = vortex && this.textures.exists(`bomb3_${color}_3d`);
+      const bombArt = vortex && (bomb3 || this.textures.exists(`vortex_${color}_3d`));
+      const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : `gem_${color}`);
       const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
       v.fi = color;
-      if (bombArt) {
+      if (rocket) {
+        v.kind = "lance";
+        v.base = 1.22 * gs;
+        v.oy = 0;
+        v.baseRot = sp === "rv" ? -Math.PI / 2 : 0; // radians, kept by the idle animation
+        body.setRotation(v.baseRot);
+      } else if (bombArt) {
         v.kind = "vortex";
-        v.base = 1.3 * gs;
+        v.base = (bomb3 ? 1.08 : 1.3) * gs;
         v.oy = 0;
       } else {
         v.kind = lance ? "lance" : "fruit";
@@ -504,7 +513,16 @@ export class BoardScene extends Phaser.Scene {
       }
       body.y = v.oy;
       v.add(body);
-      if (lance) {
+      if (rocket) {
+        // the nozzle flame flickers; the rocket strains along its axis
+        const k = (TEX * 1.22) / 2;
+        const fx = sp === "rv" ? 0 : -0.86 * k, fy = sp === "rv" ? 0.86 * k : 0;
+        const f = this.add.image(fx, fy, "flare").setBlendMode("ADD").setScale(1.3).setTint(0xffb13d);
+        f.setData("spin", 7);
+        this.spinners.add(f);
+        this.pulsers.add(f);
+        v.addAt(f, 0);
+      } else if (lance) {
         const [ak, as] = this.fruitTex("arrow");
         const l = this.add.image(0, 0, ak === "arrow" ? "lance" : ak).setScale(ak === "arrow" ? 0.86 : 1.02 * as);
         if (sp === "rv") l.setAngle(90);
@@ -513,8 +531,9 @@ export class BoardScene extends Phaser.Scene {
         v.add(l);
       } else if (vortex && bombArt) {
         // the lit fuse: a spark that twinkles at the fuse tip
-        const k = (TEX * 1.3) / 192;
-        const f = this.add.image(72 * k, -62 * k, "flare").setBlendMode("ADD").setScale(1.6);
+        const k = (TEX * (bomb3 ? 1.0 : 1.3)) / 192;
+        const [sx, sy] = bomb3 ? (color === 0 ? [0.3, -0.42] : [0.1, -0.47]).map((q) => q * TEX) : [72 * k, -62 * k];
+        const f = this.add.image(sx, sy, "flare").setBlendMode("ADD").setScale(1.6);
         f.setData("spin", 5);
         this.spinners.add(f);
         this.pulsers.add(f);
@@ -1041,7 +1060,7 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
-  private beam(x: number, y: number, vertical: boolean, color: number) {
+  private beam(x: number, y: number, vertical: boolean, color: number, fi = -1) {
     const len = CELL * this.n;
     const b = this.add.image(vertical ? x : len / 2, vertical ? len / 2 : y, "beam").setDepth(7).setBlendMode("ADD").setTint(color);
     b.setDisplaySize(len, 34);
@@ -1051,11 +1070,24 @@ export class BoardScene extends Phaser.Scene {
     // the lance tips fly to the edges
     if (this.full) {
       for (const d of [-1, 1]) {
-        const tip = this.add.image(x, y, "lance").setDepth(8).setScale(0.6).setBlendMode("ADD").setAngle(vertical ? 90 : 0);
-        this.tweens.add({
-          targets: tip, x: vertical ? x : d > 0 ? len + 40 : -40, y: vertical ? (d > 0 ? len + 40 : -40) : y,
-          duration: 260, ease: "Quad.easeIn", onComplete: () => tip.destroy(),
-        });
+        const rk = fi >= 0 && this.textures.exists(`rocket_${fi}_3d`) ? `rocket_${fi}_3d` : null;
+        // a real rocket flies to each edge, leaving puffs of smoke and sparks behind
+        const tip = rk
+          ? this.add.image(x, y, rk).setDepth(8).setScale((TEX * 1.0) / this.textures.get(rk).getSourceImage().width)
+              .setAngle(vertical ? (d > 0 ? 90 : -90) : d > 0 ? 0 : 180)
+          : this.add.image(x, y, "lance").setDepth(8).setScale(0.6).setBlendMode("ADD").setAngle(vertical ? 90 : 0);
+        const tx = vertical ? x : d > 0 ? len + 60 : -60, ty = vertical ? (d > 0 ? len + 60 : -60) : y;
+        this.tweens.add({ targets: tip, x: tx, y: ty, duration: rk ? 380 : 260, ease: "Quad.easeIn", onComplete: () => tip.destroy() });
+        if (rk) {
+          for (let k = 1; k <= 6; k++) {
+            this.time.delayedCall(k * 45, () => {
+              if (!tip.active) return;
+              const puff = this.add.image(tip.x, tip.y, "flare").setDepth(7).setBlendMode("ADD").setTint(k % 2 ? 0xffb13d : 0xffffff).setScale(1.4);
+              this.tweens.add({ targets: puff, scale: 0.2, alpha: 0, duration: 380, onComplete: () => puff.destroy() });
+              this.sparks.explode(2, tip.x, tip.y);
+            });
+          }
+        }
       }
     }
   }
@@ -1066,8 +1098,9 @@ export class BoardScene extends Phaser.Scene {
     const color = src ? COLORS[src[0]] : 0xffffff;
     const combo = kind.includes("+");
     const juice = src && src[0] >= 0 ? JUICE[src[0]] : color;
-    if (kind.includes("rh") || combo) this.beam(x, y, false, juice);
-    if (kind.includes("rv") || combo) this.beam(x, y, true, juice);
+    const fi = src && src[0] >= 0 ? src[0] : -1;
+    if (kind.includes("rh") || combo) this.beam(x, y, false, juice, fi);
+    if (kind.includes("rv") || combo) this.beam(x, y, true, juice, fi);
     if (this.full && (kind.includes("rh") || kind.includes("rv")) && src && src[0] >= 0) {
       // the lance leaves a trail of juice drops along its line
       for (let k = 0; k < this.n; k++) {

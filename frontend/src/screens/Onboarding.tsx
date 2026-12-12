@@ -19,7 +19,7 @@ type Lesson = { id: number; title: string; goal: number; moves: number; tip: str
 const LESSONS: Lesson[] = [
   { id: 0, title: "Перші кроки", goal: 60, moves: 5, seed: 11, tip: "Проведи пальцем, щоб поставити 3 однакові фрукти в ряд!" },
   { id: 1, title: "Твій скіл", goal: 90, moves: 6, seed: 23, skill: true, tip: "Збирай фрукти кольору свого скіла: вони заряджають шкалу!" },
-  { id: 2, title: "Останні штрихи", goal: 120, moves: 7, seed: 37, specials: true, tip: "Збери 4 в ряд, і з'явиться Стріла. Зістав її, щоб вона вистрілила!" },
+  { id: 2, title: "Останні штрихи", goal: 120, moves: 7, seed: 37, specials: true, tip: "Збери 4 в ряд, і з'явиться Ракета. Зістав її з фруктами, щоб вона злетіла!" },
 ];
 
 type Phase =

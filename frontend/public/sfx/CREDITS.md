@@ -50,3 +50,4 @@ Kenney "UI Audio", "Impact Sounds", "Casino Audio", "Music Jingles" (steel drum,
 | sk_forest | dry leaves rustle + water bubble |
 | sk_cosmos | slow bamboo swoosh + two soft heavy thuds (heartbeat) + low glass tink |
 | sk_king | heavy bell, pitched up + coins shake |
+- sp_lance.mp3 (rocket launch), sp_vortex.mp3 (bomb blast), 2026-12-12: mixes of "25 bang / firework SFX" by rubberduck (opengameart.org, CC0 1.0) and Kenney Sci-Fi Sounds (CC0).

@@ -31,7 +31,7 @@ HEROES: dict[str, Hero] = {
         Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
              "Очищає рядок і стовпець, де найбільше чорниць."),
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
-             "Запускає 2 Стріли з випадкових фруктів."),
+             "Запускає 2 Ракети з випадкових фруктів."),
         Hero("forest", "Forest", GREEN, "bloom", "Розквіт",
              "Перетворює 7 випадкових фруктів на кавуни."),
         Hero("cosmos", "Cosmos", PURPLE, "singularity", "Сингулярність",
