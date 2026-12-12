@@ -333,3 +333,18 @@ async def test_recovery_after_restart(svc):
         assert ack.get("duplicate") is True
     async with db.sessions() as s:
         assert (await s.get(MatchRecord, lm.id)).status == "active"
+
+
+def test_rounds_grow_with_trophies():
+    from app.matches import rounds_for_trophies
+    assert [rounds_for_trophies(t) for t in (0, 99, 100, 1000, 3600)] == [3, 3, 5, 5, 5]
+
+
+async def test_ranked_match_rounds_follow_ladder(svc):
+    service, db, _ = svc
+    async with db.sessions() as s:
+        for u in (await s.execute(select(User))).scalars():
+            u.trophies = 1200
+        await s.commit()
+    lm = await ranked_game(service)
+    assert lm.match.rules.rounds == 5

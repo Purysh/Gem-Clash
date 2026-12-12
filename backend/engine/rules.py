@@ -8,19 +8,19 @@ from dataclasses import asdict, dataclass, replace
 
 @dataclass(frozen=True)
 class Rules:
-    version: str = "1.1.0"  # 1.1.0: gilded gems, final-round multiplier
+    version: str = "1.2.0"  # 1.1.0: gilded gems, final-round multiplier; 1.2.0: 2 moves a turn (+1 extra), skill 6
     board_size: int = 7
     num_colors: int = 5
     rounds: int = 3
-    moves_per_turn: int = 3
+    moves_per_turn: int = 2
     turn_seconds: int = 30
     points_per_piece: int = 10
-    ability_cost: int = 7
+    ability_cost: int = 6
     # Extra moves: granted when a single cluster of >= extra_move_min_cluster pieces
     # is matched. Only the player's own swap counts unless extra_move_on_cascade.
     extra_move_min_cluster: int = 4
     extra_move_on_cascade: bool = False
-    max_extra_moves_per_turn: int = 2
+    max_extra_moves_per_turn: int = 1
     # Ties after the regular rounds are decided by up to N extra rounds; then draw.
     max_extra_rounds: int = 1
     # Safety cap: a resolution never runs more than this many cascade steps.

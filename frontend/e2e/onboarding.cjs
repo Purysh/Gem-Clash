@@ -93,8 +93,26 @@ fs.mkdirSync(out, { recursive: true });
   await shot("07_boss_vs");
   if (!(await page.getByText("Панда Жарко").count())) errors.push("boss name not shown");
   await page.locator(".board canvas").waitFor();
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(700);
+  await shot("08_boss_host");
+  await page.waitForTimeout(1500);
+  await shot("08_boss_round");
+  await page.waitForTimeout(1800);
   await shot("08_boss_match");
+  // one round of play: our moves, then the boss moves on a dimmed board
+  const { validMoves } = require("./moves.cjs");
+  for (let i = 0, t0 = Date.now(); Date.now() - t0 < 40000 && i < 4; ) {
+    const st = await page.evaluate(() => { const v = window.__maView, s = window.__maScene; return v && { board: v.state.board, me: v.you, turn: v.state.turn_player, busy: s.isBusy, inter: s.interactive }; });
+    if (!st || st.turn !== st.me) { if (i >= 2) { await page.waitForTimeout(500); await shot("09_boss_turn"); break; } await page.waitForTimeout(200); continue; }
+    if (st.busy || !st.inter) { await page.waitForTimeout(150); continue; }
+    const [[r1, c1], [r2, c2]] = validMoves(st.board)[0];
+    const box = await page.locator(".board canvas").boundingBox();
+    const cell = box.width / 7, p = (r, c) => [box.x + (c + 0.5) * cell, box.y + (r + 0.5) * cell];
+    const [x1, y1] = p(r1, c1), [x2, y2] = p(r2, c2);
+    await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 5 }); await page.mouse.up();
+    i++;
+    await page.waitForTimeout(600);
+  }
   console.log(JSON.stringify({ errors }));
   await browser.close();
   process.exit(errors.length ? 1 : 0);

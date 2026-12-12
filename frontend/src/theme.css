@@ -794,3 +794,45 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .ob-node.boss b { bottom: 8px; }
 @keyframes ob-boss { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .96); } }
 @keyframes ob-taunt { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -6deg; } 86% { rotate: 6deg; } 94% { rotate: -3deg; } }
+
+/* ===================== turn feel: the board dims while the rival moves ===================== */
+.screen.match .board-wrap .board canvas { transition: filter .45s ease; }
+.screen.match .board-wrap.op-turn .board canvas { filter: brightness(.58) saturate(.8); }
+.screen.match .board-wrap.my-turn .board { box-shadow: 0 0 0 0 #0000, 0 0 22px #45c8ff55; }
+.turn-banner { left: 0 !important; right: 0; transform: none !important; translate: 0 -50%; text-align: center; border-radius: 0; animation: tb-slide 1.3s cubic-bezier(.2,.9,.3,1) both !important; }
+.turn-banner:not(.mine) { color: #ffd0dc; background: linear-gradient(90deg, transparent, #c4163fe6 18%, #c4163fe6 82%, transparent); text-shadow: 0 3px 0 var(--ink); }
+.turn-banner.mine { background: linear-gradient(90deg, transparent, #1f86f0e6 18%, #1f86f0e6 82%, transparent); color: #fff; }
+@keyframes tb-slide { 0% { transform: translateX(-100%) skewX(-12deg); opacity: 0; } 18% { transform: none; opacity: 1; } 80% { transform: none; opacity: 1; } 100% { transform: translateX(100%) skewX(-12deg); opacity: 0; } }
+.round-banner { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(60% 30% at 50% 50%, #1b0a3dcc, #0000); }
+.round-banner b { font: 900 italic 54px Rubik; color: #fff; -webkit-text-stroke: 3px var(--ink); text-shadow: 0 6px 0 var(--ink); animation: rb-in 1.3s cubic-bezier(.3,1.6,.5,1) both; }
+.round-banner.final b { color: #ffd34d; }
+.round-banner em { font: 900 italic 40px Rubik; color: #ff8f1f; -webkit-text-stroke: 2px var(--ink); animation: rb-in 1.3s .12s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes rb-in { 0% { transform: scale(2.4); opacity: 0; } 22% { transform: scale(1); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: 0; } }
+
+/* ===================== boss fight: the boss stands on the stall ===================== */
+.who.no-ava .who-ava { visibility: hidden; }
+.boss-stage { position: absolute; right: 0; top: calc(var(--safe-top) + var(--content-top) + 16px); height: 112px; width: 34%; z-index: 1; pointer-events: none; display: flex; justify-content: center; align-items: flex-end; }
+.boss-fig { height: 100%; width: auto; max-width: 100%; object-fit: contain; transform-origin: 50% 100%; filter: drop-shadow(0 8px 6px #0007); animation: bs-breathe 2.4s ease-in-out infinite; }
+.boss-stage.active .boss-fig { filter: drop-shadow(0 0 12px #ff6a8aaa) drop-shadow(0 8px 6px #0007); }
+.boss-fig.mood-joy { animation: bs-joy .8s cubic-bezier(.3,1.6,.5,1), bs-breathe 2.4s .8s ease-in-out infinite; }
+.boss-fig.mood-hit { animation: bs-hit .6s ease-out, bs-breathe 2.4s .6s ease-in-out infinite; }
+.boss-fig.mood-power { animation: bs-power 1s ease-out, bs-breathe 2.4s 1s ease-in-out infinite; }
+@keyframes bs-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97); } }
+@keyframes bs-joy { 0% { transform: none; } 35% { transform: translateY(-18%) scale(1.05, .95) rotate(-4deg); } 70% { transform: translateY(0) scale(1.08, .92); } 100% { transform: none; } }
+@keyframes bs-hit { 0% { transform: none; filter: brightness(2) drop-shadow(0 0 8px #fff); } 20% { transform: translateX(10%) rotate(8deg); } 45% { transform: translateX(-6%) rotate(-5deg); } 70% { transform: translateX(3%); } 100% { transform: none; } }
+@keyframes bs-power { 0% { transform: none; } 30% { transform: scale(1.18); filter: drop-shadow(0 0 22px #ffd34d) brightness(1.3); } 100% { transform: none; } }
+.boss-say { position: absolute; right: 70%; top: 6%; max-width: 150px; padding: 6px 10px; border-radius: 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink);
+  font: 800 12px/1.3 Rubik; box-shadow: 0 3px 0 var(--ink); animation: ob-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+.boss-say::after { content: ""; position: absolute; right: -11px; top: 12px; border: 7px solid transparent; border-left: 10px solid var(--ink); }
+.host-intro { position: absolute; left: 2%; bottom: 0; z-index: 3; display: flex; align-items: flex-end; gap: 2px; width: 62%; pointer-events: none; animation: ob-in .45s cubic-bezier(.3,1.5,.5,1) both; }
+.host-intro img { width: 34%; height: auto; filter: drop-shadow(0 6px 4px #0006); }
+.host-intro .hi-bubble { flex: 1; margin-bottom: 30%; padding: 6px 9px; border-radius: 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink); font: 700 12px/1.3 Rubik; box-shadow: 0 3px 0 var(--ink); }
+.host-intro .hi-bubble b { display: block; color: #6a3fe0; font-size: 11px; }
+
+.stage .tug, .stage .top .scorebox { position: relative; z-index: 3; }
+.boss-say { right: 78%; top: 2%; }
+.rtabs { display: flex; justify-content: center; gap: 3px; margin-top: 3px; }
+.rtabs i { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--ink); background: #2a1466; color: #9d8cd6; font: 900 12px/16px Rubik; font-style: normal; text-align: center; }
+.rtabs i.done { background: #5a35c8; color: #fff; }
+.rtabs i.now { background: linear-gradient(180deg, #ffe14d, #ff9d00); color: var(--ink); transform: scale(1.15); box-shadow: 0 0 10px #ffd34d; }
+.rtabs i.fin:not(.now):not(.done) { color: #ff8f1f; }

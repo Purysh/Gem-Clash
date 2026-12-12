@@ -9,7 +9,7 @@ import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { SpecialsHelp } from "./SpecialsHelp";
 import { RewardChips } from "./RewardChips";
-import { BOSSES } from "./bosses";
+import { BOSSES, BOSS_LINES, HOST } from "./bosses";
 
 const ERR_TEXT: Record<string, string> = {
   invalid_move: "Такий хід не створює збігу",
@@ -174,19 +174,36 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // turn-change banner
+  // round banner ("Раунд 2", the last one "Фінал ×2"), then the turn-change banner
   const turnKey = `${shown.state.turn_number}:${shown.state.turn_player}`;
+  const lastRound = useRef(0);
+  const [roundBanner, setRoundBanner] = useState<{ id: number; text: string; final: boolean } | null>(null);
   useEffect(() => {
     if (shown.state.finished) return;
-    const mine = shown.state.turn_player === shown.you;
-    const id = Date.now();
-    setTurnBanner({ id, mine });
-    if (mine) {
-      sfx.turn();
-      haptic("tap");
+    const s0 = shown.state;
+    const newRound = s0.round !== lastRound.current;
+    lastRound.current = s0.round;
+    const ts: number[] = [];
+    let delay = 0;
+    if (newRound) {
+      const final = !!s0.extra_round || s0.round === s0.rounds;
+      const rid = Date.now() + 1;
+      const startIn = vs ? 2300 : 0;
+      ts.push(window.setTimeout(() => setRoundBanner({ id: rid, final, text: s0.extra_round ? "Дод. раунд" : final ? "Фінал" : `Раунд ${s0.round}` }), startIn));
+      ts.push(window.setTimeout(() => setRoundBanner((b) => (b?.id === rid ? null : b)), startIn + 1300));
+      delay = startIn + 1300;
     }
-    const t = window.setTimeout(() => setTurnBanner((b) => (b?.id === id ? null : b)), 1300);
-    return () => window.clearTimeout(t);
+    const mine = s0.turn_player === shown.you;
+    const id = Date.now();
+    ts.push(window.setTimeout(() => {
+      setTurnBanner({ id, mine });
+      if (mine) {
+        sfx.turn();
+        haptic("tap");
+      }
+    }, delay));
+    ts.push(window.setTimeout(() => setTurnBanner((b) => (b?.id === id ? null : b)), delay + 1300));
+    return () => ts.forEach((t) => window.clearTimeout(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnKey]);
 
@@ -212,6 +229,15 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   // a named boss of the journey shows its face instead of the robot
   const boss = opRaw.is_bot ? BOSSES.find((b) => b.name === opRaw.name) : undefined;
   const opP: PlayerView = boss ? { ...opRaw, avatar: boss.face, is_bot: false } : opRaw;
+  // the host opens a boss fight right after the VS screen
+  const [hostLine, setHostLine] = useState(false);
+  useEffect(() => {
+    if (!boss || !vs) return;
+    const a = window.setTimeout(() => setHostLine(true), 2300);
+    const b = window.setTimeout(() => setHostLine(false), 5200);
+    return () => { window.clearTimeout(a); window.clearTimeout(b); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!boss]);
   const abilityReady =
     myTurn && !view.state.ability_used && view.players[me].energy >= view.state.ability_cost;
   const heroInfo = (id: string) => heroes.find((h) => h.id === id);
@@ -320,7 +346,13 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <div className="top">
           <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" mood={moods[me]} />
           <div className="scorebox">
-            <div className="round ol1">{st.extra_round ? "Дод. раунд" : `Раунд ${st.round}/${st.rounds}`} · {MODE_NAMES[view.mode] ?? view.mode}</div>
+            <div className="round ol1">{MODE_NAMES[view.mode] ?? view.mode}</div>
+            <div className="rtabs" aria-label={st.extra_round ? "Додатковий раунд" : `Раунд ${st.round} з ${st.rounds}`}>
+              {Array.from({ length: st.rounds }, (_, i) => (
+                <i key={i} className={`${i + 1 < st.round || st.extra_round ? "done" : i + 1 === st.round ? "now" : ""} ${i + 1 === st.rounds ? "fin" : ""}`}>{i + 1}</i>
+              ))}
+              {st.extra_round && <i className="now fin">+</i>}
+            </div>
             {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
           </div>
           <Who
@@ -330,9 +362,17 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             mood={moods[1 - me]}
             grad="var(--op)"
             right
+            noAva={!!boss}
           />
         </div>
         <Tug me={meP.score} op={opP.score} meName={meP.name} />
+        {boss && <BossOnStage src={boss.src} name={boss.name} mood={moods[1 - me]} active={st.turn_player === 1 - me && !st.finished} />}
+        {boss && hostLine && (
+          <div className="host-intro">
+            <img src={HOST.src} alt={HOST.name} />
+            <div className="hi-bubble"><b>{HOST.name}</b>Хто більше набере, той і переміг. Успіху, {meP.name}!</div>
+          </div>
+        )}
         <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={18} /></button>
       </div>
       <div className="cards3">
@@ -357,12 +397,18 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <span className="turn">{myTurn ? `ВАШ ХІД · ${remaining}` : `Хід суперника · ${remaining}`}</span>
         <button className="sp-q ol1" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
       </div>
-      <div className="board-wrap">
+      <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
           <div ref={host} className="board" />
           {popups.map((p) => (
             <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
           ))}
+          {roundBanner && (
+            <div key={roundBanner.id} className={`round-banner ${roundBanner.final ? "final" : ""}`}>
+              <b>{roundBanner.text}</b>
+              {roundBanner.final && (st.multiplier ?? 1) > 1 && <em>×{st.multiplier}</em>}
+            </div>
+          )}
           {turnBanner && (
             <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
               {turnBanner.mine ? "Ваш хід" : "Хід суперника"}
@@ -396,15 +442,36 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-function Who({ p, active, label, grad, right, mood }: {
-  p: PlayerView; active: boolean; label: string; grad: string; right?: boolean; mood?: { m: string; k: number };
+function Who({ p, active, label, grad, right, mood, noAva }: {
+  p: PlayerView; active: boolean; label: string; grad: string; right?: boolean; mood?: { m: string; k: number }; noAva?: boolean;
 }) {
   return (
-    <div className={`who ${right ? "right" : ""} ${active ? "active" : ""}`}>
+    <div className={`who ${right ? "right" : ""} ${active ? "active" : ""} ${noAva ? "no-ava" : ""}`}>
       <div key={mood?.k} className={`who-ava mood-${mood?.m ?? "idle"}`}>
         <Avatar url={p.avatar} name={p.name} bot={p.is_bot} skill={p.hero} size={64} ring={grad} className={active ? "on" : ""} />
       </div>
       <div className="nm"><b className="ol1">{p.name}</b>{label && <em className="ol1">{label}</em>}</div>
+    </div>
+  );
+}
+
+/** A journey boss stands on the stall at full height: breathes, reacts and taunts. */
+function BossOnStage({ src, name, mood, active }: { src: string; name: string; mood?: { m: string; k: number }; active: boolean }) {
+  const [line, setLine] = useState<{ k: number; text: string } | null>({ k: 0, text: BOSS_LINES.start[0] });
+  useEffect(() => {
+    const t = window.setTimeout(() => setLine(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [line?.k]);
+  useEffect(() => {
+    if (!mood) return;
+    const pool = BOSS_LINES[mood.m as keyof typeof BOSS_LINES] ?? BOSS_LINES.joy;
+    // not every reaction speaks, so the boss does not chatter
+    if (mood.m === "power" || mood.k % 2 === 0) setLine({ k: mood.k, text: pool[mood.k % pool.length] });
+  }, [mood?.k]);
+  return (
+    <div className={`boss-stage ${active ? "active" : ""}`} aria-label={name}>
+      <img key={`f${mood?.k ?? 0}`} className={`boss-fig mood-${mood?.m ?? "idle"}`} src={src} alt="" draggable={false} />
+      {line && <div key={`s${line.k}`} className="boss-say">{line.text}</div>}
     </div>
   );
 }

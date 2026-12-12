@@ -29,3 +29,11 @@ export const BOSSES: Boss[] = [
 ];
 
 export const HOST = { name: "Папуга Кеша", src: `${BASE}heroes/host.webp`, face: `${BASE}heroes/host-face.webp` };
+
+/** What a boss says during a fight, by mood. */
+export const BOSS_LINES: Record<"start" | "joy" | "hit" | "power", string[]> = {
+  start: ["Ну що, почнемо?", "Готуй кошик, зараз буде сік!"],
+  joy: ["Ха! Бачив?", "Оце комбо!", "Ще трохи, і я виграв!"],
+  hit: ["Ой! Мої фрукти!", "Це було боляче!", "Пощастило тобі…"],
+  power: ["Відчуй мою силу!", "А тепер мій суперудар!"],
+};

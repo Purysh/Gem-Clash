@@ -3,6 +3,7 @@ friendly duels, rematches, presence, crash recovery, persistence, rewards.
 """
 from __future__ import annotations
 
+import dataclasses
 import asyncio
 import logging
 import secrets
@@ -36,6 +37,12 @@ log = logging.getLogger("gem_clash.matches")
 Sender = Callable[[dict], Awaitable[None]]
 
 DIFF_NAMES = {"easy": "Легкий", "normal": "Звичайний", "hard": "Складний"}
+def rounds_for_trophies(trophies: int) -> int:
+    """Duels with real players: 3 short rounds for the very first games (below 100 trophies), then 5.
+    Bosses and training always use the default 3."""
+    return 3 if trophies < 100 else 5
+
+
 # Named training bosses of the journey: id -> (shown name, the bot's skill). Same bot, a face and a name.
 TRAINING_BOSSES = {"panda": ("Панда Жарко", "inferno")}
 
@@ -264,6 +271,11 @@ class MatchService:
         seed = secrets.randbits(63)
         bot_seed = secrets.randbits(63)
         rules = DEFAULT_RULES
+        if mode in ("ranked", "quick", "friendly"):
+            # the match grows with the ladder: short duels for newcomers, longer ones higher up
+            async with self.db.sessions() as s:
+                trophies = [(await s.get(User, uid)).trophies for uid in seats if uid is not None]
+            rules = dataclasses.replace(DEFAULT_RULES, rounds=rounds_for_trophies(min(trophies or [0])))
         m = Match(rules, seed, heroes)
         lm = LiveMatch(id=str(uuid.uuid4()), mode=mode, match=m, seats=seats, names=names,
                        bot_difficulty=bot_difficulty, bot_rng=Rng(bot_seed))

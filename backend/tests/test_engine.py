@@ -267,12 +267,12 @@ def play_out(seed, heroes=("inferno", "frost"), diff="normal", rules=R):
 def test_turn_structure_and_timeout():
     m = Match(R, 7, ["volt", "forest"])
     p = m.turn_player
-    assert m.moves_left == 3 and m.round == 1
+    assert m.moves_left == R.moves_per_turn and m.round == 1
     with pytest.raises(CommandError) as e:
         m.apply(Command("swap", 1 - p, (0, 0), (0, 1)))
     assert e.value.code == "not_your_turn"
     m.apply(Command("timeout", p))
-    assert m.turn_player == 1 - p and m.moves_left == 3 and m.round == 1
+    assert m.turn_player == 1 - p and m.moves_left == R.moves_per_turn and m.round == 1
     m.apply(Command("timeout", 1 - p))
     assert m.round == 2 and m.turn_player == 1 - p  # starter alternates
 
