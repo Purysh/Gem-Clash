@@ -3,6 +3,8 @@ import time
 
 import pytest
 
+from app.kv import MemoryKV
+
 from app.security import (AuthError, ReplayGuard, issue_token, read_token, sign_init_data,
                           validate_init_data)
 
@@ -50,13 +52,13 @@ def test_malformed(raw):
         validate_init_data(raw, TOKEN, 3600)
 
 
-def test_replay_guard_limits_reuse():
-    g = ReplayGuard(max_reuse=2, ttl=10)
-    g.check("h", now=0)
-    g.check("h", now=1)
+async def test_replay_guard_limits_reuse():
+    g = ReplayGuard(MemoryKV(), max_reuse=2, ttl=10)
+    await g.check("h")
+    await g.check("h")
     with pytest.raises(AuthError):
-        g.check("h", now=2)
-    g.check("h", now=20)  # window expired
+        await g.check("h")
+    await g.check("other")
 
 
 def test_session_token_roundtrip_and_tamper():

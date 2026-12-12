@@ -31,9 +31,9 @@ Telegram Bot API ◄── aiogram 3.34 (bot/)
 ## Протокол WebSocket `/ws`
 Перше повідомлення: `{"t":"auth","token":...}` (токен не в URL, щоб не потрапляв у логи). Ліміти: 2 КБ на повідомлення, 15 повідомлень/с (burst 30).
 
-Клієнт → сервер: `training.start {hero, difficulty}`, `match.swap {match_id, a, b, seq}`, `match.ability {match_id, seq}`, `match.forfeit {match_id, seq}`, `match.resync {match_id}`, `ping`.
+Клієнт → сервер: `training.start {hero, difficulty}`, `queue.join {mode: ranked|quick, hero}`, `queue.leave`, `invite.create {hero}`, `invite.accept {code, hero}`, `match.rematch {match_id}`, `rtt.echo {ts}`, `match.swap {match_id, a, b, seq}`, `match.ability {match_id, seq}`, `match.forfeit {match_id, seq}`, `match.resync {match_id}`, `ping`.
 
-Сервер → клієнт: `hello {active_match_id}`, `match.state` (повний знімок), `match.event {event, state, deadline_ms, rewards}`, `ack {seq, duplicate?}`, `error {code}`, `pong`.
+Сервер → клієнт: `hello {active_match_id}`, `rtt.probe {ts}` (затримку міряє сервер), `queue.joined`, `queue.left`, `invite.created {code}`, `match.presence {seat, online}`, `match.rematch`, `rematch.requested`, `match.state` (повний знімок), `match.event {event, state, deadline_ms, rewards}`, `ack {seq, duplicate?}`, `error {code}`, `pong`.
 
 `seq` строго зростає для кожного гравця в матчі: повтор з тим самим `seq` повертає `ack duplicate` і не застосовується вдруге.
 
@@ -42,8 +42,15 @@ Telegram Bot API ◄── aiogram 3.34 (bot/)
 ## Таймер черги
 Дедлайн = початок черги + 30 с. Після кожного ходу дедлайн подовжується на 0,35 с × кроків анімації (максимум 4 с), щоб слабкі телефони не втрачали час на анімаціях. Сервер перевіряє дедлайни кожні 200 мс.
 
-## Перепідключення
-Матч живе на сервері незалежно від з'єднання. Клієнт перепідключається з експоненційною затримкою (0,5→8 с), при `hello` з `active_match_id` запитує `match.resync` і отримує повний знімок. Після рестарту сервера активні матчі позначаються `aborted` (етап 3: збереження живих матчів у Redis).
+## Перепідключення і відновлення
+Матч живе на сервері незалежно від з'єднання. Клієнт перепідключається з експоненційною затримкою (0,5→8 с), при `hello` з `active_match_id` запитує `match.resync` і отримує повний знімок. Суперник бачить статус «не в мережі»; таймер не зупиняється.
+
+Після рестарту сервера кожен активний матч відновлюється детерміновано: seed + збережені команди → той самий стан (перевірено хешем); гравцям дається повна черга часу; останні `seq` клієнтів теж зберігаються, тож повторені після рестарту команди не застосуються вдруге.
+
+## Матчмейкінг (`app/matchmaking.py`)
+Черга в пам'яті процесу. Пара підбирається, якщо різниця прихованого рейтингу ≤ вікна обох гравців: 100 + 20 × секунд очікування (максимум 800). Якщо затримка когось > 350 мс, пара чекає до 15 с у пошуках швидшого суперника. Той самий суперник поспіль — лише після 30 с очікування. Порядок ходів у парі випадковий. Ботів черга не підставляє: після 45 с клієнт **пропонує** тренування з ботом.
+
+Redis (`REDIS_URL`) зберігає спільні дані: ліміт повторного використання initData і коди запрошень (одноразові, 10 хв). Без Redis використовується пам'ять процесу. Обмеження: черга і живі матчі поки в одному процесі API; горизонтальне масштабування — етап 8.
 
 ## REST
 `POST /api/auth/telegram`, `POST /api/auth/dev` (лише DEV_AUTH і не production), `POST /api/auth/refresh`, `GET /api/me`, `POST /api/me/prefs`, `GET /api/config`, `GET /api/matches/{id}/replay` (лише учасникам), `GET /api/health`.
