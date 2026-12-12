@@ -557,7 +557,7 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 @keyframes sd-frost { 0% { opacity: 0; transform: scale(.1) rotate(0); } 6% { opacity: 1; transform: scale(1) rotate(20deg); } 20% { opacity: .8; transform: scale(1.2) rotate(35deg); } 30%, 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
 .sd-shard { width: 9px; height: 14px; margin: -7px 0 0 -4.5px; background: linear-gradient(135deg, #fff, #bfefff 50%, #6fc8ff); clip-path: polygon(50% 0, 100% 40%, 60% 100%, 0 60%); animation-name: sd-shard; }
 @keyframes sd-shard { 0%, 25% { opacity: 0; transform: rotate(var(--a)) translateX(0); } 28% { opacity: 1; } 46% { opacity: 1; transform: rotate(var(--a)) translateX(34px) rotate(200deg); } 56%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(44px) translateY(18px) rotate(260deg); } }
-/* forest: a bloom wave rolls out and fruit turn into kiwis */
+/* forest: a bloom wave rolls out and fruit turn into watermelons */
 .sd-bloom-wave { width: 10%; height: 10%; transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #6cff9a; box-shadow: 0 0 18px #3cff7a, inset 0 0 18px #3cff7a; animation-name: sd-bloom; }
 @keyframes sd-bloom { 0% { opacity: 0; width: 10%; height: 10%; } 4% { opacity: 1; } 30% { opacity: .8; width: 150%; height: 150%; } 40%, 100% { opacity: 0; width: 170%; height: 170%; } }
 .sd-leaf { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 0 100% 0 100%; border: 3px solid var(--ink); background: linear-gradient(135deg, #b8ff8a, #2fc25a); animation-name: sd-leaf; }

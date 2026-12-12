@@ -1,0 +1,31 @@
+// Dev-only animation showcase: replays moves that the real server engine resolved
+// (backend/scripts/showcase.py -> public/showcase.json). Not part of the production build.
+import { BoardScene, createBoardGame } from "./game/BoardScene";
+import type { BoardJ, Step } from "./api";
+
+type Scene = { title: string; sub: string; board: BoardJ; a: [number, number]; b: [number, number]; steps: Step[]; points: number };
+const $ = (id: string) => document.getElementById(id)!;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const scene = new BoardScene();
+scene.onReady = async () => {
+  scene.interactive = false;
+  const list: Scene[] = await (await fetch("/showcase.json")).json();
+  const only = new URLSearchParams(location.search).get("only");
+  const picked = only ? only.split(",").map(Number).map((i) => list[i]) : list;
+  $("t").textContent = "Фрукти";
+  $("s").textContent = "Яблуко, ананас, банан, кавун, слива";
+  scene.setBoard(picked[0].board);
+  await wait(3200);
+  for (const [k, sc] of picked.entries()) {
+    $("t").textContent = sc.title;
+    $("s").textContent = sc.sub;
+    $("n").textContent = `${k + 1} / ${picked.length}`;
+    scene.setBoard(sc.board);
+    await wait(1300);
+    await scene.playEvent({ type: "swap", player: 1, a: sc.a, b: sc.b, steps: sc.steps, points: sc.points }, false, () => {});
+    await wait(1500);
+  }
+  (window as unknown as { __showDone: boolean }).__showDone = true;
+};
+createBoardGame($("board"), scene);

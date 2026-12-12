@@ -3,12 +3,12 @@ import type { BoardJ, MatchEvent, PieceJ, Step } from "../api";
 import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx, warmSounds } from "../sound";
-import { JUICE, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawGrape, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
+import { JUICE, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
 import { FRUIT_SPRITES } from "./fruitSprites";
 
 /*
  * GEM CLASH board — juicy 3D fruit look.
- * Five fruits (apple, blueberry, banana bunch, kiwi slice, grapes) drawn procedurally with Canvas 2D;
+ * Five fruits (apple, pineapple, banana bunch, watermelon, plum) drawn procedurally with Canvas 2D;
  * a cleared fruit is sliced in half and splashes juice. Specials (Lance, Vortex, Core) and gilded fruit. Every effect has an
  * "eco" variant; the scene drops to eco by itself when the device can't keep ~34 fps.
  */
@@ -41,22 +41,22 @@ type PieceView = Phaser.GameObjects.Container & {
 
 /*
  * Idle life per fruit: sway (rad) and its speed, breathing (scale) and its speed, bob (px).
- * Apple swings on its stem, blueberry bounces, the banana bunch swings slowly from its stalk,
- * the kiwi slice rocks like a coin and breathes, grapes jiggle with quick little hops.
+ * Apple swings on its stem, the pineapple bobs and waves its crown, the banana bunch swings slowly
+ * from its stalk, the watermelon breathes heavily, the plum sways.
  */
 const IDLE = [
   { sway: 0.05, swayF: 1.5, br: 0.014, brF: 2.0, bob: 0 },
-  { sway: 0.02, swayF: 2.2, br: 0.02, brF: 2.6, bob: 2.5 },
+  { sway: 0.035, swayF: 1.9, br: 0.018, brF: 2.2, bob: 2 },
   { sway: 0.11, swayF: 0.8, br: 0.008, brF: 1.2, bob: 0 },
-  { sway: 0.06, swayF: 1.1, br: 0.028, brF: 1.4, bob: 0 },
-  { sway: 0.03, swayF: 3.0, br: 0.022, brF: 3.2, bob: 1.8 },
+  { sway: 0.018, swayF: 0.9, br: 0.03, brF: 1.2, bob: 0 },
+  { sway: 0.045, swayF: 1.3, br: 0.016, brF: 1.8, bob: 1 },
 ];
 /** How much of a cell a fruit fills: the 3D sprites carry transparent margins, so 1.0 looked small on phones. */
 const FRUIT_K = 1.24;
 const BODY_OY = 0.32 * TEX * 0.92 * FRUIT_K; // fruit is anchored near its bottom so squashes stay planted
 /** Flesh colour of the chunks that fly out of each fruit, and seed colour (-1: none). */
-const FLESH = [0xfff0c4, 0xb9cc8a, 0xfff3c8, 0x8ee03a, 0xd8f5b0];
-const SEEDS = [0x4a2a12, -1, -1, 0x1a1208, -1];
+const FLESH = [0xfff0c4, 0xfff0a0, 0xfff3c8, 0xff3550, 0xffb048];
+const SEEDS = [0x4a2a12, -1, -1, 0x161010, -1];
 const HALF_FLY = [38, 30, 40, 54, 36];
 
 const isGilded = (p: PieceJ) => (p as unknown[])[2] === 1;
@@ -281,7 +281,6 @@ export class BoardScene extends Phaser.Scene {
     if (!this.textures.exists("seed")) this.textures.addCanvas("seed", makeCanvas(9, 13, (c) => drawSeed(c, 9, 13)));
     if (!this.textures.exists("chunk")) this.textures.addCanvas("chunk", makeCanvas(16, 16, (c) => drawChunk(c, 16)));
     if (!this.textures.exists("pit")) this.textures.addCanvas("pit", makeCanvas(18, 24, (c) => drawPit(c, 18, 24)));
-    if (!this.textures.exists("grape")) this.textures.addCanvas("grape", makeCanvas(24, 24, (c) => drawGrape(c, 24)));
     if (!this.textures.exists("streak")) this.textures.addCanvas("streak", makeCanvas(256, 24, (c) => drawStreak(c, 256, 24)));
     // Lance overlay: glowing bar with two forged tips
     g.fillStyle(0xffffff, 0.35).fillRoundedRect(8, h - 9, TEX - 16, 18, 9);
@@ -1004,19 +1003,19 @@ export class BoardScene extends Phaser.Scene {
     }
   }
 
-  /** What makes each fruit's destruction its own: banana peel and mist, kiwi rind and seeds, grapes rolling off the bunch. */
+  /** What makes each fruit's destruction its own: pineapple crown leaves, banana peel, watermelon rind and seeds, the plum stone. */
   private fruitBurst(i: number, x: number, y: number, delay: number, crowd: number) {
     const k = crowd > 12 ? 0.35 : crowd > 6 ? 0.65 : 1;
     const n = (m: number) => Math.max(1, Math.round(m * k * (this.full ? 1 : 0.35)));
     this.time.delayedCall(delay, () => {
       this.chunks.setParticleTint(FLESH[i]);
-      this.chunks.explode(n([4, 2, 3, 5, 2][i]), x, y);
+      this.chunks.explode(n([4, 4, 3, 6, 3][i]), x, y);
       if (i === 2) {
         this.chunks.setParticleTint(0xffd83a); // strips of peel
         this.chunks.explode(n(3), x, y);
       }
       if (i === 3) {
-        this.chunks.setParticleTint(0x8a5a2a); // bits of furry rind
+        this.chunks.setParticleTint(0x2f9a3a); // bits of rind
         this.chunks.explode(n(2), x, y);
       }
       if (SEEDS[i] >= 0) {
@@ -1025,22 +1024,19 @@ export class BoardScene extends Phaser.Scene {
       }
       if (!this.full) return;
       if (i === 1) {
-        this.shards[1]?.explode(n(8), x, y); // a blueberry pops: extra juice
+        this.chunks.setParticleTint(0x3fbf3f); // the pineapple's crown leaves fly off
+        this.chunks.explode(n(3), x, y - 10);
+        this.shards[1]?.explode(n(8), x, y); // and it is very juicy
         const pop = this.add.image(x, y, "ring").setDepth(7).setTint(JUICE[1]).setScale(0.1).setBlendMode("ADD");
         this.tweens.add({ targets: pop, scale: 0.55, alpha: { from: 0.9, to: 0 }, duration: 260, ease: "Quad.easeOut", onComplete: () => pop.destroy() });
       }
       if (i === 2) this.mist.explode(n(14), x, y - 6);
-      if (i === 4) {
-        // the bunch breaks: loose grapes bounce away and roll off
-        const count = crowd <= 6 ? 3 : crowd <= 12 ? 2 : Math.random() < 0.5 ? 1 : 0;
-        for (let g = 0; g < count; g++) {
-          const gr = this.add.image(x, y, "grape").setDepth(8).setScale(0.8 + Math.random() * 0.4);
-          const side = (g % 2 ? -1 : 1) * (0.6 + Math.random() * 0.8);
-          const hop = 50 + Math.random() * 40;
-          this.tweens.add({ targets: gr, x: x + side * (36 + Math.random() * 30), angle: side * 400, duration: 720, ease: "Linear" });
-          this.tweens.add({ targets: gr, y: y - hop, duration: 240 + g * 30, ease: "Quad.easeOut", yoyo: true,
-            onComplete: () => this.tweens.add({ targets: gr, y: y + 18, alpha: 0, scale: gr.scale * 0.7, duration: 220, ease: "Quad.easeIn", onComplete: () => gr.destroy() }) });
-        }
+      if (i === 4 && (crowd <= 8 || Math.random() < 0.4)) {
+        const pit = this.add.image(x, y, "pit").setDepth(8).setRotation(Math.random() * 6);
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.tweens.add({ targets: pit, x: x + side * (40 + Math.random() * 30), angle: pit.angle + side * 540, duration: 760, ease: "Linear" });
+        this.tweens.add({ targets: pit, y: y - 70, duration: 280, ease: "Quad.easeOut", yoyo: true, hold: 0,
+          onComplete: () => this.tweens.add({ targets: pit, y: y + 30, alpha: 0, duration: 200, ease: "Quad.easeIn", onComplete: () => pit.destroy() }) });
       }
     });
   }

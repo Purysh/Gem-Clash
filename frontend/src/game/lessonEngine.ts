@@ -334,7 +334,7 @@ export class LessonBoard {
     const n = this.n;
     let cells: Cell[] = [];
     if (skill === "frost") {
-      // the row and column with the most blueberries
+      // the row and column with the most pineapples
       const blue = this.cellsOf(1);
       const rows = Array(n).fill(0), cols = Array(n).fill(0);
       blue.forEach(([r, c]) => { rows[r]++; cols[c]++; });

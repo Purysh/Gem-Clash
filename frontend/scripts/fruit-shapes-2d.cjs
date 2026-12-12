@@ -36,10 +36,10 @@ O.lemon2 = () => {
 };
 O.pineapple = () => {
   const p = "M96 66 C138 66 156 98 154 128 C152 158 128 176 96 176 C64 176 40 158 38 128 C36 98 54 66 96 66 Z";
-  const cross = []; for (let k = -6; k <= 6; k++) { cross.push(`<line x1="${96 + k * 18 - 80}" y1="60" x2="${96 + k * 18 + 80}" y2="190" stroke="#b86a00" stroke-width="3.5" opacity=".55"/>`, `<line x1="${96 + k * 18 + 80}" y1="60" x2="${96 + k * 18 - 80}" y2="190" stroke="#b86a00" stroke-width="3.5" opacity=".55"/>`); }
-  const dots = []; for (let r = 0; r < 7; r++) for (let c = -4; c <= 4; c++) dots.push(`<circle cx="${96 + c * 18 + (r % 2) * 9}" cy="${80 + r * 14}" r="2.4" fill="#7a3d00" opacity=".6"/>`);
+  const cross = []; for (let k = -6; k <= 6; k++) { cross.push(`<line x1="${96 + k * 18 - 80}" y1="60" x2="${96 + k * 18 + 80}" y2="190" stroke="#b85a00" stroke-width="3" opacity=".38"/>`, `<line x1="${96 + k * 18 + 80}" y1="60" x2="${96 + k * 18 - 80}" y2="190" stroke="#b85a00" stroke-width="3" opacity=".38"/>`); }
+  const dots = []; for (let r = 0; r < 7; r++) for (let c = -4; c <= 4; c++) dots.push(`<circle cx="${96 + c * 18 + (r % 2) * 9}" cy="${80 + r * 14}" r="2.2" fill="#7a3d00" opacity=".4"/>`);
   const crownLeaf = (rot, len, w) => `<path d="M96 76 C${96 - w} ${76 - len * .5} ${96 - w * .3} ${76 - len} 96 ${76 - len - 6} C${96 + w * .3} ${76 - len} ${96 + w} ${76 - len * .5} 96 76Z" transform="rotate(${rot} 96 76)" fill="url(#leafG)" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
-  return `<defs>${COMMON}${grad("pn", ["#fff1a0", "#ffc21a", "#d97a00"])}<clipPath id="pnc"><path d="${p}"/></clipPath>${rim("pnr")}</defs>
+  return `<defs>${COMMON}${grad("pn", ["#ffe08a", "#ffa21a", "#c85a00"])}<clipPath id="pnc"><path d="${p}"/></clipPath>${rim("pnr")}</defs>
   ${crownLeaf(-48, 40, 12)}${crownLeaf(48, 40, 12)}${crownLeaf(-24, 56, 12)}${crownLeaf(24, 56, 12)}${crownLeaf(0, 64, 13)}
   <path d="${p}" fill="url(#pn)"/><g clip-path="url(#pnc)">${cross.join("")}${dots.join("")}</g><path d="${p}" fill="url(#pnr)"/>
   ${shine(66, 108, 9, 20, -25, .75)}${outl(p)}`;

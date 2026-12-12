@@ -7,8 +7,8 @@ import { SkillGlyph } from "../icons";
 const BASE = import.meta.env.BASE_URL ?? "/";
 const img = (n: string) => `${BASE}fruits/${n}.png`;
 const LOOP_MS = 5600;
-const JUICE = ["#ff3b4e", "#3a7bff", "#ffd23a", "#8ee03a", "#b04dff"];
-// fixed, match-free layout (0 apple, 1 blueberry, 2 banana, 3 kiwi, 4 grapes)
+const JUICE = ["#ff3b4e", "#ffa21a", "#ffd23a", "#ff5d7a", "#b04dff"];
+// fixed, match-free layout (0 apple, 1 pineapple, 2 banana, 3 watermelon, 4 plum)
 const GRID = [
   [0, 1, 2, 4, 3],
   [2, 4, 1, 0, 1],
