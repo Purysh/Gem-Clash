@@ -24,6 +24,7 @@ type Props = {
   onCancelInvite: () => void;
   onJoinInvite: (code: string) => void;
   onTutorial: () => void;
+  onOpenHeroes: () => void;
 };
 
 export function Home(props: Props) {
@@ -57,6 +58,7 @@ export function Home(props: Props) {
         <section className="hero-stage" style={{ ["--hero" as string]: theme.color }}>
           <HeroEmblem hero={hero.id} size={132} />
           <h1>{hero.name}</h1>
+          {me.title_name && <div className="title-badge">«{me.title_name}»</div>}
           <div className="hero-title">{theme.title}</div>
           <div className="ability-card">
             <b>{hero.ability_name}</b>
@@ -82,10 +84,10 @@ export function Home(props: Props) {
               <span>{h.name}</span>
             </button>
           ) : (
-            <div key={h.id} className="hero-chip locked" title="Відкриється з прогресом (етап 4)">
+            <button key={h.id} className="hero-chip locked" onClick={props.onOpenHeroes}>
               <HeroEmblem hero={h.id} size={48} />
               <span>🔒 {h.name}</span>
-            </div>
+            </button>
           );
         })}
       </section>

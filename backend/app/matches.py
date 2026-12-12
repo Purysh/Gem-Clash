@@ -26,6 +26,7 @@ from .economy import EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR, RANKED_PAIR_LIMIT
 from .kv import KV, MemoryKV
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
+from .progression import on_match_finished
 from .rating import elo_delta
 
 log = logging.getLogger("gem_clash.matches")
@@ -500,9 +501,15 @@ class MatchService:
                                               f"match:{lm.id}:{seat}:{cur}", floor=0)
                         if e is not None:
                             granted[cur] = e.delta
+                    p = m.players[seat]
+                    counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
+                    progress = await on_match_finished(
+                        s, user, match_id=lm.id, mode=lm.mode, hero=m.heroes[seat], outcome=outcome,
+                        stats={"destroyed": p.destroyed, "specials": p.specials_made, "abilities": p.abilities},
+                        counts=counts)
                     lm.rewards[seat] = {"outcome": outcome, "granted": granted,
                                         "rating_delta": rating_delta[seat] if lm.mode == "ranked" else None,
-                                        "flags": flags}
+                                        "flags": flags, "progress": progress}
                 rec.status = "finished"
                 rec.winner_seat = m.winner
                 rec.end_reason = m.end_reason

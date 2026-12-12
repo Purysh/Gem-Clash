@@ -27,7 +27,7 @@ HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
         Hero("inferno", "Inferno", RED, "firestorm", "Вогняний шторм",
-             "Перетворює 2 випадкові фігури на бомби і підриває їх."),
+             "Підриває бомбу у випадковому місці й залишає на полі ще одну."),
         Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
              "Очищає рядок і стовпець, де найбільше синіх фігур."),
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
@@ -66,12 +66,13 @@ def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
 
     step = Step("ability")
     if hero.ability == "firestorm":
+        # one bomb detonates now, a second one is left on the board for later
         cells = rng.sample(_normal_cells(board), 2)
-        for r, c in cells:
+        for i, (r, c) in enumerate(cells):
             p = Piece(board.grid[r][c].color, BOMB)
             board.grid[r][c] = p
             step.converted.append((r, c, p))
-        step.cleared, step.triggered = board.detonate(cells)
+        step.cleared, step.triggered = board.detonate(cells[:1])
     elif hero.ability == "ice_cross":
         n = board.n
         rows = [sum(1 for c in range(n) if (p := board.grid[r][c]) and p.color == BLUE) for r in range(n)]

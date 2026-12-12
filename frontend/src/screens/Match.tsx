@@ -5,6 +5,7 @@ import { BoardScene, createBoardGame } from "../game/BoardScene";
 import { HERO_THEME, HeroEmblem } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
+import { RewardChips } from "./RewardChips";
 
 const ERR_TEXT: Record<string, string> = {
   invalid_move: "Такий хід не створює збігу",
@@ -172,6 +173,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           <p className="muted">Рейтинг навичок: {r.rating_delta > 0 ? "+" : ""}{r.rating_delta}</p>
         )}
         {r?.flags?.map((f) => FLAG_TEXT[f] && <p key={f} className="flag-note">{FLAG_TEXT[f]}</p>)}
+        {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
         <div className="rewards">
           {r && Object.entries(r.granted).map(([k, v]) => (
             <span key={k} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
@@ -286,6 +288,26 @@ function PlayerBar({ p, active, cost, label }: { p: PlayerView; active: boolean;
         </div>
       </div>
       <div className="pb-score">{p.score}</div>
+    </div>
+  );
+}
+
+function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; heroes: HeroInfo[] }) {
+  const name = (id: string) => heroes.find((h) => h.id === id)?.name ?? id;
+  return (
+    <div className="progress-summary">
+      {p.mastery && (
+        <div>
+          Майстерність {name(p.mastery.hero)}: +{p.mastery.gain}
+          {p.mastery.level_up && <b> · рівень {p.mastery.level}!</b>}
+          {Object.keys(p.mastery_rewards).length > 0 && <> <RewardChips r={p.mastery_rewards} /></>}
+        </div>
+      )}
+      {p.level_ups.length > 0 && (
+        <div><b>Новий рівень акаунта: {p.level_ups[p.level_ups.length - 1]}!</b> <RewardChips r={p.level_rewards} /></div>
+      )}
+      {p.unlocked.map((h) => <div key={h}><b>Відкрито героя: {name(h)}!</b></div>)}
+      {p.quests_completed.map((q) => <div key={q}>Завдання виконано: {q}</div>)}
     </div>
   );
 }

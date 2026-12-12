@@ -16,7 +16,7 @@ from .heroes import HEROES, apply_ability, energy_gain
 from .rng import Rng
 from .rules import Rules
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"  # 1.1.0: Inferno firestorm rebalance, player stats
 
 
 class CommandError(Exception):
@@ -54,6 +54,16 @@ class PlayerState:
     hero: str
     score: int = 0
     energy: int = 0
+    # statistics for quests/achievements (not part of the state hash)
+    destroyed: int = 0
+    specials_made: int = 0
+    abilities: int = 0
+    best_cascade: int = 0
+
+    def record(self, res) -> None:
+        self.destroyed += res.destroyed
+        self.specials_made += sum(len(s.created) for s in res.steps)
+        self.best_cascade = max(self.best_cascade, len([s for s in res.steps if s.kind == "match"]))
 
 
 @dataclass
@@ -154,6 +164,7 @@ class Match:
         self.commands.append(Command("swap", cmd.player, a, b))
         res = self.board.apply_swap(a, b, self.rng)
         p = self.players[cmd.player]
+        p.record(res)
         gained = res.destroyed * self.rules.points_per_piece
         p.score += gained
         p.energy = min(self.rules.ability_cost, p.energy + energy_gain(HEROES[p.hero], res))
@@ -182,6 +193,8 @@ class Match:
         p.energy = 0
         self.ability_used = True
         res, extra_moves = apply_ability(hero, self.board, self.rng)
+        p.record(res)
+        p.abilities += 1
         gained = res.destroyed * self.rules.points_per_piece
         p.score += gained
         self.moves_left += extra_moves

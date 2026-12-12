@@ -34,6 +34,14 @@ class User(Base):
     mmr: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")
     ranked_played: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     ranked_won: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # lifetime statistics (quests, achievements, profile)
+    matches_played: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    pvp_wins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    pieces_destroyed: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    specials_made: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    abilities_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    level_rewarded: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    selected_title: Mapped[str | None] = mapped_column(String(64), nullable=True)
     tutorial_done: Mapped[bool] = mapped_column(Boolean, default=False)
     selected_hero: Mapped[str] = mapped_column(String(32), default="inferno")
 
@@ -46,6 +54,41 @@ class HeroOwnership(Base):
     hero_id: Mapped[str] = mapped_column(String(32))
     source: Mapped[str] = mapped_column(String(32))  # starter | progress | crystals | purchase
     acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    mastery_xp: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    mastery_rewarded: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+
+
+class UserItem(Base):
+    """Permanent inventory: titles, frames, skins. Never removed when a season ends."""
+
+    __tablename__ = "user_items"
+    __table_args__ = (UniqueConstraint("user_id", "item_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    item_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))  # title | frame | skin
+    source: Mapped[str] = mapped_column(String(64))
+    acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class QuestProgress(Base):
+    __tablename__ = "quest_progress"
+    __table_args__ = (UniqueConstraint("user_id", "period", "quest_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    period: Mapped[str] = mapped_column(String(16))  # d:2026-12-12 | w:2026-W50
+    quest_id: Mapped[str] = mapped_column(String(32))
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    claimed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AchievementClaim(Base):
+    __tablename__ = "achievement_claims"
+    __table_args__ = (UniqueConstraint("user_id", "achievement_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    achievement_id: Mapped[str] = mapped_column(String(32))
+    claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LedgerEntry(Base):

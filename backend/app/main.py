@@ -14,9 +14,10 @@ from engine import DEFAULT_RULES, CommandError, HEROES
 from engine.match import ENGINE_VERSION
 
 from .config import Settings, get_settings
-from .db import Database, HeroOwnership, MatchRecord, User, utcnow
+from .db import Database, HeroOwnership, MatchRecord, User, UserItem, utcnow
 from .economy import ECONOMY_VERSION, REWARDS, STARTER_HEROES, STARTING_BALANCE, level_from_xp
-from .ledger import apply_delta
+from .ledger import LedgerError, apply_delta
+from . import progression as prog
 from .kv import make_kv
 from .matches import MatchService
 from .rating import league_for
@@ -34,8 +35,14 @@ class DevAuth(BaseModel):
     first_name: str = Field(default="Dev", max_length=64)
 
 
+class QuestClaim(BaseModel):
+    period: str = Field(max_length=16)
+    quest_id: str = Field(max_length=32)
+
+
 class Prefs(BaseModel):
     selected_hero: str | None = None
+    selected_title: str | None = Field(default=None, max_length=64)
     tutorial_done: bool | None = None
 
 
@@ -78,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         await apply_delta(s, user, cur, amount, "starting_balance", "", f"start:{user.id}:{cur}")
                     for h in STARTER_HEROES:
                         s.add(HeroOwnership(user_id=user.id, hero_id=h, source="starter"))
+                    s.add(UserItem(user_id=user.id, item_id="newcomer", kind="title", source="starter"))
                 user.username = (tg.get("username") or None)
                 user.first_name = str(tg.get("first_name") or "")[:128]
                 user.language = str(tg.get("language_code") or "uk")[:8]
@@ -143,6 +151,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "level": level, "level_xp": into, "level_xp_needed": need,
             "league": league_for(user.trophies), "ranked_played": user.ranked_played,
             "ranked_won": user.ranked_won,
+            "selected_title": user.selected_title,
+            "title_name": prog.title_name(user.selected_title) if user.selected_title else None,
             "heroes": sorted(owned), "selected_hero": user.selected_hero,
             "tutorial_done": user.tutorial_done,
             "active_match_id": active.id if active else None,
@@ -160,9 +170,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if owned is None:
                         raise HTTPException(400, "hero_not_owned")
                     u.selected_hero = body.selected_hero
+                if body.selected_title is not None:
+                    if body.selected_title == "":
+                        u.selected_title = None
+                    else:
+                        item = await s.scalar(select(UserItem).where(
+                            UserItem.user_id == u.id, UserItem.item_id == body.selected_title,
+                            UserItem.kind == "title"))
+                        if item is None:
+                            raise HTTPException(400, "title_not_owned")
+                        u.selected_title = body.selected_title
                 if body.tutorial_done is not None:
                     u.tutorial_done = u.tutorial_done or body.tutorial_done
         return {"ok": True}
+
+    @app.get("/api/progress")
+    async def get_progress(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            u = await s.get(User, user.id)
+            return await prog.progress_view(s, u)
+
+    async def mutate(user_id: int, fn):
+        """Run a progression change in one locked transaction; map domain errors to 400."""
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    u = await s.get(User, user_id, with_for_update=True)
+                    return await fn(s, u)
+        except LedgerError as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/heroes/{hero_id}/unlock")
+    async def unlock_hero(hero_id: str, user: User = Depends(current_user)):
+        async def fn(s, u):
+            await prog.unlock_with_crystals(s, u, hero_id)
+            return {"ok": True, "crystals": u.crystals}
+        return await mutate(user.id, fn)
+
+    @app.post("/api/quests/claim")
+    async def claim_quest(body: QuestClaim, user: User = Depends(current_user)):
+        return await mutate(user.id, lambda s, u: prog.claim_quest(s, u, body.period, body.quest_id))
+
+    @app.post("/api/achievements/{ach_id}/claim")
+    async def claim_achievement(ach_id: str, user: User = Depends(current_user)):
+        return await mutate(user.id, lambda s, u: prog.claim_achievement(s, u, ach_id))
 
     @app.get("/api/config")
     async def public_config():
