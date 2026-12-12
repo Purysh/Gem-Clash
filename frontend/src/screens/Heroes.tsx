@@ -4,7 +4,7 @@ import { HERO_THEME, HeroEmblem } from "../heroes";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
 
-const COLOR_NAMES = ["червоні", "сині", "жовті", "зелені", "фіолетові"];
+const COLOR_NAMES = ["полум'я", "крига", "блискавки", "листя", "місяці"];
 
 export function Heroes({ me, heroes, progress, onChanged }: {
   me: Me;
@@ -59,7 +59,7 @@ export function Heroes({ me, heroes, progress, onChanged }: {
             <h2>{info.name}</h2>
             <div className="muted">{theme.title}</div>
             <div className="muted small">
-              {info.color >= 0 ? `Енергія: ${COLOR_NAMES[info.color]} фігури` : "Енергія: каскади і спецфігури"}
+              {info.color >= 0 ? `Енергія: камені стихії «${COLOR_NAMES[info.color]}»` : "Енергія: каскади і спецкамені"}
             </div>
           </div>
         </div>

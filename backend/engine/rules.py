@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, replace
 
 @dataclass(frozen=True)
 class Rules:
-    version: str = "1.0.0"
+    version: str = "1.1.0"  # 1.1.0: gilded gems, final-round multiplier
     board_size: int = 7
     num_colors: int = 5
     rounds: int = 3
@@ -26,6 +26,12 @@ class Rules:
     # Safety cap: a resolution never runs more than this many cascade steps.
     max_cascade_steps: int = 40
     max_shuffle_attempts: int = 200
+    # Gilded gems: each newly spawned gem is gilded with probability 1/gilded_one_in
+    # (0 disables). A gilded gem is worth gilded_multiplier times the points.
+    gilded_one_in: int = 30
+    gilded_multiplier: int = 3
+    # "Tempering" (Гарт): the last regular round and any extra round score x N.
+    final_round_multiplier: int = 2
 
     def validate(self) -> None:
         assert 5 <= self.board_size <= 10, "board_size out of range"
@@ -36,6 +42,8 @@ class Rules:
         assert 0 <= self.max_extra_moves_per_turn <= 5
         assert self.max_cascade_steps >= 5
         assert self.extra_move_min_cluster >= 4
+        assert self.gilded_one_in == 0 or self.gilded_one_in >= 5
+        assert 1 <= self.gilded_multiplier <= 5 and 1 <= self.final_round_multiplier <= 3
 
     def to_dict(self) -> dict:
         return asdict(self)

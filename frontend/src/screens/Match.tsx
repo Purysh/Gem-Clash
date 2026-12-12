@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
 import type { GameSocket, HeroInfo, MatchView, PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
@@ -46,7 +47,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [presence, setPresence] = useState<Record<number, boolean>>({});
   const [rematchSent, setRematchSent] = useState(false);
-  const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number }[]>([]);
+  const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number; gold: boolean }[]>([]);
+  const [turnBanner, setTurnBanner] = useState<{ id: number; mine: boolean } | null>(null);
   const offset = useRef(initial.server_time_ms - Date.now());
   const me = view.you;
 
@@ -57,6 +59,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     let game: Phaser.Game | null = null;
     scene.onReady = () => {
       scene.setBoard(initial.state.board);
+      scene.setHeat(initial.state.multiplier ?? 1);
       scene.interactive = canMove(initial);
     };
     scene.onSwap = (a, b) => {
@@ -87,13 +90,23 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         const mine = ev.player === msg.you;
         if (scene) {
           scene.interactive = false;
+          if (ev.type === "ability") {
+            const hero = msg.players[ev.player]?.hero;
+            scene.enqueue(async () => scene.abilitySurge(cssToInt(HERO_THEME[hero]?.color ?? "#ffffff")));
+          }
           void scene
-            .playEvent(ev, mine, (n, x, y) => {
-              const id = ++pid;
-              setPopups((p) => [...p, { id, text: `+${n * 10}`, x, y }]);
-              window.setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 900);
-            })
+            .playEvent(
+              ev,
+              mine,
+              (n, x, y, gold) => {
+                const id = ++pid;
+                setPopups((p) => [...p, { id, text: `+${n}`, x, y, gold }]);
+                window.setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 1000);
+              },
+              msg.state.gilded_multiplier ?? 3,
+            )
             .then(() => {
+              scene.setHeat(msg.state.multiplier ?? 1);
               setShown(msg);
               scene.interactive = canMove(msg) && !scene.isBusy;
               if (msg.state.finished) (msg.rewards?.outcome === "win" ? sfx.win : sfx.lose)();
@@ -107,7 +120,10 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         sock.syncSeq(msg.last_seq);
         setView(msg);
         setShown(msg);
-        scene?.enqueue(async () => scene.setBoard(msg.state.board));
+        scene?.enqueue(async () => {
+          scene.setBoard(msg.state.board);
+          scene.setHeat(msg.state.multiplier ?? 1);
+        });
         if (scene) scene.interactive = canMove(msg);
       } else if (msg.t === "match.presence") {
         setPresence((p) => ({ ...p, [msg.seat]: msg.online }));
@@ -132,6 +148,22 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // turn-change banner
+  const turnKey = `${shown.state.turn_number}:${shown.state.turn_player}`;
+  useEffect(() => {
+    if (shown.state.finished) return;
+    const mine = shown.state.turn_player === shown.you;
+    const id = Date.now();
+    setTurnBanner({ id, mine });
+    if (mine) {
+      sfx.turn();
+      haptic("tap");
+    }
+    const t = window.setTimeout(() => setTurnBanner((b) => (b?.id === id ? null : b)), 1300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnKey]);
 
   // test hook for the E2E script (dev builds only, stripped from production)
   useEffect(() => {
@@ -164,9 +196,9 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className={`result-overlay ${outcome}`}>
         <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
         <div className="result-score">
-          <div><HeroEmblem hero={meP.hero} size={72} /><b>{meP.score}</b><span>{meP.name}</span></div>
+          <div><HeroEmblem hero={meP.hero} size={72} /><Counter value={meP.score} from={0} as="b" /><span>{meP.name}</span></div>
           <div className="vs">:</div>
-          <div><HeroEmblem hero={opP.hero} size={72} /><b>{opP.score}</b><span>{opP.name}</span></div>
+          <div><HeroEmblem hero={opP.hero} size={72} /><Counter value={opP.score} from={0} as="b" /><span>{opP.name}</span></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -175,8 +207,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         {r?.flags?.map((f) => FLAG_TEXT[f] && <p key={f} className="flag-note">{FLAG_TEXT[f]}</p>)}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
         <div className="rewards">
-          {r && Object.entries(r.granted).map(([k, v]) => (
-            <span key={k} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
+          {r && Object.entries(r.granted).map(([k, v], i) => (
+            <span key={k} style={{ animationDelay: `${0.5 + i * 0.15}s` }} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
               {v > 0 ? "+" : ""}{v} {k === "xp" ? "XP" : ""}
             </span>
           ))}
@@ -221,6 +253,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <span>
           <b className="mode-tag">{MODE_NAMES[view.mode] ?? view.mode}</b>{" "}
           {st.extra_round ? "Додатковий раунд" : `Раунд ${st.round}/${st.rounds}`}
+          {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
         </span>
         <span className={`turn ${myTurn ? "mine" : ""}`}>{myTurn ? "Ваш хід" : "Хід суперника"}</span>
         <span className="moves">
@@ -233,8 +266,13 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className="board-wrap">
         <div ref={host} className="board" />
         {popups.map((p) => (
-          <div key={p.id} className="popup" style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
+          <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
         ))}
+        {turnBanner && (
+          <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
+            {turnBanner.mine ? "Ваш хід" : "Хід суперника"}
+          </div>
+        )}
         {toast && <div className="toast">{toast}</div>}
       </div>
       <PlayerBar p={meP} active={myTurn} cost={st.ability_cost} label="ВИ" />
@@ -287,7 +325,7 @@ function PlayerBar({ p, active, cost, label }: { p: PlayerView; active: boolean;
           {Array.from({ length: cost }, (_, i) => <i key={i} className={i < p.energy ? "on" : ""} />)}
         </div>
       </div>
-      <div className="pb-score">{p.score}</div>
+      <Counter className="pb-score" value={p.score} />
     </div>
   );
 }
@@ -310,4 +348,30 @@ function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; her
       {p.quests_completed.map((q) => <div key={q}>Завдання виконано: {q}</div>)}
     </div>
   );
+}
+
+/** Number that rolls to its new value and bumps when it grows. */
+function Counter({ value, from, className, as = "div" }: { value: number; from?: number; className?: string; as?: "div" | "b" }) {
+  const [shown, setShown] = useState(from ?? value);
+  const [bump, setBump] = useState(0);
+  const cur = useRef(from ?? value);
+  useEffect(() => {
+    const start = cur.current;
+    if (start === value) return;
+    if (value > start) setBump((b) => b + 1);
+    const t0 = performance.now();
+    const dur = Math.min(900, 250 + Math.abs(value - start) * 2);
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const v = Math.round(start + (value - start) * (1 - Math.pow(1 - k, 3)));
+      cur.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  const Tag = as;
+  return <Tag key={bump} className={`${className ?? ""} counter ${bump ? "bump" : ""}`}>{shown}</Tag>;
 }

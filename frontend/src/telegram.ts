@@ -38,13 +38,15 @@ export const inTelegram = !!tg && !!tg.initData;
 const prefs = {
   haptics: localStorage.getItem("ma.haptics") !== "0",
   sound: localStorage.getItem("ma.sound") !== "0",
+  /** full animations; off = economy mode for weak phones */
+  effects: localStorage.getItem("ma.effects") !== "0",
 };
 
 export function getPrefs() {
   return { ...prefs };
 }
 
-export function setPref(key: "haptics" | "sound", value: boolean) {
+export function setPref(key: "haptics" | "sound" | "effects", value: boolean) {
   prefs[key] = value;
   localStorage.setItem(`ma.${key}`, value ? "1" : "0");
 }
@@ -56,8 +58,8 @@ export function initTelegram() {
     tg.expand();
     if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes?.();
     if (tg.isVersionAtLeast("6.1")) {
-      tg.setHeaderColor?.("#140d2b");
-      tg.setBackgroundColor?.("#140d2b");
+      tg.setHeaderColor?.("#0b1519");
+      tg.setBackgroundColor?.("#0b1519");
     }
   } catch {
     /* older clients */

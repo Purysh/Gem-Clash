@@ -27,24 +27,29 @@ HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
         Hero("inferno", "Inferno", RED, "firestorm", "Вогняний шторм",
-             "Підриває бомбу у випадковому місці й залишає на полі ще одну."),
+             "Підриває Вихор у випадковому місці й залишає на полі ще один."),
         Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
-             "Очищає рядок і стовпець, де найбільше синіх фігур."),
+             "Очищає рядок і стовпець, де найбільше крижаних каменів."),
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
-             "Запускає 2 ракети з випадкових фігур."),
+             "Запускає 2 Списи з випадкових каменів."),
         Hero("forest", "Forest", GREEN, "bloom", "Розквіт",
-             "Перефарбовує 7 випадкових фігур у зелений колір."),
+             "Перетворює 7 випадкових каменів на листя."),
         Hero("cosmos", "Cosmos", PURPLE, "singularity", "Сингулярність",
-             "Створює на полі призму: поміняй її з фігурою, щоб знищити весь цей колір."),
+             "Кує на полі Ядро: поміняй його з каменем, щоб знищити всю цю стихію."),
         Hero("king", "King", -1, "royal_decree", "Королівський указ",
-             "Дає +1 хід і ставить на поле бомбу. Заряджається каскадами і спецфігурами."),
+             "Дає +1 хід і ставить на поле Вихор. Заряджається каскадами і спецкаменями."),
     ]
 }
 
 
+# Cosmos' prism is strong, so it charges more slowly (about 2 energy per 3 purple gems).
+ENERGY_RATE = {"cosmos": (2, 3)}
+
+
 def energy_gain(hero: Hero, res: Resolution) -> int:
     if hero.color >= 0:
-        return res.destroyed_by_color.get(hero.color, 0)
+        num, den = ENERGY_RATE.get(hero.id, (1, 1))
+        return (res.destroyed_by_color.get(hero.color, 0) * num + den - 1) // den
     # King: cascades after the first step + every special triggered
     cascades = max(0, len([s for s in res.steps if s.kind != "shuffle"]) - 1)
     return 3 * cascades + 2 * res.specials_triggered

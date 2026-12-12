@@ -203,9 +203,9 @@ export function Home(props: Props) {
             ) : panel === "settings" ? (
               <>
                 <h2>Налаштування</h2>
-                {(["sound", "haptics"] as const).map((k) => (
+                {(["sound", "haptics", "effects"] as const).map((k) => (
                   <label key={k} className="toggle">
-                    <span>{k === "sound" ? "Звук" : "Вібрація"}</span>
+                    <span>{k === "sound" ? "Звук" : k === "haptics" ? "Вібрація" : "Повні анімації"}</span>
                     <input
                       type="checkbox"
                       checked={prefs[k]}
@@ -216,6 +216,7 @@ export function Home(props: Props) {
                     />
                   </label>
                 ))}
+                <p className="hint">Без повних анімацій гра вмикає економний режим ефектів для слабких телефонів. Він також вмикається сам, якщо телефон не тягне.</p>
               </>
             ) : (
               <>

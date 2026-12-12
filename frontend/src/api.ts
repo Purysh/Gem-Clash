@@ -2,7 +2,7 @@
 // sends intents and renders what the server returns.
 import { inTelegram, tg } from "./telegram";
 
-export type PieceJ = [number, string]; // [color, special]
+export type PieceJ = [number, string] | [number, string, number]; // [color, special, gilded?]
 export type BoardJ = (PieceJ | null)[][];
 
 export type Step = {
@@ -60,6 +60,8 @@ export type MatchView = {
     winner: number | null;
     end_reason: string;
     hash: string;
+    multiplier?: number;
+    gilded_multiplier?: number;
   };
   deadline_ms: number;
   server_time_ms: number;

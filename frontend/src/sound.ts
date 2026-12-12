@@ -39,6 +39,8 @@ export const sfx = {
     tone(300, 0.25, "square", 0.04);
     tone(900, 0.2, "sine", 0.05, 0.05);
   },
+  gold: () => [0, 0.06, 0.12].forEach((d, i) => tone(1200 + i * 240, 0.09, "sine", 0.045, d)),
+  turn: () => tone(740, 0.1, "triangle", 0.05),
   ability: () => [0, 0.08, 0.16].forEach((d, i) => tone(500 + i * 200, 0.2, "triangle", 0.06, d)),
   win: () => [0, 0.12, 0.24, 0.36].forEach((d, i) => tone(520 + i * 130, 0.25, "triangle", 0.07, d)),
   lose: () => [0, 0.15, 0.3].forEach((d, i) => tone(400 - i * 80, 0.3, "sine", 0.06, d)),
