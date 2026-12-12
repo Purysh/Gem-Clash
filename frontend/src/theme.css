@@ -491,53 +491,105 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .tug-bar .knot { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
 .tug-lead { font-size: 15px; margin-top: 14px; }
 
-/* ---------- skill demo (3 s loop) ---------- */
+/* ---------- skill demo (5.6 s loop: intro 0-2.1 s, effect 2.1-5.3 s) ---------- */
 .skill-demo { position: relative; padding: 8px; border-radius: 22px; border: 4px solid var(--ink); background: #22145a; box-shadow: 0 6px 0 var(--ink), 0 0 30px #7a5cff66; }
 .sd-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); width: 100%; height: 100%; border-radius: 14px; overflow: hidden; }
 .sd-cell { position: relative; } .sd-cell.a { background: #2b1a6e; } .sd-cell.b { background: #22145a; }
 .sd-f { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; }
-.sd-f.hit { animation: sd-hit 3s both; }
-@keyframes sd-hit { 0%, 30% { transform: scale(1); opacity: 1; filter: none; } 36% { transform: scale(1.25); filter: brightness(2.2); } 44% { transform: scale(0); opacity: 0; } 72% { transform: translateY(-120%) scale(1); opacity: 0; } 82%, 100% { transform: translateY(0); opacity: 1; } }
-.sd-f.freeze { animation: sd-freeze 3s both; }
-@keyframes sd-freeze { 0%, 18% { filter: none; transform: none; opacity: 1; } 24%, 40% { filter: hue-rotate(160deg) saturate(.4) brightness(1.6) drop-shadow(0 0 6px #bff4ff); } 46% { transform: scale(1.15) rotate(8deg); opacity: 1; } 52% { transform: scale(0); opacity: 0; } 72% { transform: translateY(-120%); opacity: 0; } 82%, 100% { transform: none; opacity: 1; filter: none; } }
-.sd-f.morph { animation: sd-out 3s both; }
-.sd-f.morph-to { animation: sd-in 3s both; }
-@keyframes sd-out { 0%, 30% { opacity: 1; transform: scale(1); } 40%, 85% { opacity: 0; transform: scale(.3) rotate(-90deg); } 95%, 100% { opacity: 1; transform: scale(1); } }
-@keyframes sd-in { 0%, 32% { opacity: 0; transform: scale(.2) rotate(90deg); } 44% { opacity: 1; transform: scale(1.25); } 50%, 84% { opacity: 1; transform: scale(1); } 92%, 100% { opacity: 0; transform: scale(.2); } }
-.sd-f.suck { animation: sd-suck 3s both; }
-@keyframes sd-suck { 0%, 40% { transform: none; opacity: 1; } 58% { transform: translate(var(--dx), var(--dy)) scale(.2) rotate(360deg); opacity: 0; } 76% { transform: translateY(-120%); opacity: 0; } 86%, 100% { transform: none; opacity: 1; } }
+/* fruit pops, halves fly apart with juice, a fresh fruit drops back in */
+.sd-f.hit { animation: sd-hit 3.2s both; }
+@keyframes sd-hit { 0% { transform: none; opacity: 1; filter: none; } 5% { transform: scale(1.28); filter: brightness(1.8); opacity: 1; } 8% { transform: scale(.6); opacity: 0; } 62% { transform: scale(0); opacity: 0; filter: none; } 70% { transform: scale(1.2); opacity: 1; } 76%, 100% { transform: none; opacity: 1; } }
+.sd-f.freeze { animation: sd-freeze 3.2s both; }
+@keyframes sd-freeze { 0% { filter: none; transform: none; opacity: 1; } 6%, 22% { filter: saturate(.35) brightness(1.45) drop-shadow(0 0 5px #bff4ff); transform: none; opacity: 1; } 24% { transform: translateX(-4%) rotate(-5deg); } 26% { transform: translateX(4%) rotate(5deg); filter: saturate(.3) brightness(1.7); opacity: 1; } 28% { transform: scale(.7); opacity: 0; } 64% { transform: scale(0); opacity: 0; filter: none; } 72% { transform: scale(1.2); opacity: 1; } 78%, 100% { transform: none; opacity: 1; filter: none; } }
+.sd-half { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; opacity: 0; animation: sd-half-l 3.2s both; }
+.sd-half.r { animation-name: sd-half-r; }
+@keyframes sd-half-l { 0%, 5% { opacity: 0; transform: none; } 7% { opacity: 1; transform: translate(-6%, 0) rotate(-6deg); } 30% { opacity: 1; transform: translate(-70%, 30%) rotate(-55deg); } 40%, 100% { opacity: 0; transform: translate(-90%, 70%) rotate(-80deg); } }
+@keyframes sd-half-r { 0%, 5% { opacity: 0; transform: none; } 7% { opacity: 1; transform: translate(6%, 0) rotate(6deg); } 30% { opacity: 1; transform: translate(70%, 30%) rotate(55deg); } 40%, 100% { opacity: 0; transform: translate(90%, 70%) rotate(80deg); } }
+.sd-splash { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; border-radius: 50%; pointer-events: none; opacity: 0; animation: sd-splash 3.2s both;
+  background: radial-gradient(circle at 50% 50%, var(--j) 0 18%, transparent 19%), radial-gradient(circle at 22% 30%, var(--j) 0 7%, transparent 8%), radial-gradient(circle at 78% 26%, var(--j) 0 6%, transparent 7%), radial-gradient(circle at 70% 78%, var(--j) 0 8%, transparent 9%), radial-gradient(circle at 28% 74%, var(--j) 0 5%, transparent 6%), radial-gradient(circle at 50% 12%, var(--j) 0 4%, transparent 5%); }
+@keyframes sd-splash { 0%, 5% { opacity: 0; transform: scale(.3); } 8% { opacity: .85; transform: scale(.8); } 18% { opacity: .55; transform: scale(1.1); } 30%, 100% { opacity: 0; transform: scale(1.25); } }
+.sd-icecube { position: absolute; inset: 4%; border-radius: 22%; opacity: 0; pointer-events: none; border: 2px solid #e9fbff; animation: sd-ice 3.2s both;
+  background: linear-gradient(135deg, #ffffffcc 0 12%, #bfefff66 13% 45%, #8fd9ff55 46% 70%, #ffffff88 71% 74%, #8fd9ff44 75%); box-shadow: inset 0 0 8px #fff, 0 0 10px #8fdcff; }
+@keyframes sd-ice { 0%, 2% { opacity: 0; transform: scale(1.4); } 7%, 24% { opacity: 1; transform: scale(1); } 26% { opacity: 1; transform: scale(1.06); } 30%, 100% { opacity: 0; transform: scale(1.35); } }
+.sd-f.morph { animation: sd-out 3.2s both; }
+.sd-f.morph-to { animation: sd-in 3.2s both; }
+@keyframes sd-out { 0%, 6% { opacity: 1; transform: none; } 14%, 86% { opacity: 0; transform: scale(.2) rotate(-120deg); } 94%, 100% { opacity: 1; transform: none; } }
+@keyframes sd-in { 0%, 8% { opacity: 0; transform: scale(.2) rotate(120deg); } 16% { opacity: 1; transform: scale(1.3) rotate(-8deg); } 22%, 84% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: scale(.2); } }
+.sd-f.suck { animation: sd-suck 3.2s both; }
+@keyframes sd-suck { 0%, 20% { transform: none; opacity: 1; filter: none; } 24% { transform: scale(1.15); filter: drop-shadow(0 0 6px #ff7de0) brightness(1.4); opacity: 1; } 40% { transform: translate(var(--dx), var(--dy)) scale(.15) rotate(300deg); opacity: 0; filter: none; } 62% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 76%, 100% { transform: none; opacity: 1; } }
+
+/* overlay layer */
 .sd-fx { position: absolute; inset: 8px; pointer-events: none; overflow: hidden; border-radius: 14px; }
-.sd-fx > * { position: absolute; }
-.sd-streak { opacity: 0; animation: sd-streak 3s both; background: linear-gradient(90deg, transparent, #fff6a0, #fff, #fff6a0, transparent); box-shadow: 0 0 16px #ffe14d, 0 0 30px #ffd23a; }
-.sd-streak.row { left: -10%; width: 120%; height: 12px; margin-top: -6px; transform-origin: left; }
-.sd-streak.col { top: -10%; height: 120%; width: 12px; margin-left: -6px; background: linear-gradient(180deg, transparent, #fff6a0, #fff, #fff6a0, transparent); transform-origin: top; animation-delay: 2.12s; }
-@keyframes sd-streak { 0%, 22% { opacity: 0; transform: scale(0, 1); } 28% { opacity: 1; transform: scale(1); } 34% { opacity: 1; filter: brightness(1.6); } 44%, 100% { opacity: 0; } }
-.sd-streak.col { animation-name: sd-streakc; }
-@keyframes sd-streakc { 0%, 22% { opacity: 0; transform: scale(1, 0); } 28% { opacity: 1; transform: scale(1); } 34% { opacity: 1; } 44%, 100% { opacity: 0; } }
-.sd-ring { width: 70%; height: 70%; margin: -35% 0 0 -35%; border-radius: 50%; border: 10px solid #ffb02e; box-shadow: 0 0 24px #ff6a1a, inset 0 0 24px #ff6a1a; opacity: 0; animation: sd-ring 3s both; }
-@keyframes sd-ring { 0%, 28% { opacity: 0; transform: scale(.2); } 34% { opacity: 1; } 46%, 100% { opacity: 0; transform: scale(1.3); } }
-.sd-drop { width: 20%; height: 20%; margin: -10% 0 0 -10%; opacity: 0; animation: sd-drop 3s both; }
-@keyframes sd-drop { 0%, 46% { opacity: 0; transform: translateY(-150%); } 56% { opacity: 1; transform: translateY(0) scale(1.2); } 62%, 88% { opacity: 1; transform: scale(1); } 96%, 100% { opacity: 0; } }
-.sd-ice { opacity: 0; background: linear-gradient(90deg, #ffffff00, #dff8ff, #ffffff00); animation: sd-ice 3s both; }
-.sd-ice.row { left: 0; width: 100%; height: 20%; margin-top: -10%; }
-.sd-ice.col { top: 0; height: 100%; width: 20%; margin-left: -10%; background: linear-gradient(180deg, #ffffff00, #dff8ff, #ffffff00); }
-@keyframes sd-ice { 0%, 16% { opacity: 0; } 24%, 42% { opacity: .55; } 50%, 100% { opacity: 0; } }
-.sd-petals { inset: 0; background: radial-gradient(circle at 20% 20%, #ff9ccc 0 4px, transparent 5px), radial-gradient(circle at 70% 30%, #ff9ccc 0 5px, transparent 6px), radial-gradient(circle at 40% 70%, #8dffb0 0 4px, transparent 5px), radial-gradient(circle at 85% 80%, #ff9ccc 0 4px, transparent 5px), radial-gradient(circle at 15% 85%, #8dffb0 0 5px, transparent 6px); opacity: 0; animation: sd-petal 3s both; }
-@keyframes sd-petal { 0%, 30% { opacity: 0; transform: scale(.6); } 40% { opacity: 1; } 60%, 100% { opacity: 0; transform: scale(1.4) rotate(20deg); } }
-.sd-orb { width: 26%; height: 26%; margin: -13% 0 0 -13%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #e2a8ff 30%, #9a4dff 60%, #3a1180); box-shadow: 0 0 22px #c77dff, 0 0 44px #9a4dff; opacity: 0; animation: sd-orb 3s both; }
-@keyframes sd-orb { 0%, 14% { opacity: 0; transform: scale(0) rotate(0); } 24% { opacity: 1; transform: scale(1.2); } 30%, 58% { opacity: 1; transform: scale(1) rotate(180deg); } 64% { transform: scale(1.6); opacity: 1; filter: brightness(2); } 72%, 100% { opacity: 0; transform: scale(0); } }
-.sd-crown { left: 50%; top: 50%; margin: -22px 0 0 -22px; opacity: 0; animation: sd-crown 3s both; }
-@keyframes sd-crown { 0%, 6% { opacity: 0; transform: translateY(-80px); } 16% { opacity: 1; transform: translateY(0) scale(1.2); } 22%, 30% { opacity: 1; transform: scale(1); } 36%, 100% { opacity: 0; transform: scale(1.8); } }
-.sd-plus { right: 8%; top: 6%; font: 900 28px Rubik; color: #ffe14d; opacity: 0; animation: sd-plus 3s both; }
-@keyframes sd-plus { 0%, 50% { opacity: 0; transform: translateY(10px); } 58%, 84% { opacity: 1; transform: translateY(0); } 92%, 100% { opacity: 0; } }
-.sd-fx > * { animation-delay: 2s; }
-.sd-streak.col { animation-delay: 2.12s !important; }
-.sd-ring.gold { border-color: #ffe14d; box-shadow: 0 0 24px #ffd23a, inset 0 0 24px #ffd23a; }
-.sd-plus { font-size: 20px; }
+.sd-fx > * { position: absolute; animation-delay: 2.1s; animation-fill-mode: both; animation-duration: 3.2s; opacity: 0; }
+.sd-fx > .sd-arc, .sd-fx > .sd-beams { inset: 0; width: 100%; height: 100%; }
+/* volt: two lances light up, lightning runs along the row and column */
+.sd-lance { width: 20%; height: 20%; margin: -10% 0 0 -10%; animation-name: sd-lance; }
+.sd-lance.v { --r: 90deg; }
+@keyframes sd-lance { 0% { opacity: 0; transform: rotate(var(--r, 0deg)) scale(.4); } 3% { opacity: 1; transform: rotate(var(--r, 0deg)) scale(1.5); filter: brightness(2) drop-shadow(0 0 8px #9fe4ff); } 9% { opacity: 1; transform: rotate(var(--r, 0deg)) scale(1.2); } 13%, 100% { opacity: 0; transform: rotate(var(--r, 0deg)) scale(2.2); } }
+.sd-arc { animation-name: sd-arc; filter: drop-shadow(0 0 4px #7fd8ff) drop-shadow(0 0 10px #4aa8ff); }
+.sd-arc polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.sd-arc .a1 { stroke: #7fd8ff; stroke-width: 5; animation: sd-flick .12s steps(1) infinite; }
+.sd-arc .a2 { stroke: #c3b4ff; stroke-width: 3; animation: sd-flick .12s steps(1) .06s infinite; }
+.sd-arc .core { stroke: #fff; stroke-width: 2; }
+.sd-arc.h { transform-origin: left center; } .sd-arc.v { transform-origin: center top; }
+@keyframes sd-flick { 0% { opacity: 1; } 50% { opacity: .15; } }
+@keyframes sd-arc { 0%, 2% { opacity: 0; clip-path: inset(0 100% 0 0); } 8% { opacity: 1; clip-path: inset(0 0 0 0); } 22% { opacity: 1; } 30%, 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
+.sd-arc.v { animation-name: sd-arcv; }
+@keyframes sd-arcv { 0%, 2% { opacity: 0; clip-path: inset(0 0 100% 0); } 8% { opacity: 1; clip-path: inset(0 0 0 0); } 22% { opacity: 1; } 30%, 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
+.sd-flash { inset: 0; background: radial-gradient(circle, #ffffffee, #bfe9ff88 60%, transparent); animation-name: sd-flash; }
+@keyframes sd-flash { 0% { opacity: 0; } 3% { opacity: .75; } 12%, 100% { opacity: 0; } }
+/* inferno: the vortex detonates into a fireball with embers */
+.sd-vortex { width: 20%; height: 20%; margin: -10% 0 0 -10%; animation-name: sd-vortex; }
+@keyframes sd-vortex { 0% { opacity: 1; transform: scale(.6) rotate(0); } 6% { opacity: 1; transform: scale(1.5) rotate(300deg); filter: brightness(1.8); } 10%, 100% { opacity: 0; transform: scale(2.4) rotate(420deg); } }
+.sd-fire { width: 64%; height: 64%; margin: -32% 0 0 -32%; border-radius: 50%; animation-name: sd-fire; mix-blend-mode: screen;
+  background: radial-gradient(circle, #fff6c8 0 12%, #ffd23a 24%, #ff7a1a 46%, #e0301a 62%, transparent 72%); }
+@keyframes sd-fire { 0%, 3% { opacity: 0; transform: scale(.15); } 9% { opacity: 1; transform: scale(1); } 20% { opacity: .9; transform: scale(1.15) rotate(25deg); } 38%, 100% { opacity: 0; transform: scale(1.4) rotate(40deg); } }
+.sd-ring { width: 70%; height: 70%; margin: -35% 0 0 -35%; border-radius: 50%; border: 8px solid #ffb02e; box-shadow: 0 0 20px #ff6a1a, inset 0 0 20px #ff6a1a; animation-name: sd-ring; }
+@keyframes sd-ring { 0%, 5% { opacity: 0; transform: scale(.2); } 9% { opacity: 1; } 24%, 100% { opacity: 0; transform: scale(1.4); } }
+.sd-ember { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 6px #ff8a1a, 0 0 12px #ff5a1a; animation-name: sd-ember; }
+@keyframes sd-ember { 0%, 4% { opacity: 0; transform: rotate(var(--a)) translateX(0); } 8% { opacity: 1; } 30% { opacity: 1; transform: rotate(var(--a)) translateX(64px) translateY(10px); } 42%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(78px) translateY(26px) scale(.4); } }
+.sd-drop { width: 20%; height: 20%; margin: -10% 0 0 -10%; animation-name: sd-drop; }
+@keyframes sd-drop { 0%, 48% { opacity: 0; transform: translateY(-160%); } 58% { opacity: 1; transform: translateY(0) scale(1.25); filter: drop-shadow(0 0 10px #ffb02e); } 64%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+/* frost: an ice burst freezes the cross, then it shatters */
+.sd-frost-burst { width: 90%; height: 90%; margin: -45% 0 0 -45%; border-radius: 50%; animation-name: sd-frost;
+  background: conic-gradient(from 0deg, #dff8ff 0 4deg, transparent 4deg 41deg, #bfefff 41deg 45deg, transparent 45deg 86deg, #fff 86deg 90deg, transparent 90deg 131deg, #bfefff 131deg 135deg, transparent 135deg 176deg, #dff8ff 176deg 180deg, transparent 180deg 221deg, #bfefff 221deg 225deg, transparent 225deg 266deg, #fff 266deg 270deg, transparent 270deg 311deg, #bfefff 311deg 315deg, transparent 315deg);
+  -webkit-mask: radial-gradient(circle, #000 0 55%, transparent 70%); mask: radial-gradient(circle, #000 0 55%, transparent 70%); filter: drop-shadow(0 0 6px #8fdcff); }
+@keyframes sd-frost { 0% { opacity: 0; transform: scale(.1) rotate(0); } 6% { opacity: 1; transform: scale(1) rotate(20deg); } 20% { opacity: .8; transform: scale(1.2) rotate(35deg); } 30%, 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
+.sd-shard { width: 9px; height: 14px; margin: -7px 0 0 -4.5px; background: linear-gradient(135deg, #fff, #bfefff 50%, #6fc8ff); clip-path: polygon(50% 0, 100% 40%, 60% 100%, 0 60%); animation-name: sd-shard; }
+@keyframes sd-shard { 0%, 25% { opacity: 0; transform: rotate(var(--a)) translateX(0); } 28% { opacity: 1; } 46% { opacity: 1; transform: rotate(var(--a)) translateX(34px) rotate(200deg); } 56%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(44px) translateY(18px) rotate(260deg); } }
+/* forest: a bloom wave rolls out and fruit turn into watermelons */
+.sd-bloom-wave { width: 10%; height: 10%; transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #6cff9a; box-shadow: 0 0 18px #3cff7a, inset 0 0 18px #3cff7a; animation-name: sd-bloom; }
+@keyframes sd-bloom { 0% { opacity: 0; width: 10%; height: 10%; } 4% { opacity: 1; } 30% { opacity: .8; width: 150%; height: 150%; } 40%, 100% { opacity: 0; width: 170%; height: 170%; } }
+.sd-leaf { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 0 100% 0 100%; border: 3px solid var(--ink); background: linear-gradient(135deg, #b8ff8a, #2fc25a); animation-name: sd-leaf; }
+@keyframes sd-leaf { 0% { opacity: 0; transform: scale(0) rotate(-90deg); } 6% { opacity: 1; transform: scale(1.4) rotate(10deg); } 12% { transform: scale(1) rotate(0); } 24% { opacity: 1; transform: translateY(-16px) rotate(40deg); } 34%, 100% { opacity: 0; transform: translateY(-26px) rotate(80deg) scale(.6); } }
+/* cosmos: the golden core lands, pulls every fruit of its colour in, then bursts */
+.sd-swirl { width: 74%; height: 74%; margin: -37% 0 0 -37%; border-radius: 50%; animation-name: sd-swirl;
+  background: conic-gradient(#ff5da2, #7a3cff 25%, #2a1080 40%, #ff5da2 55%, #ffd23a 70%, #7a3cff 85%, #ff5da2); -webkit-mask: radial-gradient(circle, transparent 0 18%, #000 30% 55%, transparent 70%); mask: radial-gradient(circle, transparent 0 18%, #000 30% 55%, transparent 70%); }
+@keyframes sd-swirl { 0% { opacity: 0; transform: scale(.2) rotate(0); } 10% { opacity: .9; transform: scale(1) rotate(-180deg); } 40% { opacity: .9; transform: scale(1.1) rotate(-900deg); } 48%, 100% { opacity: 0; transform: scale(.2) rotate(-1100deg); } }
+.sd-beams line { stroke: #ffb3ea; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 3px #ff5da2); animation: sd-beam .7s both; }
+.sd-fx > .sd-beams { opacity: 1; animation: none; }
+@keyframes sd-beam { 0% { opacity: 0; } 25% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
+.sd-core { width: 34%; height: 34%; margin: -17% 0 0 -17%; animation-name: sd-core; filter: drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 12px #ffd23a); }
+.sd-core svg { width: 100%; height: 100%; overflow: visible; }
+.sd-core .orbit { transform-origin: 50px 50px; animation: sd-spin 1.1s linear infinite; }
+.sd-core .heart { transform-origin: 50px 50px; animation: sd-beat .45s ease-in-out infinite; }
+@keyframes sd-spin { to { transform: rotate(360deg); } }
+@keyframes sd-beat { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.1); } }
+@keyframes sd-core { 0% { opacity: 0; transform: scale(0) rotate(-40deg); } 6% { opacity: 1; transform: scale(1.25) rotate(8deg); } 10%, 36% { opacity: 1; transform: none; } 42% { opacity: 1; transform: scale(.8); } 46% { opacity: 1; transform: scale(1.7); filter: brightness(2) drop-shadow(0 0 20px #fff2a0); } 52%, 100% { opacity: 0; transform: scale(2.2); } }
+.sd-ring.cosmic { border-color: #ffd23a; box-shadow: 0 0 22px #ff5da2, inset 0 0 22px #ff5da2; animation-name: sd-ring-late; }
+@keyframes sd-ring-late { 0%, 44% { opacity: 0; transform: scale(.2); } 48% { opacity: 1; } 64%, 100% { opacity: 0; transform: scale(1.6); } }
+/* king: the crown slams down, coins burst, +1 move */
+.sd-crown { margin: -23px 0 0 -23px; animation-name: sd-crown; filter: drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 12px #ffe14d); }
+@keyframes sd-crown { 0% { opacity: 0; transform: translateY(-90px) scale(.8); } 5% { opacity: 1; transform: translateY(0) scale(1.3, .8); } 9% { transform: scale(.95, 1.1); } 13%, 34% { opacity: 1; transform: none; } 44%, 100% { opacity: 0; transform: translateY(-30px) scale(1.4); } }
+.sd-ring.gold { border-color: #ffe14d; box-shadow: 0 0 22px #ffd23a, inset 0 0 22px #ffd23a; }
+.sd-coin { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--ink); background: radial-gradient(circle at 35% 30%, #fff7c2, #ffd23a 50%, #c98a00); animation-name: sd-coin; }
+@keyframes sd-coin { 0%, 4% { opacity: 0; transform: rotate(var(--a)) translateX(0); } 8% { opacity: 1; } 22% { opacity: 1; transform: rotate(var(--a)) translateX(58px) rotateY(180deg); } 40%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(64px) translateY(40px) rotateY(360deg); } }
+.sd-plus { left: 0; right: 0; top: 4%; text-align: center; font: 900 18px Rubik; color: #ffe14d; white-space: nowrap; animation-name: sd-plus; }
+@keyframes sd-plus { 0%, 40% { opacity: 0; transform: translateY(12px) scale(.7); } 48% { opacity: 1; transform: scale(1.15); } 52%, 84% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
 /* intro: the big icon pops in, charges, then shoots at the target cell */
-.sd-intro { position: absolute; inset: 8px; border-radius: 14px; display: grid; place-items: center; pointer-events: none; animation: sd-dim 5.2s both; }
+.sd-intro { position: absolute; inset: 8px; border-radius: 14px; display: grid; place-items: center; pointer-events: none; animation: sd-dim 5.6s both; }
 @keyframes sd-dim { 0% { background: #1b0a3dcc; } 32% { background: #1b0a3dcc; } 40%, 100% { background: #1b0a3d00; } }
-.sd-big { filter: drop-shadow(0 5px 0 var(--ink)); animation: sd-big 5.2s both; }
+.sd-big { filter: drop-shadow(0 5px 0 var(--ink)); animation: sd-big 5.6s both; }
 @keyframes sd-big {
   0% { transform: scale(0) rotate(-30deg); opacity: 0; }
   8% { transform: scale(1.18) rotate(6deg); opacity: 1; }
@@ -549,4 +601,3 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
   100% { transform: translate(var(--tx), var(--ty)) scale(.15); opacity: 0; } }
 .hd-demo { display: grid; place-items: center; margin: 16px 0 10px; }
 .vs-skill .skill-ic { filter: drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 16px #fff8); }
-.sd-plus { left: 0; right: 0 !important; top: 4%; text-align: center; font-size: 18px; white-space: nowrap; }
