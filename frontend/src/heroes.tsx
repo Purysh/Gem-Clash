@@ -1,5 +1,6 @@
 // Original hero emblems (simple vector art made for GEM CLASH).
 import { useEffect, useState, type JSX } from "react";
+import { SkillGlyph } from "./icons";
 
 export const HERO_THEME: Record<string, { color: string; glow: string; title: string }> = {
   inferno: { color: "#ff6a3d", glow: "#ffb27a", title: "Повелитель жару" },
@@ -91,13 +92,11 @@ export function Avatar({ url, name, skill, size, bot, className, ring }: {
   );
 }
 
-/** Glossy gem-shaped badge of a skill (super move). */
-export function SkillIcon({ skill, size, className, locked }: { skill: string; size: number; className?: string; locked?: boolean }) {
-  const t = HERO_THEME[skill] ?? HERO_THEME.king;
+/** Skill badge (animated SVG; `locked` greys it out). */
+export function SkillIcon({ skill, size, className, locked, still }: { skill: string; size: number; className?: string; locked?: boolean; still?: boolean }) {
   return (
-    <div className={`skill-ic ${locked ? "locked" : ""} ${className ?? ""}`}
-      style={{ width: size, height: size, ["--c" as string]: t.color, ["--g" as string]: t.glow }}>
-      <ElementIcon hero={skill} size={Math.round(size * 0.58)} />
+    <div className={`skill-ic ${locked ? "locked" : ""} ${className ?? ""}`} style={{ width: size, height: size }}>
+      <SkillGlyph skill={skill} size={size} still={still || locked} />
     </div>
   );
 }

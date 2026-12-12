@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UiIcon } from "../icons";
 import { api, type ApiError, type HeroInfo, type RoadReward, type TrophyRoad as Road } from "../api";
 import { SkillIcon } from "../heroes";
 import { haptic } from "../telegram";
@@ -12,7 +13,7 @@ const LEAGUE_GATES: Record<number, string> = {
 
 function RewardIcon({ r }: { r: RoadReward }) {
   if (r.hero) return <SkillIcon skill={r.hero} size={46} />;
-  if (r.title) return <span className="rr-ic">🎖️</span>;
+  if (r.title) return <span className="rr-ic"><UiIcon name="medal" size={44} /></span>;
   if (r.crystals) return <i className="ic-gem big" />;
   return <i className="ic-coin big" />;
 }
@@ -60,7 +61,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
       <header className="road-top">
         <button className="icon-btn" aria-label="Назад" onClick={onClose}>‹</button>
         <h2 className="ol">Шлях трофеїв</h2>
-        <span className="pill3 ol1" title="Трофеї">🏆 {road?.trophies ?? "…"}</span>
+        <span className="pill3 ol1" title="Трофеї"><UiIcon name="trophy" size={20} /> {road?.trophies ?? "…"}</span>
       </header>
       <p className="road-hint ol1">Нагороди відкриваються за найбільшу кількість трофеїв, тож поразки їх не забирають.</p>
       <div className="road-list" ref={listRef}>
@@ -89,7 +90,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
                   {state === "claim" && (
                     <button className="btn primary small" disabled={busy !== null} onClick={() => claim(it.trophies)}>Забрати</button>
                   )}
-                  {(state === "locked" || state === "next") && <span className="lock">🔒</span>}
+                  {(state === "locked" || state === "next") && <span className="lock"><UiIcon name="lock" size={26} /></span>}
                 </div>
               </div>
             </div>

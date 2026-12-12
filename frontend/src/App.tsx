@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { UiIcon } from "./icons";
 import { api, ApiError, GameSocket, login, type HeroInfo, type MatchView, type Me, type Progress } from "./api";
 import { Heroes } from "./screens/Heroes";
 import { Profile } from "./screens/Profile";
@@ -160,13 +161,13 @@ export function App() {
       {screen.name === "home" && (
         <nav className="tabbar">
           {([
-            ["heroes", "Скіли", "⚡"],
-            ["arena", "Бій", "⚔️"],
-            ["quests", "Завдання", "📜"],
-            ["profile", "Профіль", "👤"],
+            ["heroes", "Скіли", "skills"],
+            ["arena", "Бій", "arena"],
+            ["quests", "Завдання", "quests"],
+            ["profile", "Профіль", "profile"],
           ] as const).map(([id, label, icon]) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
-              <span className="ti">{icon}</span>
+              <span className="ti"><UiIcon name={icon} size={30} /></span>
               <span>{label}</span>
               {id === "quests" && claimableCount(progress) > 0 && <i className="dot">{claimableCount(progress)}</i>}
             </button>

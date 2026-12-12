@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UiIcon } from "../icons";
 import type { HeroInfo, Me } from "../api";
 import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { AvatarPicker } from "./AvatarPicker";
@@ -62,7 +63,7 @@ export function Home(props: Props) {
           <span className="pill3 ol1" title="Монети"><i className="ic-coin" />{me.coins}</span>
           <span className="pill3 ol1" title="Кристали"><i className="ic-gem" />{me.crystals}</span>
         </div>
-        <button className="icon-btn" aria-label="Налаштування" onClick={() => setPanel("settings")}>⚙</button>
+        <button className="icon-btn" aria-label="Налаштування" onClick={() => setPanel("settings")}><UiIcon name="gear" size={30} /></button>
       </header>
 
       <section className="arena3 panel3" role="button" aria-label="Шлях трофеїв" onClick={props.onOpenRoad}>
@@ -80,12 +81,12 @@ export function Home(props: Props) {
       {hero && (
         <section className="stage3 me3" style={{ ["--hero" as string]: theme.color }}>
           <div className="side3 l">
-            <button className="side-btn ol1" onClick={onTutorial}><span className="sq">❔</span>Як грати</button>
-            <button className="side-btn ol1" onClick={() => setPanel("training")}><span className="sq">🎯</span>Тренування</button>
+            <button className="side-btn ol1" onClick={onTutorial}><span className="sq"><UiIcon name="help" size={38} /></span>Як грати</button>
+            <button className="side-btn ol1" onClick={() => setPanel("training")}><span className="sq"><UiIcon name="target" size={38} /></span>Тренування</button>
           </div>
           <div className="side3 r">
-            <button className="side-btn ol1" onClick={() => setPanel("duel")}><span className="sq">🤝</span>Дуель</button>
-            <button className="side-btn ol1" onClick={() => setPanel("support")}><span className="sq">💬</span>Підтримка</button>
+            <button className="side-btn ol1" onClick={() => setPanel("duel")}><span className="sq"><UiIcon name="duel" size={38} /></span>Дуель</button>
+            <button className="side-btn ol1" onClick={() => setPanel("support")}><span className="sq"><UiIcon name="chat" size={38} /></span>Підтримка</button>
           </div>
           <button className="me-ava" aria-label="Змінити аватарку" onClick={() => setPanel("avatar")}>
             <Avatar url={me.avatar} name={me.first_name} size={132} ring="linear-gradient(180deg,#6fd7ff,#1f86f0)" />
@@ -113,12 +114,12 @@ export function Home(props: Props) {
         {(["ranked", "quick"] as const).map((m) => (
           <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""}
             onClick={() => { setMode(m); localStorage.setItem("ma.mode", m); }}>
-            {m === "ranked" ? "🏆 Рейтинговий" : "⚡ Швидкий"}
+            <UiIcon name={m === "ranked" ? "trophy" : "skills"} size={18} />{m === "ranked" ? "Рейтинговий" : "Швидкий"}
           </button>
         ))}
       </div>
       <section className="play3">
-        <button className="btn side" onClick={props.onOpenHeroes}><span className="e">⚡</span>Скіли</button>
+        <button className="btn side" onClick={props.onOpenHeroes}><span className="e"><UiIcon name="skills" size={34} /></span>Скіли</button>
         <button
           className="btn primary go"
           disabled={!online || starting}
@@ -260,7 +261,7 @@ function BonusStrip({ me }: { me: Me }) {
   return (
     <section className="bonus3">
       <div className={`b3 panel3 streak ${streak >= 3 ? "hot" : ""}`} title="Перемоги поспіль у рейтинговому та швидкому бою">
-        <span className="ic">🔥</span>
+        <span className="ic"><UiIcon name="fire" size={30} /></span>
         <div>
           <b className="ol1">Серія: {streak}</b>
           <small>{cur ? `+${cur[1]}% монет за перемогу` : next ? `${next[0] - streak} до +${next[1]}% монет` : ""}</small>
@@ -268,7 +269,7 @@ function BonusStrip({ me }: { me: Me }) {
       </div>
       {dw && (
         <div className="b3 panel3 daily" title="Перші перемоги дня дають подвійні монети">
-          <span className="ic">☀️</span>
+          <span className="ic"><UiIcon name="sun" size={30} /></span>
           <div>
             <b className="ol1">Перемоги дня</b>
             <div className="dots3">

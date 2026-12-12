@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UiIcon } from "../icons";
 import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
 import { api, type GameSocket, type HeroInfo, type MatchView, type PlayerView } from "../api";
@@ -230,8 +231,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         {r?.flags?.map((f) => FLAG_TEXT[f] && <p key={f} className="flag-note">{FLAG_TEXT[f]}</p>)}
         {r?.bonus && (r.bonus.daily_coins || r.bonus.streak_coins || r.bonus.streak >= 2) ? (
           <div className="bonus-lines ol1">
-            {r.bonus.streak >= 2 && <span className="bl streak">🔥 Серія перемог: {r.bonus.streak}{r.bonus.streak_coins ? ` · +${r.bonus.streak_coins} монет` : ""}</span>}
-            {r.bonus.daily_coins ? <span className="bl daily">☀️ Перемога дня {r.bonus.daily_wins}: +{r.bonus.daily_coins} монет{r.bonus.daily_crystals ? ` і +${r.bonus.daily_crystals} 💎` : ""}</span> : null}
+            {r.bonus.streak >= 2 && <span className="bl streak"><UiIcon name="fire" size={18} /> Серія перемог: {r.bonus.streak}{r.bonus.streak_coins ? ` · +${r.bonus.streak_coins} монет` : ""}</span>}
+            {r.bonus.daily_coins ? <span className="bl daily"><UiIcon name="sun" size={18} /> Перемога дня {r.bonus.daily_wins}: +{r.bonus.daily_coins} монет{r.bonus.daily_crystals ? ` і +${r.bonus.daily_crystals} 💎` : ""}</span> : null}
           </div>
         ) : null}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
@@ -312,10 +313,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <div className="top">
           <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" mood={moods[me]} />
           <div className="scorebox">
-            <div className="caps ol1">
-              <Counter className="me" value={meP.score} />
-              <Counter className="op" value={opP.score} />
-            </div>
             <div className="round ol1">{st.extra_round ? "Дод. раунд" : `Раунд ${st.round}/${st.rounds}`} · {MODE_NAMES[view.mode] ?? view.mode}</div>
             {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
           </div>
@@ -328,7 +325,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             right
           />
         </div>
-        <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}>🏳</button>
+        <Tug me={meP.score} op={opP.score} meName={meP.name} />
+        <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={18} /></button>
       </div>
       <div className="cards3">
         <HeroCard
@@ -437,6 +435,44 @@ function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; her
 }
 
 /** Number that rolls to its new value and bumps when it grows. */
+/** Juice tug-of-war: both scores, a bar that shifts toward the leader, flying "+N" on every gain. */
+function Tug({ me, op, meName }: { me: number; op: number; meName: string }) {
+  const prev = useRef({ me, op });
+  const [gains, setGains] = useState<{ id: number; side: "me" | "op"; n: number }[]>([]);
+  const [hit, setHit] = useState<{ side: "me" | "op"; k: number } | null>(null);
+  useEffect(() => {
+    const add: { id: number; side: "me" | "op"; n: number }[] = [];
+    if (me > prev.current.me) add.push({ id: Date.now() + Math.random(), side: "me", n: me - prev.current.me });
+    if (op > prev.current.op) add.push({ id: Date.now() + Math.random(), side: "op", n: op - prev.current.op });
+    prev.current = { me, op };
+    if (!add.length) return;
+    setGains((g) => [...g.slice(-4), ...add]);
+    const last = add[add.length - 1];
+    setHit({ side: last.side === "me" ? "op" : "me", k: last.id });
+    const ids = add.map((a) => a.id);
+    window.setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 1300);
+  }, [me, op]);
+  const pct = Math.max(8, Math.min(92, (100 * (me + 50)) / (me + op + 100)));
+  const lead = me - op;
+  return (
+    <div className="tug" aria-label={`Рахунок ${me} : ${op}`}>
+      <div className="tug-row">
+        <Counter className="tug-num me ol" value={me} />
+        <div className="tug-bar">
+          <i className={`tb me ${hit?.side === "me" ? "hurt" : ""}`} key={`m${hit?.side === "me" ? hit.k : 0}`} style={{ width: `${pct}%` }} />
+          <i className={`tb op ${hit?.side === "op" ? "hurt" : ""}`} key={`o${hit?.side === "op" ? hit.k : 0}`} style={{ width: `${100 - pct}%` }} />
+          <span className="knot" style={{ left: `${pct}%` }} />
+        </div>
+        <Counter className="tug-num op ol" value={op} />
+        {gains.map((g) => <b key={g.id} className={`tug-gain ${g.side} ol1`}>+{g.n}</b>)}
+      </div>
+      <div className={`tug-lead ol1 ${lead > 0 ? "up" : lead < 0 ? "down" : ""}`}>
+        {lead > 0 ? `${meName || "Ви"} попереду на ${lead}` : lead < 0 ? `Суперник попереду на ${-lead}` : "Рівний рахунок"}
+      </div>
+    </div>
+  );
+}
+
 function Counter({ value, from, className, as = "div" }: { value: number; from?: number; className?: string; as?: "div" | "b" }) {
   const [shown, setShown] = useState(from ?? value);
   const [bump, setBump] = useState(0);
