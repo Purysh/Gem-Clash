@@ -115,6 +115,54 @@ const FRUIT_SFX: ((v: number) => void)[] = [
   },
 ];
 
+/*
+ * Recorded fruit cuts (public/sfx, mixed from CC0 recordings, see CREDITS.md): two variants per fruit,
+ * loaded once on the first sound and played with a small random pitch so repeats don't sound identical.
+ * Until they are decoded (or if loading fails) the synthesized FRUIT_SFX above stand in.
+ */
+const SAMPLE_NAMES = ["apple", "berry", "lemon", "melon", "plum"];
+const samples: (AudioBuffer | undefined)[][] = SAMPLE_NAMES.map(() => []);
+let samplesRequested = false;
+
+function loadSamples(a: AudioContext) {
+  if (samplesRequested) return;
+  samplesRequested = true;
+  const base = `${import.meta.env.BASE_URL}sfx/`;
+  SAMPLE_NAMES.forEach((name, i) =>
+    [0, 1].forEach(async (k) => {
+      try {
+        const res = await fetch(`${base}${name}_${k}.mp3`);
+        if (!res.ok) return;
+        samples[i][k] = await a.decodeAudioData(await res.arrayBuffer());
+      } catch {
+        /* keep the synthesized fallback */
+      }
+    }),
+  );
+}
+
+function playSample(i: number, v: number): boolean {
+  const a = ac();
+  if (!a) return true; // sound off: nothing to play, no fallback either
+  loadSamples(a);
+  const ready = samples[i].filter(Boolean) as AudioBuffer[];
+  if (!ready.length) return false;
+  const src = a.createBufferSource();
+  src.buffer = ready[Math.floor(Math.random() * ready.length)];
+  src.playbackRate.value = 0.94 + Math.random() * 0.12;
+  const g = a.createGain();
+  g.gain.value = 0.55 * v;
+  src.connect(g).connect(a.destination);
+  src.start();
+  return true;
+}
+
+/** Start loading the recorded sounds early (call on the first user gesture). */
+export function warmSounds() {
+  const a = ac();
+  if (a) loadSamples(a);
+}
+
 export const sfx = {
   splash: (n: number) => {
     noise(0.22, 700 + Math.min(n, 8) * 60, 0.9, 0.35);
@@ -122,7 +170,8 @@ export const sfx = {
   },
   /** A cut of `n` fruits of kind `i`. */
   fruit: (i: number, n: number, delay = 0) => {
-    const play = () => FRUIT_SFX[i]?.(Math.min(1, 0.55 + n * 0.09));
+    const v = Math.min(1, 0.55 + n * 0.09);
+    const play = () => playSample(i, v) || FRUIT_SFX[i]?.(v);
     if (delay > 0) setTimeout(play, delay);
     else play();
   },

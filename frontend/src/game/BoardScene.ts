@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import type { BoardJ, MatchEvent, PieceJ, Step } from "../api";
 import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
-import { sfx } from "../sound";
+import { sfx, warmSounds } from "../sound";
 import { JUICE, drawChunk, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
 import { FRUIT_SPRITES } from "./fruitSprites";
 
@@ -114,6 +114,7 @@ export class BoardScene extends Phaser.Scene {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.fx = getPrefs().effects && !reduced ? "full" : "eco";
     this.makeTextures();
+    warmSounds();
     this.drawSlab();
     this.heatGlow = this.add.graphics().setDepth(1).setAlpha(0);
     this.selectRing = this.add.image(0, 0, "select").setVisible(false).setDepth(5);
