@@ -286,12 +286,12 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           <div className="half l">
             <Avatar url={meP.avatar} name={meP.name} size={124} ring="var(--me)" />
             <b className="ol">{meP.name}</b>
-            <div className="vs-skill"><SkillIcon skill={meP.hero} size={54} /><em className="ol1">{heroInfo(meP.hero)?.ability_name}</em></div>
+            <div className="vs-skill" title={heroInfo(meP.hero)?.ability_name}><SkillIcon skill={meP.hero} size={76} /></div>
           </div>
           <div className="half r">
             <Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={124} ring="var(--op)" />
             <b className="ol">{opP.name}</b>
-            <div className="vs-skill"><SkillIcon skill={opP.hero} size={54} /><em className="ol1">{heroInfo(opP.hero)?.ability_name}</em></div>
+            <div className="vs-skill" title={heroInfo(opP.hero)?.ability_name}><SkillIcon skill={opP.hero} size={76} /></div>
           </div>
           <div className="vs-t">VS</div>
         </div>

@@ -2,6 +2,7 @@ import { FRUIT_NAMES } from "../game/fruitArt";
 import { useState } from "react";
 import { api, ApiError, type HeroInfo, type Me, type Progress } from "../api";
 import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
+import { SkillDemo } from "../game/SkillDemo";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
 
@@ -65,6 +66,7 @@ export function Heroes({ me, heroes, progress, onChanged }: {
           </div>
         </div>
         <div className="ability-card"><b>Що робить</b><span>{info.description}</span></div>
+        <div className="hd-demo"><SkillDemo key={sel} skill={sel} size={200} /></div>
 
         {p.owned ? (
           <>
