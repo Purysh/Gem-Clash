@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type Me, type Progress } from "../api";
-import { HeroEmblem } from "../heroes";
+import { Avatar } from "../heroes";
 import { haptic } from "../telegram";
 
 const STAT_NAMES: [string, string][] = [
@@ -22,7 +22,7 @@ export function Profile({ me, progress, onChanged }: { me: Me; progress: Progres
     <div className="tab-page">
       <h1 className="page-title">Профіль</h1>
       <section className="profile-card">
-        <HeroEmblem hero={me.selected_hero} size={76} />
+        <Avatar url={me.avatar} name={me.first_name} skill={me.selected_hero} size={76} />
         <div className="pc-main">
           <h2>{me.first_name || "Гравець"}</h2>
           {me.title_name && <div className="title-badge">«{me.title_name}»</div>}

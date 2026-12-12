@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { HeroInfo, Me } from "../api";
-import { Avatar, HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
+import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { AvatarPicker } from "./AvatarPicker";
 import { duelLink, getPrefs, haptic, setPref, shareLink } from "../telegram";
 
@@ -56,10 +56,7 @@ export function Home(props: Props) {
   return (
     <div className="screen home home3">
       <header className="h3-top">
-        <button className="h3-ava" aria-label="Аватарка" onClick={() => setPanel("avatar")}>
-          <Avatar url={me.avatar} hero={me.selected_hero} size={48} />
-          <span className="lvl ol1" title="Рівень акаунта">{me.level}</span>
-        </button>
+        <div className="h3-lvl ol" title="Рівень акаунта">{me.level}</div>
         <div className="h3-name"><b className="ol1">{me.first_name || "Гравець"}</b><div className="xp3"><i style={{ width: `${xpPct}%` }} /></div></div>
         <div className="wallet3">
           <span className="pill3 ol1" title="Монети"><i className="ic-coin" />{me.coins}</span>
@@ -81,7 +78,7 @@ export function Home(props: Props) {
       <BonusStrip me={me} />
 
       {hero && (
-        <section className="stage3" style={{ ["--hero" as string]: theme.color }}>
+        <section className="stage3 me3" style={{ ["--hero" as string]: theme.color }}>
           <div className="side3 l">
             <button className="side-btn ol1" onClick={onTutorial}><span className="sq">❔</span>Як грати</button>
             <button className="side-btn ol1" onClick={() => setPanel("training")}><span className="sq">🎯</span>Тренування</button>
@@ -90,18 +87,26 @@ export function Home(props: Props) {
             <button className="side-btn ol1" onClick={() => setPanel("duel")}><span className="sq">🤝</span>Дуель</button>
             <button className="side-btn ol1" onClick={() => setPanel("support")}><span className="sq">💬</span>Підтримка</button>
           </div>
-          <div className="podium" />
-          <HeroArt hero={hero.id} size="100%" />
-          {owned.length > 1 && <button className="arrow l" aria-label="Попередній герой" onClick={() => cycle(-1)}>‹</button>}
-          {owned.length > 1 && <button className="arrow r" aria-label="Наступний герой" onClick={() => cycle(1)}>›</button>}
-          <div className="h-name ol">{hero.name}</div>
-          <div className="h-sub ol1">{HERO_ANIMAL[hero.id]} · {hero.ability_name}{me.title_name ? ` · «${me.title_name}»` : ""}</div>
+          <button className="me-ava" aria-label="Змінити аватарку" onClick={() => setPanel("avatar")}>
+            <Avatar url={me.avatar} name={me.first_name} size={132} ring="linear-gradient(180deg,#6fd7ff,#1f86f0)" />
+            <span className="me-edit">✎</span>
+          </button>
+          <div className="h-name ol">{me.first_name || "Гравець"}</div>
+          <div className="h-sub ol1">Рівень {me.level}{me.title_name ? ` · «${me.title_name}»` : ""}</div>
         </section>
       )}
 
-      <section className="ability3 panel3" onClick={props.onOpenHeroes}>
-        <HeroEmblem hero={hero?.id ?? "king"} size={44} />
-        <div><b className="ol1">{hero?.ability_name}</b>{hero?.description}</div>
+      <section className="skill3 panel3">
+        {owned.length > 1 && <button className="sk-arrow" aria-label="Попередній скіл" onClick={() => cycle(-1)}>‹</button>}
+        <button className="sk-main" onClick={props.onOpenHeroes} aria-label="Скіли">
+          <SkillIcon skill={hero?.id ?? "king"} size={58} />
+          <div>
+            <small className="ol1">СКІЛ У БІЙ</small>
+            <b className="ol1">{hero?.ability_name}</b>
+            <span>{hero?.description}</span>
+          </div>
+        </button>
+        {owned.length > 1 && <button className="sk-arrow" aria-label="Наступний скіл" onClick={() => cycle(1)}>›</button>}
       </section>
 
       <div className="modes3" role="radiogroup" aria-label="Режим бою">
@@ -113,7 +118,7 @@ export function Home(props: Props) {
         ))}
       </div>
       <section className="play3">
-        <button className="btn side" onClick={props.onOpenHeroes}><span className="e">🦊</span>Герої</button>
+        <button className="btn side" onClick={props.onOpenHeroes}><span className="e">⚡</span>Скіли</button>
         <button
           className="btn primary go"
           disabled={!online || starting}

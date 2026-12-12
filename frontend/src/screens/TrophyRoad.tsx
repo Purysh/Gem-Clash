@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type ApiError, type HeroInfo, type RoadReward, type TrophyRoad as Road } from "../api";
-import { HERO_ANIMAL, heroFace } from "../heroes";
+import { SkillIcon } from "../heroes";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
 
@@ -11,7 +11,7 @@ const LEAGUE_GATES: Record<number, string> = {
 };
 
 function RewardIcon({ r }: { r: RoadReward }) {
-  if (r.hero) return <img className="rr-hero" src={heroFace(r.hero)} alt="" />;
+  if (r.hero) return <SkillIcon skill={r.hero} size={46} />;
   if (r.title) return <span className="rr-ic">🎖️</span>;
   if (r.crystals) return <i className="ic-gem big" />;
   return <i className="ic-coin big" />;
@@ -40,7 +40,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
     try {
       const r = await api.claimRoad(n);
       haptic("success");
-      setToast({ text: r.granted.hero ? "Новий герой!" : "Нагороду отримано!", reward: r.granted });
+      setToast({ text: r.granted.hero ? "Новий скіл!" : "Нагороду отримано!", reward: r.granted });
       await Promise.all([load(), onChanged()]);
     } catch (e) {
       haptic("error");
@@ -52,7 +52,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
     }
   }
 
-  const heroName = (id: string) => heroes.find((h) => h.id === id)?.name ?? id;
+  const heroName = (id: string) => heroes.find((h) => h.id === id)?.ability_name ?? id;
   const nextIdx = road ? road.items.findIndex((i) => !i.reached) : -1;
 
   return (
@@ -79,7 +79,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
                   <RewardIcon r={r} />
                   <div className="rn-text">
                     {r.hero ? (
-                      <b className="ol1">Герой {heroName(r.hero)}<small> · {HERO_ANIMAL[r.hero]}</small></b>
+                      <b className="ol1">Скіл «{heroName(r.hero)}»</b>
                     ) : (
                       <RewardChips r={r} />
                     )}
@@ -99,7 +99,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
       {toast && (
         <div className="toast road-toast">
           <b>{toast.text}</b>
-          {toast.reward?.hero && <img className="rr-hero big" src={heroFace(toast.reward.hero)} alt="" />}
+          {toast.reward?.hero && <SkillIcon skill={toast.reward.hero} size={72} />}
           {toast.reward && <RewardChips r={Object.fromEntries(Object.entries(toast.reward).filter(([k]) => k !== "hero")) as RoadReward} />}
         </div>
       )}

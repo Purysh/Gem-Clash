@@ -346,3 +346,74 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .vs-intro .half.l b, .vs-intro .half.l em { padding-right: 10%; } .vs-intro .half.r b, .vs-intro .half.r em { padding-left: 10%; }
 .vs-intro .half .pava { margin-inline: auto; }
 .vs-intro .half.l > .pava { transform: translateX(-5%); } .vs-intro .half.r > .pava { transform: translateX(5%); }
+
+/* ---------- skills (replace heroes) ---------- */
+.skill-ic { position: relative; flex: none; display: grid; place-items: center; border-radius: 30%; border: 3px solid var(--ink);
+  background: radial-gradient(circle at 32% 22%, #ffffffb0 0 12%, transparent 34%), radial-gradient(circle at 50% 45%, var(--g), var(--c) 72%);
+  box-shadow: inset 0 -5px 0 #0003, inset 0 3px 0 #fff6, 0 4px 0 var(--ink); }
+.skill-ic svg { filter: drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 0 1px var(--ink)); }
+.skill-ic.locked { filter: grayscale(.85) brightness(.7); }
+.pava-letter { display: grid; place-items: center; width: 100%; height: 100%; font-family: Rubik; font-weight: 900; color: #fff;
+  background: radial-gradient(circle at 50% 30%, #ffffff40, transparent 60%), var(--ring); }
+.pava-skill { position: absolute !important; right: -12%; bottom: -12%; border-width: 2px; box-shadow: 0 2px 0 var(--ink); }
+.h3-lvl { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font: 900 20px Rubik; color: #fff;
+  background: radial-gradient(circle at 35% 25%, #fff8 0 14%, transparent 36%), linear-gradient(180deg, #ffd34d, #ff8f1f);
+  border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); transform: rotate(-4deg); }
+.stage3.me3 { justify-content: center; gap: 4px; min-height: 230px; }
+.me3 .me-ava { position: relative; background: none; border: 0; padding: 0; z-index: 1; animation: ava-float 3s ease-in-out infinite; }
+.me3::after { content: ""; position: absolute; left: 50%; top: 42%; width: 220px; height: 220px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, #ffffff30, transparent); pointer-events: none; }
+@keyframes ava-float { 50% { transform: translateY(-6px); } }
+.me3 .me-ava .pava-in { border-width: 4px; box-shadow: 0 0 0 5px #6fd7ff, 0 0 0 8px var(--ink), 0 8px 0 6px var(--ink), 0 0 40px #6fd7ff88; }
+.me3 .me-edit { position: absolute; right: -6px; bottom: -6px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, #a98bff, #6a3fe0); border: 3px solid var(--ink); color: #fff; font: 900 16px Rubik; box-shadow: 0 3px 0 var(--ink); }
+.me3 .h-name { margin-top: 14px; z-index: 1; }
+.skill3 { display: flex; align-items: stretch; gap: 6px; margin: 6px 10px 0; padding: 6px; }
+.skill3 .sk-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: #fff; text-align: left; padding: 2px; font-family: Rubik; }
+.skill3 .sk-main > div { min-width: 0; display: flex; flex-direction: column; }
+.skill3 small { font: 900 10px Rubik; color: var(--accent); letter-spacing: .5px; }
+.skill3 b { font: 900 17px Rubik; }
+.skill3 span { font: 600 12px/1.25 Rubik; color: #e7defd; }
+.skill3 .sk-arrow { width: 34px; flex: none; border-radius: 12px; border: 3px solid var(--ink); background: linear-gradient(180deg, #a98bff, #6a3fe0);
+  box-shadow: inset 0 2px 0 #ffffff60, 0 3px 0 var(--ink); color: #fff; font: 900 22px Rubik; padding: 0; }
+/* match without hero figures: compact stage = header only */
+.stage { flex: 0 0 auto; min-height: 0; padding-bottom: 10px; }
+.stage .floor, .stage .spot { display: none; }
+.stage .top { padding-top: 24px; }
+.stage .quit3 { top: auto; bottom: 6px; left: 50%; transform: translateX(-50%); width: 30px; height: 26px; font-size: 13px; }
+.stage .scorebox { margin-bottom: 30px; }
+.cutin { gap: 14px; padding: 0 6%; }
+.cutin .ctext { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
+.who-ava.mood-joy { animation: ava-joy .7s ease; }
+.who-ava.mood-hit { animation: ava-hit .5s ease; }
+.who-ava.mood-power { animation: ava-power .9s ease; }
+@keyframes ava-joy { 30% { transform: translateY(-10px) scale(1.08); } 60% { transform: translateY(0) scale(.97); } }
+@keyframes ava-hit { 20% { transform: translateX(-6px) rotate(-6deg); filter: brightness(1.6) saturate(.3); } 40% { transform: translateX(6px) rotate(5deg); } 60% { transform: translateX(-4px); } }
+@keyframes ava-power { 30% { transform: scale(1.18); filter: drop-shadow(0 0 14px #ffe14d); } }
+.vs-skill { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 18px; }
+.vs-skill .skill-ic { animation: slam .45s .5s cubic-bezier(.2,1.6,.4,1) both; }
+.cutin .cut-ic { position: relative; z-index: 1; animation: cutspin .8s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes cutspin { from { transform: scale(.2) rotate(-200deg); opacity: 0; } }
+.cutin .cwho { position: relative; z-index: 1; font: 900 16px Rubik; }
+.res-ava { position: relative; margin: 8px 0 14px; }
+.res-ava.win { animation: ava-joy 1s ease .3s 2; }
+.res-ava.loss { filter: grayscale(.5); transform: rotate(-4deg); }
+.res-ava .crown { position: absolute; left: 50%; top: -42px; transform: translateX(-50%) rotate(-8deg); font-size: 48px; z-index: 2; animation: slam .5s .2s cubic-bezier(.2,1.6,.4,1) both; }
+.tut3 .tut-art { flex: 1 1 auto; min-height: 150px; display: grid; place-items: center; }
+.tut3 .tut-art .skill-ic { animation: slam .5s cubic-bezier(.2,1.6,.4,1) both; }
+.tut3 .tut-art .skill-ic.pulse { animation: slam .5s cubic-bezier(.2,1.6,.4,1) both, ava-power 1.2s .6s ease-in-out infinite; }
+.tut-fruits { display: flex; gap: 6px; }
+.tut-fruits img { width: 96px; height: 96px; animation: slam .5s cubic-bezier(.2,1.6,.4,1) both; filter: drop-shadow(0 6px 0 #0005); }
+.skills-hint { margin: -4px 0 10px; }
+.hd-skill { margin: 0 8px; }
+.screen.match .cards3 { margin-top: auto; }
+.screen.match .board-wrap { margin-bottom: max(8px, var(--safe-bottom, 0px)); }
+.screen.match .stage .who-ava .pava { width: 72px !important; height: 72px !important; }
+.vs-intro .vs-t { font-size: 70px; }
+.screen.match .stage { flex: 1 0 auto; justify-content: center; padding-bottom: 34px; }
+.screen.match .stage .top { padding-top: 30px; }
+.screen.match .stage .who-ava .pava { width: clamp(64px, 11vh, 96px) !important; height: clamp(64px, 11vh, 96px) !important; }
+.screen.match .stage .who .nm b { font-size: 14px; }
+.screen.match .stage .scorebox { margin-bottom: 0; }
+.screen.match .stage .quit3 { bottom: 8px; }
+.screen.match .stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: radial-gradient(60% 100% at 50% 100%, #ffffff18, transparent); pointer-events: none; }

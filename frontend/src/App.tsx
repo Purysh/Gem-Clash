@@ -30,7 +30,7 @@ export const LOBBY_ERRORS: Record<string, string> = {
   host_busy: "Друг зараз грає інший матч.",
   host_offline: "Друг вийшов із гри. Попросіть нове запрошення.",
   already_in_match: "Спершу завершіть поточний матч.",
-  hero_not_owned: "Цей герой ще не відкритий.",
+  hero_not_owned: "Цей скіл ще не відкритий.",
   bad_invite: "Невірний код запрошення.",
 };
 
@@ -160,7 +160,7 @@ export function App() {
       {screen.name === "home" && (
         <nav className="tabbar">
           {([
-            ["heroes", "Герої", "🦊"],
+            ["heroes", "Скіли", "⚡"],
             ["arena", "Бій", "⚔️"],
             ["quests", "Завдання", "📜"],
             ["profile", "Профіль", "👤"],

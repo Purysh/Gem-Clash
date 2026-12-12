@@ -75,7 +75,7 @@ TITLES = {
     "gem_breaker": "Руйнівник самоцвітів",
     "tactician": "Тактик",
     "champion_path": "На шляху чемпіона",
-    "collector": "Колекціонер героїв",
+    "collector": "Колекціонер скілів",
     "veteran": "Ветеран",  # per hero: "veteran:<hero>"
     "master": "Майстер",  # per hero: "master:<hero>"
     # Trophy Road
@@ -92,7 +92,7 @@ TITLES = {
 def title_name(item_id: str) -> str:
     base, _, hero = item_id.partition(":")
     name = TITLES.get(base, base)
-    return f"{name} · {HEROES[hero].name}" if hero in HEROES else name
+    return f"{name} · {HEROES[hero].ability_name}" if hero in HEROES else name
 
 
 # ------------------------------------------------------------------ quests
@@ -160,7 +160,7 @@ ACHIEVEMENTS = [
     Achievement("destroy_5000", "Знищити 5000 фігур", "pieces_destroyed", 5000, {"crystals": 30, "title": "gem_breaker"}),
     Achievement("specials_100", "Створити 100 спецфігур", "specials_made", 100, {"crystals": 25, "title": "tactician"}),
     Achievement("gold_league", "Дійти до Золотої ліги", "trophies", 600, {"crystals": 40}),
-    Achievement("all_heroes", "Відкрити всіх героїв", "heroes_owned", len(HEROES), {"crystals": 50, "title": "collector"}),
+    Achievement("all_heroes", "Відкрити всі скіли", "heroes_owned", len(HEROES), {"crystals": 50, "title": "collector"}),
 ]
 ACH = {a.id: a for a in ACHIEVEMENTS}
 

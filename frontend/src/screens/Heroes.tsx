@@ -1,7 +1,7 @@
 import { FRUIT_NAMES } from "../game/fruitArt";
 import { useState } from "react";
 import { api, ApiError, type HeroInfo, type Me, type Progress } from "../api";
-import { HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
+import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
 
@@ -40,13 +40,14 @@ export function Heroes({ me, heroes, progress, onChanged }: {
 
   return (
     <div className="tab-page">
-      <h1 className="page-title">Герої</h1>
+      <h1 className="page-title">Скіли</h1>
+      <p className="hint skills-hint">Перед боєм ви берете один скіл. Нові скіли відкриваються з рівнем акаунта.</p>
       <div className="hero-grid">
         {progress.heroes.map((h) => (
           <button key={h.id} className={`hero-tile ${h.id === sel ? "active" : ""} ${h.owned ? "" : "locked"}`}
             onClick={() => { setSel(h.id); setMsg(null); setConfirm(false); }}>
-            <HeroEmblem hero={h.id} size={52} />
-            <span>{heroes.find((x) => x.id === h.id)?.name}</span>
+            <SkillIcon skill={h.id} size={52} locked={!h.owned} />
+            <span>{heroes.find((x) => x.id === h.id)?.ability_name}</span>
             {h.owned ? <small>Майст. {h.mastery.level}</small> : <small>🔒 рів. {h.unlock?.level}</small>}
           </button>
         ))}
@@ -54,17 +55,16 @@ export function Heroes({ me, heroes, progress, onChanged }: {
 
       <section className="hero-detail" style={{ ["--hero" as string]: theme.color }}>
         <div className="hd-head">
-          <HeroArt hero={sel} size={150} className={p.owned ? "" : "locked-art"} mood="joy" moodKey={sel.length + sel.charCodeAt(0)} />
+          <SkillIcon key={sel} skill={sel} size={110} locked={!p.owned} className="hd-skill" />
           <div>
-            <h2 className="ol">{info.name}</h2>
-            <div className="hd-animal">{HERO_ANIMAL[sel]}</div>
-            <div className="muted">{theme.title}</div>
+            <h2 className="ol">{info.ability_name}</h2>
+            <div className="hd-animal">{SKILL_TAG[sel]}</div>
             <div className="muted small">
               {info.color >= 0 ? `Енергія: ${FRUIT_NAMES[info.color]}` : "Енергія: каскади і спецфрукти"}
             </div>
           </div>
         </div>
-        <div className="ability-card"><b>{info.ability_name}</b><span>{info.description}</span></div>
+        <div className="ability-card"><b>Що робить</b><span>{info.description}</span></div>
 
         {p.owned ? (
           <>
@@ -75,13 +75,13 @@ export function Heroes({ me, heroes, progress, onChanged }: {
               {p.next_mastery_reward && (
                 <div className="muted small">Наступний рівень: <RewardChips r={p.next_mastery_reward} /></div>
               )}
-              <p className="hint">Майстерність росте від матчів цим героєм і дає нагороди та титули. Сили героя вона не змінює.</p>
+              <p className="hint">Майстерність росте від матчів із цим скілом і дає нагороди та титули. Силу скіла вона не змінює, тож бої чесні.</p>
             </div>
             {me.selected_hero === sel ? (
-              <button className="btn" disabled>Обраний герой</button>
+              <button className="btn" disabled>Цей скіл у бою</button>
             ) : (
               <button className="btn primary" disabled={busy}
-                onClick={() => run(() => api.prefs({ selected_hero: sel }), "Героя обрано.")}>Обрати героя</button>
+                onClick={() => run(() => api.prefs({ selected_hero: sel }), "Скіл обрано.")}>Взяти в бій</button>
             )}
           </>
         ) : p.unlock ? (
@@ -91,7 +91,7 @@ export function Heroes({ me, heroes, progress, onChanged }: {
               <div className="row">
                 <button className="btn" onClick={() => setConfirm(false)}>Скасувати</button>
                 <button className="btn primary" disabled={busy}
-                  onClick={() => run(() => api.unlockHero(sel), `${info.name} тепер ваш назавжди!`)}>
+                  onClick={() => run(() => api.unlockHero(sel), `«${info.ability_name}» тепер ваш назавжди!`)}>
                   Підтвердити: {p.unlock.crystals} 💎
                 </button>
               </div>

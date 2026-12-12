@@ -133,7 +133,7 @@ async def test_mastery_rewards_give_hero_titles(db):
             assert summary["mastery_rewards"]["crystals"] == 25
             view = await prog.progress_view(s, u, now=NOW)
             names = {i["name"] for i in view["inventory"]}
-            assert "Майстер · Frost" in names and "Ветеран · Frost" in names
+            assert "Майстер · Крижаний хрест" in names and "Ветеран · Крижаний хрест" in names
 
 
 # ------------------------------------------------------------- HTTP + match

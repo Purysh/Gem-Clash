@@ -67,29 +67,46 @@ export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number })
 }
 
 /**
- * Player avatar: Telegram photo or uploaded picture; the hero portrait when there is none
- * (or the image fails). `badge` adds the hero's head as a small corner badge.
+ * Player avatar: Telegram photo or uploaded picture; the first letter of the name when there
+ * is none (or the image fails), a robot for bots. `skill` adds the chosen skill as a corner badge.
  */
-export function Avatar({ url, hero, size, badge, className, ring }: {
-  url?: string | null; hero: string; size: number; badge?: boolean; className?: string; ring?: string;
+export function Avatar({ url, name, skill, size, bot, className, ring }: {
+  url?: string | null; name: string; skill?: string; size: number; bot?: boolean; className?: string; ring?: string;
 }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
   const photo = !!url && !broken;
-  const t = HERO_THEME[hero] ?? HERO_THEME.king;
+  const letter = bot ? "🤖" : (name || "?").trim().slice(0, 1).toUpperCase();
   return (
     <div className={`pava ${className ?? ""}`} style={{ width: size, height: size, ["--ring" as string]: ring ?? "var(--me)" }}>
-      <div className="pava-in" style={photo ? undefined : { background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)` }}>
-        <img src={photo ? url! : heroFace(hero)} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      <div className="pava-in">
+        {photo ? (
+          <img src={url!} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        ) : (
+          <span className="pava-letter ol1" style={{ fontSize: size * 0.48 }}>{letter}</span>
+        )}
       </div>
-      {badge && photo && (
-        <span className="pava-hero" style={{ background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)` }}>
-          <img src={heroFace(hero)} alt="" draggable={false} />
-        </span>
-      )}
+      {skill && <SkillIcon skill={skill} size={Math.round(size * 0.46)} className="pava-skill" />}
     </div>
   );
 }
+
+/** Glossy gem-shaped badge of a skill (super move). */
+export function SkillIcon({ skill, size, className, locked }: { skill: string; size: number; className?: string; locked?: boolean }) {
+  const t = HERO_THEME[skill] ?? HERO_THEME.king;
+  return (
+    <div className={`skill-ic ${locked ? "locked" : ""} ${className ?? ""}`}
+      style={{ width: size, height: size, ["--c" as string]: t.color, ["--g" as string]: t.glow }}>
+      <ElementIcon hero={skill} size={Math.round(size * 0.58)} />
+    </div>
+  );
+}
+
+/** Short flavour line under each skill. */
+export const SKILL_TAG: Record<string, string> = {
+  inferno: "Вогонь · вибухи", frost: "Лід · хрест через поле", volt: "Блискавка · списи",
+  forest: "Природа · перефарбування", cosmos: "Космос · вир", king: "Корона · зайвий хід",
+};
 
 /** Kept for places that want the flat elemental symbol (small badges). */
 export function ElementIcon({ hero, size = 18 }: { hero: string; size?: number }) {

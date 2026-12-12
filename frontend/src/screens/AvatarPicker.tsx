@@ -58,7 +58,7 @@ export function AvatarPicker({ me, tgPhoto, onChanged }: { me: Me; tgPhoto?: str
 
   const options: { id: string; label: string; url: string | null }[] = [
     ...(me.has_tg_photo ? [{ id: "tg", label: "Фото Telegram", url: tgPhoto ?? me.tg_photo ?? null }] : []),
-    { id: "hero", label: "Мій герой", url: null },
+    { id: "hero", label: "Без фото", url: null },
     ...(me.upload_url ? [{ id: "upload", label: "Своя картинка", url: me.upload_url }] : []),
   ];
 
@@ -69,7 +69,7 @@ export function AvatarPicker({ me, tgPhoto, onChanged }: { me: Me; tgPhoto?: str
         {options.map((o) => (
           <button key={o.id} role="radio" aria-checked={current === o.id} className={current === o.id ? "on" : ""}
             disabled={busy} onClick={() => run(() => api.setAvatarKind(o.id), "Готово!")}>
-            <Avatar url={o.url} hero={me.selected_hero} size={64} />
+            <Avatar url={o.url} name={me.first_name} size={64} />
             <span>{o.label}</span>
           </button>
         ))}
@@ -92,7 +92,7 @@ export function AvatarPicker({ me, tgPhoto, onChanged }: { me: Me; tgPhoto?: str
         {busy ? "Зберігаю…" : "📷 Завантажити фото"}
       </button>
       {msg && <p className="ava-msg">{msg}</p>}
-      <p className="hint">Аватарку бачать суперники в бою, а ваш герой показується поруч маленьким значком. Образливі картинки знімаються після скарг гравців.</p>
+      <p className="hint">Аватарку бачать суперники в бою, а поруч показується значок вашого скіла. Образливі картинки знімаються після скарг гравців.</p>
     </>
   );
 }

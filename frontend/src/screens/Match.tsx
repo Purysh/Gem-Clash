@@ -3,7 +3,7 @@ import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
 import { api, type GameSocket, type HeroInfo, type MatchView, type PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
-import { Avatar, HERO_ANIMAL, HERO_THEME, HeroArt, heroFace } from "../heroes";
+import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { RewardChips } from "./RewardChips";
@@ -215,10 +215,13 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     result = (
       <div className={`result-overlay ${outcome}`}>
         <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
-        <HeroArt hero={meP.hero} size={260} mood={outcome === "win" ? "dance" : outcome === "loss" ? "sad" : "idle"} />
+        <div className={`res-ava ${outcome}`}>
+          {outcome === "win" && <span className="crown">👑</span>}
+          <Avatar url={meP.avatar} name={meP.name} skill={meP.hero} size={150} ring={outcome === "loss" ? "#8a7fb0" : "linear-gradient(180deg,#ffe14d,#ff9d00)"} />
+        </div>
         <div className="result-caps ol1">
-          <div className="me"><Avatar url={meP.avatar} hero={meP.hero} size={34} ring="#fff" /><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
-          <div className="op"><Avatar url={opP.avatar} hero={opP.hero} size={34} ring="#fff" /><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
+          <div className="me"><Avatar url={meP.avatar} name={meP.name} size={34} ring="var(--me)" /><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
+          <div className="op"><Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={34} ring="var(--op)" /><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -280,16 +283,14 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       {vs && (
         <div className="vs-intro" onClick={() => setVs(false)}>
           <div className="half l">
-            <Avatar url={meP.avatar} hero={meP.hero} size={124} ring="#fff" />
+            <Avatar url={meP.avatar} name={meP.name} size={124} ring="var(--me)" />
             <b className="ol">{meP.name}</b>
-            <HeroArt hero={meP.hero} size="62%" mood="joy" />
-            <em className="ol1">{heroInfo(meP.hero)?.name} · {HERO_ANIMAL[meP.hero]}</em>
+            <div className="vs-skill"><SkillIcon skill={meP.hero} size={54} /><em className="ol1">{heroInfo(meP.hero)?.ability_name}</em></div>
           </div>
           <div className="half r">
-            <Avatar url={opP.avatar} hero={opP.hero} size={124} ring="#fff" />
+            <Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={124} ring="var(--op)" />
             <b className="ol">{opP.name}</b>
-            <HeroArt hero={opP.hero} size="62%" flip mood="joy" />
-            <em className="ol1">{heroInfo(opP.hero)?.name} · {HERO_ANIMAL[opP.hero]}</em>
+            <div className="vs-skill"><SkillIcon skill={opP.hero} size={54} /><em className="ol1">{heroInfo(opP.hero)?.ability_name}</em></div>
           </div>
           <div className="vs-t">VS</div>
         </div>
@@ -297,20 +298,19 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       {cut && (
         <div key={cut.id} className={`cutin ${cut.seat === me ? "" : "right"}`}>
           <div className="band" style={{ background: cut.seat === me ? "var(--me)" : "var(--op)" }} />
-          <HeroArt hero={shown.players[cut.seat].hero} size="52%" flip={cut.seat !== me} mood="power" />
-          <div className="cname">{heroInfo(shown.players[cut.seat].hero)?.ability_name}!</div>
+          <div className="cut-ic"><SkillIcon skill={shown.players[cut.seat].hero} size={150} /></div>
+          <div className="ctext">
+            <div className="cname">{heroInfo(shown.players[cut.seat].hero)?.ability_name}!</div>
+            <div className="cwho ol1">{shown.players[cut.seat].name}</div>
+          </div>
         </div>
       )}
       <div className="stage">
         <div className="awning" />
         <div className="spot l" /><div className="spot r" />
         <div className="floor" />
-        <div className="heroes">
-          <HeroArt hero={meP.hero} size="44%" className={myTurn ? "active" : ""} mood={moods[me]?.m} moodKey={moods[me]?.k} />
-          <HeroArt hero={opP.hero} size="44%" flip className={st.turn_player === 1 - me && !st.finished ? "active" : ""} mood={moods[1 - me]?.m} moodKey={moods[1 - me]?.k} />
-        </div>
         <div className="top">
-          <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" />
+          <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" mood={moods[me]} />
           <div className="scorebox">
             <div className="caps ol1">
               <Counter className="me" value={meP.score} />
@@ -322,7 +322,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           <Who
             p={opP}
             active={st.turn_player === 1 - me && !st.finished}
-            label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? HERO_ANIMAL[opP.hero] ?? "" : "НЕ В МЕРЕЖІ"}
+            label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? "" : "НЕ В МЕРЕЖІ"}
+            mood={moods[1 - me]}
             grad="var(--op)"
             right
           />
@@ -388,10 +389,14 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-function Who({ p, active, label, grad, right }: { p: PlayerView; active: boolean; label: string; grad: string; right?: boolean }) {
+function Who({ p, active, label, grad, right, mood }: {
+  p: PlayerView; active: boolean; label: string; grad: string; right?: boolean; mood?: { m: string; k: number };
+}) {
   return (
     <div className={`who ${right ? "right" : ""} ${active ? "active" : ""}`}>
-      <Avatar url={p.avatar} hero={p.hero} size={56} badge ring={grad} className={active ? "on" : ""} />
+      <div key={mood?.k} className={`who-ava mood-${mood?.m ?? "idle"}`}>
+        <Avatar url={p.avatar} name={p.name} bot={p.is_bot} skill={p.hero} size={64} ring={grad} className={active ? "on" : ""} />
+      </div>
       <div className="nm"><b className="ol1">{p.name}</b>{label && <em className="ol1">{label}</em>}</div>
     </div>
   );
@@ -405,14 +410,14 @@ function HeroCard({ p, cost, ready, onUse, title, right }: { p: PlayerView; cost
       className={`card3 ${right ? "right" : ""} ${ready ? "ready" : ""}`}
       {...(onUse ? { onClick: () => ready && onUse(), disabled: !ready, "aria-label": `${title}: ${p.energy}/${cost}` } : { title: `${title}: ${p.energy}/${cost}` })}
     >
-      <div className="face" style={{ background: `radial-gradient(circle at 50% 30%, ${HERO_THEME[p.hero]?.glow}, ${HERO_THEME[p.hero]?.color})` }}><img src={heroFace(p.hero)} alt="" /></div>
+      <SkillIcon skill={p.hero} size={46} className="face" />
       <div className="c-main"><b className="ol1">{p.energy}/{cost}</b><span className="c-bar"><i style={{ width: `${pct}%` }} /></span></div>
     </Tag>
   );
 }
 
 function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; heroes: HeroInfo[] }) {
-  const name = (id: string) => heroes.find((h) => h.id === id)?.name ?? id;
+  const name = (id: string) => heroes.find((h) => h.id === id)?.ability_name ?? id;
   return (
     <div className="progress-summary">
       {p.mastery && (
@@ -425,7 +430,7 @@ function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; her
       {p.level_ups.length > 0 && (
         <div><b>Новий рівень акаунта: {p.level_ups[p.level_ups.length - 1]}!</b> <RewardChips r={p.level_rewards} /></div>
       )}
-      {p.unlocked.map((h) => <div key={h}><b>Відкрито героя: {name(h)}!</b></div>)}
+      {p.unlocked.map((h) => <div key={h}><b>Відкрито скіл «{name(h)}»!</b></div>)}
       {p.quests_completed.map((q) => <div key={q}>Завдання виконано: {q}</div>)}
     </div>
   );
