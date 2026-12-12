@@ -113,7 +113,9 @@ function dots(cx, w, h, n, col, rx, ry, vmin = 0, vmax = 1) {
 }
 
 // ---------------------------------------------------------------- materials
-const skinMat = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.3, ...o });
+const skinMat = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.35, ...o });
+// fine skin grain: breaks up the perfectly smooth "rubber" look
+const grainBump = (fx, fy) => pixelTex(512, 512, (u, v) => { const q = 128 + (fbm(u * fx, v * fy, 4) - 0.5) * 200; return [q, q, q]; }, false);
 // caps glow a little so the flesh stays juicy even when the cut faces away from the key light
 const capMat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: P.capGlow ?? 0.3, ...o });
 
@@ -144,7 +146,7 @@ FRUITS.apple = () => {
     return c;
   }, true, (cx, w, h) => dots(cx, w, h, 1400, "#f3d27a", 1.6, 2.2, 0.08, 0.9));
   const bump = pixelTex(1024, 512, (u, v) => { const q = fbm(u * 60, (1 - v) * 3, 3) * 255; return [q, q, q]; }, false);
-  const skin = skinMat({ map, bumpMap: bump, bumpScale: 0.4, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.32 });
+  const skin = skinMat({ map, bumpMap: bump, bumpScale: 0.5, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
   const fleshCapV = capTex((cx) => {
     radial(cx, 1.05, [[0, "#fbf3d2"], [0.8, "#f6eabd"], [1, "#e9dfa0"]]);
     grain(cx, "200,180,120", 500, 0.9, 0.18);
@@ -225,7 +227,7 @@ FRUITS.plum = () => {
     return c;
   });
   const rough = pixelTex(512, 256, (u, v) => { const q = 120 + fbm(u * 40, v * 30, 2) * 120; return [q, q, q]; }, false);
-  const skin = skinMat({ map, roughnessMap: rough, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.6, sheenColor: new THREE.Color(0x9a80c0), sheenRoughness: 0.6 });
+  const skin = skinMat({ map, roughnessMap: rough, roughness: 1, bumpMap: grainBump(60, 40), bumpScale: 0.15, clearcoat: 0.15, clearcoatRoughness: 0.5, sheen: 0.45, sheenColor: new THREE.Color(0xb8a0dc), sheenRoughness: 0.5 });
   const pit = (cx, w, h) => {
     const gr = cx.createRadialGradient(-w * 0.2, h * 0.2, 0, 0, 0, Math.max(w, h));
     gr.addColorStop(0, "#b77a45"); gr.addColorStop(1, "#6d3e1c");
@@ -264,7 +266,7 @@ FRUITS.watermelon = () => {
     c = mixc(c, [16, 70, 14], sstep(0.1, 0.0, Math.min(v, 1 - v)) * 0.85);
     return mixc(c, [c[0] * 0.8, c[1] * 0.85, c[2] * 0.8], n * 0.4);
   });
-  const skin = skinMat({ map, roughness: 0.42, clearcoat: 0.9, clearcoatRoughness: 0.22 });
+  const skin = skinMat({ map, roughness: 0.4, bumpMap: grainBump(90, 60), bumpScale: 0.2, clearcoat: 0.45, clearcoatRoughness: 0.3 });
   const flesh = (horiz) => capTex((cx) => {
     radial(cx, 0.92, [[0, "#ff4a5c"], [0.7, "#f2354a"], [0.93, "#ff7a7a"], [1, "#f6c8a0"]]);
     grain(cx, "255,190,190", 700, 0.85, 0.22);
@@ -310,7 +312,7 @@ FRUITS.pineapple = () => {
     c = mixc(c, [150, 120, 40], sstep(0.22, 0.04, Math.min(tv, 1 - tv)) * 0.6);
     return c;
   });
-  const skin = skinMat({ map, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.35 });
+  const skin = skinMat({ map, roughness: 0.62, bumpMap: grainBump(120, 80), bumpScale: 0.35, clearcoat: 0.15, clearcoatRoughness: 0.5 });
   const flesh = (horiz) => capTex((cx) => {
     radial(cx, 0.85, [[0, "#fff2a8"], [0.25, "#fde27a"], [0.85, "#f6c93a"], [1, "#e8a62a"]]);
     grain(cx, "255,250,200", 900, 0.8, 0.3);
@@ -343,15 +345,19 @@ FRUITS.pineapple = () => {
 };
 
 FRUITS.banana = () => {
-  // three fingers fanned from a common crown, each a tapered pentagonal tube with closed ends
+  // a hand of three bananas: gently curved, five-sided fingers with a thin neck, joined at one crown on the right,
+  // stacked back to front; every finger runs left-right so vertical cuts cross it once
   const finger = (curve, R, scale) => {
-    const segs = 90, rad = 40, frames = curve.computeFrenetFrames(segs, false);
+    const segs = 110, rad = 50, frames = curve.computeFrenetFrames(segs, false);
     const pos = [], uvs = [], idx = [];
     for (let i = 0; i <= segs; i++) {
       const s = i / segs, P0 = curve.getPointAt(s), N = frames.normals[i], B = frames.binormals[i];
-      const prof = Math.pow(Math.sin(Math.PI * clamp(s * 1.04 - 0.02)), 0.55) * (1 - 0.35 * s);
+      // s: 0 tip .. 1 stalk end
+      const prof = Math.pow(sstep(0, 0.16, s), 0.6) * lerp(1, 0.34, sstep(0.7, 0.92, s)) * Math.pow(sstep(1, 0.975, s), 0.4) * (1 - 0.1 * s);
       for (let j = 0; j <= rad; j++) {
-        const a = (j / rad) * Math.PI * 2, rr = R * scale * prof * (1 + 0.07 * Math.cos(5 * a) ** 2);
+        const a = (j / rad) * Math.PI * 2, seg = (2 * Math.PI) / 5;
+        const poly = Math.pow(Math.cos(Math.PI / 5) / Math.cos(((a % seg) + seg) % seg - Math.PI / 5), 0.3);
+        const rr = R * scale * prof * poly;
         pos.push(P0.x + rr * (Math.cos(a) * N.x + Math.sin(a) * B.x), P0.y + rr * (Math.cos(a) * N.y + Math.sin(a) * B.y), P0.z + rr * (Math.cos(a) * N.z + Math.sin(a) * B.z));
         uvs.push(j / rad, s);
       }
@@ -362,45 +368,69 @@ FRUITS.banana = () => {
     g.computeVertexNormals(); return g;
   };
   const map = pixelTex(512, 1024, (u, v) => {
-    const s = 1 - v, n = fbm(u * 10, s * 30, 3); // s: 0 tip .. 1 stalk (uv.y runs tip->stalk, canvas is flipped)
-    let c = mixc([246, 210, 40], [255, 228, 70], n);
-    const ridge = Math.abs(Math.cos(u * Math.PI * 5)); c = mixc(c, [210, 160, 20], sstep(0.85, 1, ridge) * 0.35);
-    c = mixc(c, [150, 170, 40], sstep(0.82, 0.97, s) * 0.6); // greenish towards the stalk
-    c = mixc(c, [60, 40, 18], sstep(0.05, 0.0, s)); // dark tip
+    const s = 1 - v, n = fbm(u * 8, s * 24, 4); // s: 0 tip .. 1 stalk
+    let c = mixc([236, 196, 36], [252, 222, 74], n);
+    const edge = Math.abs(Math.cos(u * Math.PI * 5)); c = mixc(c, [196, 150, 26], sstep(0.9, 1, edge) * 0.4); // the five ridges
+    c = mixc(c, [150, 166, 52], sstep(0.72, 0.9, s) * 0.55); // green neck
+    c = mixc(c, [104, 80, 34], sstep(0.92, 1, s) * 0.8); // dry stalk end
+    c = mixc(c, [52, 36, 20], sstep(0.04, 0.0, s)); // dark tip
     return c;
-  }, true, (cx, w, h) => dots(cx, w, h, 260, "#6b3c12", 2.2, 3.2, 0.15, 0.85));
-  const skin = skinMat({ map, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide });
+  }, true, (cx, w, h) => dots(cx, w, h, 160, "#7a4a1a", 1.6, 2.4, 0.15, 0.75));
+  const bump = pixelTex(256, 512, (u, v) => { const q = 128 + (fbm(u * 30, v * 60, 3) - 0.5) * 120; return [q, q, q]; }, false);
+  const skin = skinMat({ map, bumpMap: bump, bumpScale: 0.25, roughness: 0.52, clearcoat: 0.25, clearcoatRoughness: 0.4 });
   const fcap = capTex((cx) => {
-    cx.fillStyle = "#f8edc6"; cx.fillRect(-2, -2, 4, 4); grain(cx, "220,200,150", 300, 1.2, 0.2);
+    radial(cx, 0.4, [[0, "#f3e2b0"], [1, "#fbf1cf"]]);
+    grain(cx, "220,200,150", 200, 1.2, 0.15);
   });
-  // three fingers side by side, all curving the same way (a "smile" bunch); each crosses a centre cut at most once,
-  // so cut pieces never leave floating fragments
-  const fingers = [
-    [[-1.0, -0.05, -0.22], [-0.6, -0.27, -0.2], [-0.05, -0.32, -0.15], [0.25, 0.18, -0.08], [0.32, 0.84, 0]],
-    [[-0.86, -0.4, 0], [-0.45, -0.68, 0.02], [0.1, -0.67, 0.02], [0.36, -0.12, 0.01], [0.33, 0.8, 0]],
-    [[-0.55, -0.84, 0.22], [-0.1, -1.02, 0.2], [0.35, -0.86, 0.15], [0.48, -0.3, 0.08], [0.36, 0.78, 0]],
-  ].map((pts) => new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))));
-  // curves run tip (s=0) -> stalk end (s=1)
+  const crownP = new THREE.Vector3(0.86, 0.36, 0);
+  const fingers = [0, 1, 2].map((k) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8; // 0 tip .. 1 stalk
+      const x = -0.95 + 1.68 * t - 0.06 * k;
+      const y = 0.22 - 0.34 * k - 0.24 * Math.sin(Math.PI * t * 0.95) + 0.1 * (1 - t) ** 2 + 0.11 * t * t * k;
+      pts.push(new THREE.Vector3(x, y, (k - 1) * 0.2 * (1 - t * t)));
+    }
+    pts.push(crownP.clone().add(new THREE.Vector3(-0.04, -0.02 * k, 0)));
+    return new THREE.CatmullRomCurve3(pts);
+  });
   const solids = [];
   fingers.forEach((c) => {
-    solids.push({ geo: finger(c, 0.19, 1), mat: skin, cap: { x: capMat(solidCap("#e8c43a")), y: capMat(solidCap("#e8c43a")) } });
-    solids.push({ geo: finger(c, 0.19, 0.86), mat: skin, cap: { x: capMat(fcap), y: capMat(fcap) } });
+    solids.push({ geo: finger(c, 0.2, 1), mat: skin, cap: { x: capMat(solidCap("#d9b83a")), y: capMat(solidCap("#d9b83a")) } });
+    solids.push({ geo: finger(c, 0.2, 0.88), mat: skin, cap: { x: capMat(fcap), y: capMat(fcap) } });
   });
-  const crownMat = skinMat({ color: 0x6b4518, roughness: 0.7, clearcoat: 0.1 });
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.34, 12), crownMat); crown.position.set(0.34, 0.95, 0); crown.rotation.z = -0.1;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.08, 12), skinMat({ color: 0x3a2410, roughness: 0.8 })); top.position.set(0.36, 1.13, 0); top.rotation.z = -0.1;
-  return { solids, extras: [crown, top], fit: 2.5 };
+  const crownMat = skinMat({ color: 0x5e4220, roughness: 0.75, clearcoat: 0 });
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.3, 12), crownMat);
+  crown.position.copy(crownP).add(new THREE.Vector3(0.12, 0.04, 0)); crown.rotation.z = -1.2;
+  const cut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12), skinMat({ color: 0x3a2812, roughness: 0.9 }));
+  cut.position.copy(crown.position).add(new THREE.Vector3(0.14, 0.05, 0)); cut.rotation.z = -1.2;
+  return { solids, extras: [crown, cut], fit: 2.45 };
 };
 
 // ---------------------------------------------------------------- scene + render
+function studioEnv() {
+  const es = new THREE.Scene();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: "varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader: "varying vec3 p; void main(){ float h = p.y; vec3 top = vec3(0.55,0.52,0.6), mid = vec3(0.16,0.13,0.22), bot = vec3(0.03,0.03,0.05); vec3 c = h > 0.0 ? mix(mid, top, pow(h, 0.8)) : mix(mid, bot, pow(-h, 0.6)); gl_FragColor = vec4(c, 1.0); }",
+  }));
+  es.add(dome);
+  const box = (w, h, x, y, z, col, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+  box(5, 4, -5, 5, 4, 0xffffff, 2.2); // key softbox, upper left front
+  box(2, 6, 6, 1, -3, 0xcfe6ff, 1.0); // cool strip, right back
+  box(6, 1.5, 0, -2, 6, 0xffe2c0, 0.35); // warm bounce from below front
+  return new THREE.PMREMGenerator(renderer).fromScene(es, 0.03).texture;
+}
+const ENV = studioEnv();
 const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
 cam.position.set(0, P.cy ?? 0.85, 7.2); cam.lookAt(0, P.ly ?? 0.1, 0);
 function lights(scene) {
-  const key = new THREE.DirectionalLight(0xffffff, P.key ?? 4.2); key.position.set(-4.5, 5, 3);
+  const key = new THREE.DirectionalLight(0xffffff, P.key ?? 3.2); key.position.set(-4.5, 5, 3);
   const fill = new THREE.DirectionalLight(0xfff0dc, P.fill ?? 0.5); fill.position.set(4, 0.5, 4);
   const rim = new THREE.DirectionalLight(0xbfe8ff, P.rim ?? 1.2); rim.position.set(2.5, 1, -3.5);
   const rim2 = new THREE.DirectionalLight(0xffe6c8, (P.rim ?? 1.6) * 0.6); rim2.position.set(-3, 0, -3);
-  scene.add(key, fill, rim, rim2, new THREE.HemisphereLight(0xffffff, 0x302040, P.hemi ?? 1.2));
+  scene.add(key, fill, rim, rim2, new THREE.HemisphereLight(0xffffff, 0x302040, P.hemi ?? 0.6));
 }
 
 /**
@@ -410,6 +440,7 @@ function lights(scene) {
 window.render = (name, opt = {}) => {
   const fr = FRUITS[name]();
   const scene = new THREE.Scene(); lights(scene);
+  scene.environment = ENV; scene.environmentIntensity = P.env ?? 0.8;
   const root = new THREE.Group(), fruit = new THREE.Group();
   root.add(fruit); scene.add(root);
   // normalise size

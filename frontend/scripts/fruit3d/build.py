@@ -28,7 +28,21 @@ BOX = dict(cx=128, bottom=236, w=212, h=222)
 GROW = {"pineapple": 1.1, "banana": 1.12, "plum": 1.1}  # tall / wide-turning fruit would otherwise read small
 
 # where the cuts go (root units, fruit bbox centred at 0): the banana bunch's mass sits low and left of its box
-CUT = {"banana": (0.05, -0.62)}
+CUT = {}
+# the banana hand lies left-right, so every cut goes across the fingers (vertical planes at different places);
+# horizontal-cut pieces are the left/right of a second cut, tilted so the animation still reads as "across"
+PIECES_BY = {
+    "banana": {
+        "half_l": dict(planes=[[-1, 0, 0, 0.0]], ry=-0.6),
+        "half_r": dict(planes=[[1, 0, 0, 0.0]], ry=0.6),
+        "half_t": dict(planes=[[-1, 0, 0, -0.25]], ry=-0.5, rz=0.25),
+        "half_b": dict(planes=[[1, 0, 0, 0.25]], ry=0.5, rz=-0.25),
+        "q0": dict(planes=[[-1, 0, 0, -0.5]], ry=-0.5),
+        "q1": dict(planes=[[1, 0, 0, 0.5], [-1, 0, 0, -0.05]], ry=-0.5),
+        "q2": dict(planes=[[1, 0, 0, 0.05], [-1, 0, 0, 0.4]], ry=0.5),
+        "q3": dict(planes=[[1, 0, 0, -0.4]], ry=0.5),
+    }
+}
 
 PIECES = {
     "half_l": dict(planes=[[-1, 0, 0, 0]], ry=-0.6),
@@ -60,8 +74,8 @@ def main(only=None):
         for k in range(FRAMES):
             jobs.append({"name": n, "out": f"{tmp}/{n}/t{k:02d}.png", "opt": {"spin": SPIN0[n] + k / FRAMES * 6.283185}})
         x0, y0 = CUT.get(n, (0, 0))
-        for key, o in PIECES.items():
-            planes = [[a, b, c, -(a * x0 + b * y0)] for a, b, c, _ in o["planes"]]
+        for key, o in PIECES_BY.get(n, PIECES).items():
+            planes = [[a, b, c, d - (a * x0 + b * y0)] for a, b, c, d in o["planes"]]
             jobs.append({"name": n, "out": f"{tmp}/{n}/{key}.png", "opt": {"spin": SPIN0[n], **o, "planes": planes}})
     cfg = os.path.join(tmp, "jobs.json")
     json.dump({"P": {}, "jobs": jobs}, open(cfg, "w"))
@@ -81,6 +95,8 @@ def main(only=None):
         cx = (xs.max() + xs.min()) / 2
         S = frames[0].width
         bottom = min(250, max(BOX["bottom"], 6 + h * sc))
+        if n == "banana":  # a wide, flat hand reads best centred in the tile, not standing on its bottom edge
+            bottom = 128 + h * sc / 2 + 10
         ox, oy = BOX["cx"] - cx * sc, bottom - ys.max() * sc
 
         def place(im):
