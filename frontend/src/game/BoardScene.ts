@@ -724,7 +724,6 @@ export class BoardScene extends Phaser.Scene {
           }
         }
       }
-      if (ev.type === "ability") sfx.ability();
       const steps = ev.steps ?? [];
       // split the authoritative event score across the steps by their weight
       const weights = steps.map((s) =>

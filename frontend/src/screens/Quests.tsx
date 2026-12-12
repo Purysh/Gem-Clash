@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type Progress, type Reward } from "../api";
 import { haptic } from "../telegram";
+import { sfx } from "../sound";
 import { ERR, RewardChips } from "./RewardChips";
 
 function left(ts: number, now: number) {
@@ -24,6 +25,7 @@ export function Quests({ progress, onChanged }: { progress: Progress; onChanged:
     try {
       const r = await fn();
       haptic("success");
+      sfx.reward();
       setToast({ text: "Нагороду отримано!", reward: r.granted });
       await onChanged();
     } catch (e) {

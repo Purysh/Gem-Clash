@@ -109,6 +109,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             react(ev.player, "power");
             react(1 - ev.player, "hit", 900);
             const hero = msg.players[ev.player]?.hero;
+            sfx.ability(hero);
             scene.enqueue(async () => scene.abilitySurge(cssToInt(HERO_THEME[hero]?.color ?? "#ffffff")));
           }
           void scene

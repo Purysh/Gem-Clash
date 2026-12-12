@@ -3,6 +3,7 @@ import { UiIcon } from "../icons";
 import { api, type ApiError, type HeroInfo, type RoadReward, type TrophyRoad as Road } from "../api";
 import { SkillIcon } from "../heroes";
 import { haptic } from "../telegram";
+import { sfx } from "../sound";
 import { ERR, RewardChips } from "./RewardChips";
 
 /** League floors, mirroring LEAGUES on the server; shown as gates on the road. */
@@ -41,6 +42,7 @@ export function TrophyRoad({ heroes, onClose, onChanged }: {
     try {
       const r = await api.claimRoad(n);
       haptic("success");
+      sfx.reward();
       setToast({ text: r.granted.hero ? "Новий скіл!" : "Нагороду отримано!", reward: r.granted });
       await Promise.all([load(), onChanged()]);
     } catch (e) {
