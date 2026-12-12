@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -51,6 +51,12 @@ class User(Base):
     daily_wins_day: Mapped[str] = mapped_column(String(10), default="", server_default="")
     # highest trophy count ever reached: Trophy Road milestones stay open after a losing streak
     best_trophies: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # avatar: auto (Telegram photo, else hero) | tg | hero | upload
+    avatar_kind: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
+    tg_photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    avatar_ver: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # set when reports removed an upload: no new uploads before this time
+    avatar_blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class HeroOwnership(Base):
@@ -96,6 +102,28 @@ class AchievementClaim(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     achievement_id: Mapped[str] = mapped_column(String(32))
     claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserAvatar(Base):
+    """An uploaded avatar, re-encoded by the server (256x256 WebP, no metadata)."""
+
+    __tablename__ = "user_avatars"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AvatarReport(Base):
+    """A player's report of an opponent's uploaded avatar (one per reporter and avatar version)."""
+
+    __tablename__ = "avatar_reports"
+    __table_args__ = (UniqueConstraint("reporter_id", "target_id", "avatar_ver"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    target_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    avatar_ver: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LedgerEntry(Base):

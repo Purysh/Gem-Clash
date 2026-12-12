@@ -5,7 +5,10 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+import base64
+import binascii
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -14,7 +17,8 @@ from engine import DEFAULT_RULES, CommandError, HEROES
 from engine.match import ENGINE_VERSION
 
 from .config import Settings, get_settings
-from .db import Database, HeroOwnership, MatchRecord, User, UserItem, utcnow
+from . import avatars as av
+from .db import Database, HeroOwnership, MatchRecord, User, UserAvatar, UserItem, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, ECONOMY_VERSION, REWARDS, STARTER_HEROES,
                       STARTING_BALANCE, level_from_xp)
 from .ledger import LedgerError, apply_delta
@@ -39,6 +43,14 @@ class DevAuth(BaseModel):
 class QuestClaim(BaseModel):
     period: str = Field(max_length=16)
     quest_id: str = Field(max_length=32)
+
+
+class AvatarUpload(BaseModel):
+    data: str = Field(max_length=4_200_000)  # base64 (a data: URL prefix is allowed)
+
+
+class AvatarKind(BaseModel):
+    kind: str = Field(max_length=8)
 
 
 class Prefs(BaseModel):
@@ -74,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     # ----------------------------------------------------------------- helpers
-    async def upsert_user(tg: dict) -> User:
+    async def upsert_user(tg: dict, from_telegram: bool = False) -> User:
         async with db.sessions() as s:
             async with s.begin():
                 user = await s.scalar(select(User).where(User.telegram_id == int(tg["id"])))
@@ -89,6 +101,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     s.add(UserItem(user_id=user.id, item_id="newcomer", kind="title", source="starter"))
                 user.username = (tg.get("username") or None)
                 user.first_name = str(tg.get("first_name") or "")[:128]
+                if from_telegram:  # initData carries photo_url only if the user allows it
+                    user.tg_photo_url = av.clean_tg_photo(tg.get("photo_url"))
                 user.language = str(tg.get("language_code") or "uk")[:8]
                 user.last_seen_at = utcnow()
             return user
@@ -124,7 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await guard.check(data["hash"])
         except AuthError as e:
             raise HTTPException(401, e.code)
-        user = await upsert_user(data["user"])
+        user = await upsert_user(data["user"], from_telegram=True)
         if user.banned:
             raise HTTPException(403, "banned")
         return session_response(user)
@@ -145,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with db.sessions() as s:
             owned = (await s.scalars(select(HeroOwnership.hero_id).where(HeroOwnership.user_id == user.id))).all()
             road = await prog.road_claimable(s, user)
+            has_upload = await s.get(UserAvatar, user.id) is not None
         level, into, need = level_from_xp(user.xp)
         active = service.active_match_for(user.id)
         return {
@@ -161,6 +176,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "daily_wins": user.daily_wins if user.daily_wins_day == utcnow().strftime("%Y-%m-%d") else 0,
             "daily_win_bonus": {"count": DAILY_WIN_BONUS_COUNT, "last_crystals": DAILY_WIN_LAST_CRYSTALS},
             "trophy_road_claimable": road,
+            "avatar": av.avatar_url(user), "avatar_kind": user.avatar_kind,
+            "has_tg_photo": bool(user.tg_photo_url), "tg_photo": user.tg_photo_url, "upload_url": f"/api/avatars/{user.id}.webp?v={user.avatar_ver}" if has_upload else None,
             "active_match_id": active.id if active else None,
         }
 
@@ -220,6 +237,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/achievements/{ach_id}/claim")
     async def claim_achievement(ach_id: str, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_achievement(s, u, ach_id))
+
+    async def avatar_mutate(user_id: int, fn):
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    u = await s.get(User, user_id, with_for_update=True)
+                    out = await fn(s, u)
+                    return {"avatar": av.avatar_url(u), "avatar_kind": u.avatar_kind, **(out or {})}
+        except av.AvatarError as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/me/avatar")
+    async def upload_avatar(body: AvatarUpload, user: User = Depends(current_user)):
+        data = body.data.split(",", 1)[1] if body.data.startswith("data:") else body.data
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(400, "avatar_bad_format")
+        return await avatar_mutate(user.id, lambda s, u: av.save_upload(s, u, raw))
+
+    @app.post("/api/me/avatar/kind")
+    async def set_avatar_kind(body: AvatarKind, user: User = Depends(current_user)):
+        return await avatar_mutate(user.id, lambda s, u: av.set_kind(s, u, body.kind))
+
+    @app.get("/api/avatars/{user_id}.webp")
+    async def get_avatar(user_id: int):
+        async with db.sessions() as s:
+            row = await s.get(UserAvatar, user_id)
+            u = await s.get(User, user_id)
+        if row is None or u is None:
+            raise HTTPException(404, "no_avatar")
+        return Response(row.data, media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+    @app.post("/api/avatars/{user_id}/report")
+    async def report_avatar(user_id: int, user: User = Depends(current_user)):
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    me_ = await s.get(User, user.id)
+                    return await av.report(s, me_, user_id)
+        except av.AvatarError as e:
+            raise HTTPException(400, str(e))
 
     @app.get("/api/trophy-road")
     async def trophy_road(user: User = Depends(current_user)):

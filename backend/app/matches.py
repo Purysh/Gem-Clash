@@ -25,6 +25,7 @@ from .db import Database, HeroOwnership, MatchRecord, User, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR,
                       RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
 from .kv import KV, MemoryKV
+from .avatars import avatar_url
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
 from .progression import on_match_finished
@@ -63,6 +64,8 @@ class LiveMatch:
     rematch: set = field(default_factory=set)  # seats that asked for a rematch
     rematch_match_id: Optional[str] = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    avatars: list = field(default_factory=lambda: [None, None])  # url or None (hero portrait)
+    custom_avatar: list = field(default_factory=lambda: [False, False])  # uploaded: can be reported
 
     def seat_of(self, user_id: int) -> Optional[int]:
         for i, u in enumerate(self.seats):
@@ -107,6 +110,7 @@ class MatchService:
                                names=list(rec.names or ["Гравець 1", "Гравець 2"]),
                                bot_difficulty=rec.bot_difficulty, bot_rng=bot_rng,
                                last_seq={int(k): v for k, v in (rec.client_seqs or {}).items()})
+                await self._load_avatars(lm)
                 self.live[lm.id] = lm
                 if m.finished:  # crashed between the last command and _finish
                     await self._finish(lm)
@@ -197,6 +201,15 @@ class MatchService:
             if uid is not None:
                 await self._send_user(uid, msg_for_seat(seat))
 
+    async def _load_avatars(self, lm: LiveMatch) -> None:
+        """Avatars are fixed for the match (a later change shows from the next one)."""
+        async with self.db.sessions() as s:
+            for i, uid in enumerate(lm.seats):
+                u = await s.get(User, uid) if uid is not None else None
+                if u is not None:
+                    lm.avatars[i] = avatar_url(u)
+                    lm.custom_avatar[i] = u.avatar_kind == "upload" and lm.avatars[i] is not None
+
     # -------------------------------------------------------------- views
     def view(self, lm: LiveMatch, seat: int) -> dict:
         st = lm.match.public_state()
@@ -206,6 +219,8 @@ class MatchService:
             "you": seat,
             "players": [
                 {**p, "name": lm.names[i], "is_bot": lm.seats[i] is None,
+                 "user_id": lm.seats[i] if lm.seats[i] is not None and i != seat else None,
+                 "avatar": lm.avatars[i], "avatar_custom": lm.custom_avatar[i],
                  "hero_color": HEROES[p["hero"]].color, "online": self.online(lm.seats[i])}
                 for i, p in enumerate(st.pop("players"))
             ],
@@ -260,6 +275,7 @@ class MatchService:
                 client_seqs={},
             ))
             await s.commit()
+        await self._load_avatars(lm)
         self.live[lm.id] = lm
         for uid in seats:
             if uid is not None:

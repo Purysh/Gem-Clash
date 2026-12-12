@@ -314,3 +314,35 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .arena3{cursor:pointer;position:relative}
 .arena3 .a-go{font:900 22px Rubik;color:#ffd23a}
 .arena3 .dot{position:absolute;top:-8px;right:-4px;min-width:22px;height:22px;border-radius:11px;font:900 12px Rubik;font-style:normal;color:#fff;display:grid;place-items:center;padding:0 5px;border:2px solid var(--ink);background:linear-gradient(180deg,#ff8aa0,#e8264f);animation:pop3 .4s both}
+
+/* ---------- player avatars ---------- */
+.pava { position: relative; flex: none; }
+.pava-in { width: 100%; height: 100%; border-radius: 28%; border: 3px solid var(--ink); background: var(--ring); box-shadow: 0 0 0 3px var(--ring), 0 4px 0 3px var(--ink); overflow: hidden; }
+.pava-in img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pava-hero { position: absolute; right: -8%; bottom: -10%; width: 46%; height: 46%; border-radius: 50%; border: 3px solid var(--ink); overflow: hidden; box-shadow: 0 2px 0 var(--ink); }
+.pava-hero img { width: 100%; height: 100%; object-fit: cover; }
+.h3-ava { background: none; padding: 0; border: 0; box-shadow: none; }
+.h3-ava .lvl { z-index: 2; }
+.ava-pick { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 6px 0 12px; }
+.ava-pick button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px 8px; min-width: 92px; border-radius: 16px; border: 3px solid transparent; background: #ffffff10; color: #fff; font: 800 12px Rubik; }
+.ava-pick button.on { border-color: #ffd23a; background: #ffd23a22; }
+.ava-msg { text-align: center; font-weight: 800; color: #ffe14d; margin: 8px 0 0; }
+/* match: player avatar first, hero smaller */
+.who .pava.on .pava-in { box-shadow: 0 0 0 3px var(--ring), 0 0 0 6px #ffe14d, 0 0 18px #ffe14d; }
+.stage .heroes { top: 48%; padding: 0 9%; }
+.stage .heroes .hero-art { width: 30% !important; }
+.vs-intro .half { gap: 6px; }
+.vs-intro .half .hero-art { width: 62% !important; height: 30% !important; }
+.vs-intro .half .pava { animation: slam .45s .2s cubic-bezier(.2,1.6,.4,1) both; }
+.result-caps > * { align-items: center; }
+.result-caps .pava { margin: 4px 0 2px; }
+.result-caps .pava-in { border-width: 2px; box-shadow: 0 0 0 2px #fff; }
+.link.report { background: none; border: 0; color: #d9ccff; text-decoration: underline; font: 700 12px Rubik; margin: 4px auto; display: block; }
+.who, .who.right { flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.who .nm { max-width: 104px; }
+.who .nm b { font-size: 12px; }
+.who .nm em { font-size: 9px; }
+.vs-intro .half b { font-size: 18px; max-width: 80%; text-align: center; line-height: 1.1; }
+.vs-intro .half.l b, .vs-intro .half.l em { padding-right: 10%; } .vs-intro .half.r b, .vs-intro .half.r em { padding-left: 10%; }
+.vs-intro .half .pava { margin-inline: auto; }
+.vs-intro .half.l > .pava { transform: translateX(-5%); } .vs-intro .half.r > .pava { transform: translateX(5%); }

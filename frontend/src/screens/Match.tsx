@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
-import type { GameSocket, HeroInfo, MatchView, PlayerView } from "../api";
+import { api, type GameSocket, type HeroInfo, type MatchView, type PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
-import { HERO_ANIMAL, HERO_THEME, HeroArt, heroFace } from "../heroes";
+import { Avatar, HERO_ANIMAL, HERO_THEME, HeroArt, heroFace } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { RewardChips } from "./RewardChips";
@@ -43,6 +43,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [view, setView] = useState<MatchView>(initial);
   const [shown, setShown] = useState<MatchView>(initial); // HUD trails the animation
   const [toast, setToast] = useState<string | null>(null);
+  const [reported, setReported] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [presence, setPresence] = useState<Record<number, boolean>>({});
@@ -216,8 +217,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
         <HeroArt hero={meP.hero} size={260} mood={outcome === "win" ? "dance" : outcome === "loss" ? "sad" : "idle"} />
         <div className="result-caps ol1">
-          <div className="me"><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
-          <div className="op"><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
+          <div className="me"><Avatar url={meP.avatar} hero={meP.hero} size={34} ring="#fff" /><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
+          <div className="op"><Avatar url={opP.avatar} hero={opP.hero} size={34} ring="#fff" /><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -238,6 +239,14 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             </span>
           ))}
         </div>
+        {opP.avatar_custom && opP.user_id != null && (
+          reported ? <p className="muted small">Дякуємо, скаргу надіслано.</p> : (
+            <button className="link report" onClick={() => {
+              setReported(true);
+              void api.reportAvatar(opP.user_id!).catch(() => undefined);
+            }}>Поскаржитись на аватарку суперника</button>
+          )
+        )}
         <div className="row">
           {shown.mode === "training" ? (
             <button className="btn primary" onClick={onRematchTraining}>Реванш</button>
@@ -270,8 +279,18 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       {result}
       {vs && (
         <div className="vs-intro" onClick={() => setVs(false)}>
-          <div className="half l"><HeroArt hero={meP.hero} size="90%" mood="joy" /><b className="ol">{meP.name}</b><em className="ol1">{heroInfo(meP.hero)?.name}</em></div>
-          <div className="half r"><HeroArt hero={opP.hero} size="90%" flip mood="joy" /><b className="ol">{opP.name}</b><em className="ol1">{heroInfo(opP.hero)?.name}</em></div>
+          <div className="half l">
+            <Avatar url={meP.avatar} hero={meP.hero} size={124} ring="#fff" />
+            <b className="ol">{meP.name}</b>
+            <HeroArt hero={meP.hero} size="62%" mood="joy" />
+            <em className="ol1">{heroInfo(meP.hero)?.name} · {HERO_ANIMAL[meP.hero]}</em>
+          </div>
+          <div className="half r">
+            <Avatar url={opP.avatar} hero={opP.hero} size={124} ring="#fff" />
+            <b className="ol">{opP.name}</b>
+            <HeroArt hero={opP.hero} size="62%" flip mood="joy" />
+            <em className="ol1">{heroInfo(opP.hero)?.name} · {HERO_ANIMAL[opP.hero]}</em>
+          </div>
           <div className="vs-t">VS</div>
         </div>
       )}
@@ -372,7 +391,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
 function Who({ p, active, label, grad, right }: { p: PlayerView; active: boolean; label: string; grad: string; right?: boolean }) {
   return (
     <div className={`who ${right ? "right" : ""} ${active ? "active" : ""}`}>
-      <div className="ava ol1" style={{ background: grad }}>{(p.name || "?").slice(0, 1).toUpperCase()}</div>
+      <Avatar url={p.avatar} hero={p.hero} size={56} badge ring={grad} className={active ? "on" : ""} />
       <div className="nm"><b className="ol1">{p.name}</b>{label && <em className="ol1">{label}</em>}</div>
     </div>
   );

@@ -1,5 +1,5 @@
 // Original hero emblems (simple vector art made for GEM CLASH).
-import type { JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
 
 export const HERO_THEME: Record<string, { color: string; glow: string; title: string }> = {
   inferno: { color: "#ff6a3d", glow: "#ffb27a", title: "Повелитель жару" },
@@ -62,6 +62,31 @@ export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number })
       }}
     >
       <img src={heroFace(hero)} alt="" draggable={false} width={size} height={size} />
+    </div>
+  );
+}
+
+/**
+ * Player avatar: Telegram photo or uploaded picture; the hero portrait when there is none
+ * (or the image fails). `badge` adds the hero's head as a small corner badge.
+ */
+export function Avatar({ url, hero, size, badge, className, ring }: {
+  url?: string | null; hero: string; size: number; badge?: boolean; className?: string; ring?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [url]);
+  const photo = !!url && !broken;
+  const t = HERO_THEME[hero] ?? HERO_THEME.king;
+  return (
+    <div className={`pava ${className ?? ""}`} style={{ width: size, height: size, ["--ring" as string]: ring ?? "var(--me)" }}>
+      <div className="pava-in" style={photo ? undefined : { background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)` }}>
+        <img src={photo ? url! : heroFace(hero)} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      </div>
+      {badge && photo && (
+        <span className="pava-hero" style={{ background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)` }}>
+          <img src={heroFace(hero)} alt="" draggable={false} />
+        </span>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { HeroInfo, Me } from "../api";
-import { HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
+import { Avatar, HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
+import { AvatarPicker } from "./AvatarPicker";
 import { duelLink, getPrefs, haptic, setPref, shareLink } from "../telegram";
 
 export type PlayMode = "ranked" | "quick" | "training";
@@ -13,6 +14,7 @@ const DIFFS = [
 
 type Props = {
   onOpenRoad: () => void;
+  onMeChanged: () => Promise<unknown>;
   me: Me;
   heroes: HeroInfo[];
   online: boolean;
@@ -31,7 +33,7 @@ type Props = {
 export function Home(props: Props) {
   const { me, heroes, online, invite, error, onClearError, onSelectHero, onPlay, onTutorial } = props;
   const [diff, setDiff] = useState(localStorage.getItem("ma.diff") ?? "normal");
-  const [panel, setPanel] = useState<null | "settings" | "support" | "training" | "duel">(null);
+  const [panel, setPanel] = useState<null | "settings" | "support" | "training" | "duel" | "avatar">(null);
   const [starting, setStarting] = useState(false);
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
@@ -54,7 +56,10 @@ export function Home(props: Props) {
   return (
     <div className="screen home home3">
       <header className="h3-top">
-        <div className="h3-ava ol1" title="Рівень акаунта">{(me.first_name || "?").slice(0, 1).toUpperCase()}<span className="lvl">{me.level}</span></div>
+        <button className="h3-ava" aria-label="Аватарка" onClick={() => setPanel("avatar")}>
+          <Avatar url={me.avatar} hero={me.selected_hero} size={48} />
+          <span className="lvl ol1" title="Рівень акаунта">{me.level}</span>
+        </button>
         <div className="h3-name"><b className="ol1">{me.first_name || "Гравець"}</b><div className="xp3"><i style={{ width: `${xpPct}%` }} /></div></div>
         <div className="wallet3">
           <span className="pill3 ol1" title="Монети"><i className="ic-coin" />{me.coins}</span>
@@ -203,6 +208,8 @@ export function Home(props: Props) {
                 </div>
                 <p className="hint">Дружні матчі не впливають на рейтинг і дають лише досвід.</p>
               </>
+            ) : panel === "avatar" ? (
+              <AvatarPicker me={me} onChanged={props.onMeChanged} />
             ) : panel === "settings" ? (
               <>
                 <h2>Налаштування</h2>

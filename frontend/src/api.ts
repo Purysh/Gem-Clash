@@ -37,6 +37,9 @@ export type PlayerView = {
   is_bot: boolean;
   hero_color: number;
   online: boolean;
+  avatar?: string | null;
+  avatar_custom?: boolean;
+  user_id?: number | null;
 };
 
 export type MatchView = {
@@ -149,6 +152,11 @@ export type Me = {
   daily_wins?: number;
   daily_win_bonus?: { count: number; last_crystals: number };
   trophy_road_claimable?: number;
+  avatar?: string | null;
+  avatar_kind?: "auto" | "tg" | "hero" | "upload";
+  has_tg_photo?: boolean;
+  tg_photo?: string | null;
+  upload_url?: string | null;
   ranked_played: number;
   ranked_won: number;
   heroes: string[];
@@ -254,6 +262,9 @@ export const api = {
   unlockHero: (id: string) => req<{ ok: boolean }>(`/api/heroes/${id}/unlock`, { method: "POST" }),
   claimQuest: (period: string, quest_id: string) =>
     req<{ granted: Reward }>("/api/quests/claim", { method: "POST", body: JSON.stringify({ period, quest_id }) }),
+  uploadAvatar: (data: string) => req<{ avatar: string | null }>("/api/me/avatar", { method: "POST", body: JSON.stringify({ data }) }),
+  setAvatarKind: (kind: string) => req<{ avatar: string | null }>("/api/me/avatar/kind", { method: "POST", body: JSON.stringify({ kind }) }),
+  reportAvatar: (userId: number) => req<{ ok: boolean; removed: boolean }>(`/api/avatars/${userId}/report`, { method: "POST" }),
   trophyRoad: () => req<TrophyRoad>("/api/trophy-road"),
   claimRoad: (n: number) => req<{ granted: RoadReward }>(`/api/trophy-road/${n}/claim`, { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
