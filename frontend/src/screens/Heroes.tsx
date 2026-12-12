@@ -1,7 +1,7 @@
 import { FRUIT_NAMES } from "../game/fruitArt";
 import { useState } from "react";
 import { api, ApiError, type HeroInfo, type Me, type Progress } from "../api";
-import { HERO_THEME, HeroEmblem } from "../heroes";
+import { HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
 
@@ -54,9 +54,10 @@ export function Heroes({ me, heroes, progress, onChanged }: {
 
       <section className="hero-detail" style={{ ["--hero" as string]: theme.color }}>
         <div className="hd-head">
-          <HeroEmblem hero={sel} size={84} />
+          <HeroArt hero={sel} size={150} className={p.owned ? "" : "locked-art"} mood="joy" moodKey={sel.length + sel.charCodeAt(0)} />
           <div>
-            <h2>{info.name}</h2>
+            <h2 className="ol">{info.name}</h2>
+            <div className="hd-animal">{HERO_ANIMAL[sel]}</div>
             <div className="muted">{theme.title}</div>
             <div className="muted small">
               {info.color >= 0 ? `Енергія: ${FRUIT_NAMES[info.color]}` : "Енергія: каскади і спецфрукти"}

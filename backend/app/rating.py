@@ -28,3 +28,12 @@ def league_for(trophies: int) -> str:
         if trophies >= floor:
             name = n
     return name
+
+
+def league_progress(trophies: int) -> dict:
+    """Current league floor and the next league (None at the top) for the arena bar."""
+    cur, nxt = LEAGUES[0], None
+    for i, (floor, name) in enumerate(LEAGUES):
+        if trophies >= floor:
+            cur, nxt = (floor, name), (LEAGUES[i + 1] if i + 1 < len(LEAGUES) else None)
+    return {"floor": cur[0], "next": nxt[0] if nxt else None, "next_name": nxt[1] if nxt else None}

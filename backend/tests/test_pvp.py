@@ -11,7 +11,7 @@ from app.kv import MemoryKV, RedisKV
 from app.main import create_app
 from app.matches import MatchService
 from app.matchmaking import Matchmaker, Ticket, compatible
-from app.rating import elo_delta, league_for
+from app.rating import elo_delta, league_for, league_progress
 from engine import DEFAULT_RULES, Command, replay
 from engine.board import Board
 from engine.rules import Rules
@@ -60,6 +60,8 @@ def test_elo_and_leagues():
     assert elo_delta(1000, 1000, 1, 0) == 20 and elo_delta(1000, 1000, 0, 50) == -12
     assert elo_delta(1400, 1000, 1, 50) < elo_delta(1000, 1400, 1, 50)
     assert league_for(0) == "Новачок" and league_for(650) == "Золото" and league_for(5000) == "Чемпіон"
+    assert league_progress(650) == {"floor": 600, "next": 1000, "next_name": "Платина"}
+    assert league_progress(0)["next"] == 100 and league_progress(5000)["next"] is None
 
 
 @pytest.mark.parametrize("kind", ["memory", "redis"])

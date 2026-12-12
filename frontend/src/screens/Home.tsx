@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { HeroInfo, Me } from "../api";
-import { HERO_THEME, HeroEmblem } from "../heroes";
+import { HERO_ANIMAL, HERO_THEME, HeroArt, HeroEmblem } from "../heroes";
 import { duelLink, getPrefs, haptic, setPref, shareLink } from "../telegram";
 
 export type PlayMode = "ranked" | "quick" | "training";
@@ -39,90 +39,88 @@ export function Home(props: Props) {
   const theme = HERO_THEME[hero?.id ?? "king"];
   const xpPct = me.level_xp_needed ? Math.round((100 * me.level_xp) / me.level_xp_needed) : 100;
 
+  const owned = heroes.filter((h) => me.heroes.includes(h.id));
+  const cycle = (d: number) => {
+    if (owned.length < 2) return;
+    const i = owned.findIndex((h) => h.id === me.selected_hero);
+    haptic("tap");
+    void onSelectHero(owned[(i + d + owned.length) % owned.length].id);
+  };
+  const lp = me.league_progress;
+  const arenaPct = lp?.next ? Math.round((100 * (me.trophies - lp.floor)) / (lp.next - lp.floor)) : 100;
+  const [mode, setMode] = useState<"ranked" | "quick">((localStorage.getItem("ma.mode") as "ranked" | "quick") ?? "ranked");
+
   return (
-    <div className="screen home">
-      <header className="topbar">
-        <div className="level" title="Рівень акаунта">
-          <div className="level-badge">{me.level}</div>
-          <div className="xpbar"><div style={{ width: `${xpPct}%` }} /></div>
-        </div>
-        <div className="wallet">
-          <span className="res coin" title="Монети">{me.coins}</span>
-          <span className="res gem" title="Кристали">{me.crystals}</span>
-          <span className="res trophy" title="Трофеї">{me.trophies}</span>
+    <div className="screen home home3">
+      <header className="h3-top">
+        <div className="h3-ava ol1" title="Рівень акаунта">{(me.first_name || "?").slice(0, 1).toUpperCase()}<span className="lvl">{me.level}</span></div>
+        <div className="h3-name"><b className="ol1">{me.first_name || "Гравець"}</b><div className="xp3"><i style={{ width: `${xpPct}%` }} /></div></div>
+        <div className="wallet3">
+          <span className="pill3 ol1" title="Монети"><i className="ic-coin" />{me.coins}</span>
+          <span className="pill3 ol1" title="Кристали"><i className="ic-gem" />{me.crystals}</span>
         </div>
         <button className="icon-btn" aria-label="Налаштування" onClick={() => setPanel("settings")}>⚙</button>
       </header>
 
+      <section className="arena3 panel3">
+        <svg className="trophy-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffd23a" stroke="#1b0a3d" strokeWidth="1.6"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#1b0a3d" strokeWidth="1.6"/><path d="M10 12h4v4h-4zM8 20h8v-3H8z" fill="#ffb800" stroke="#1b0a3d" strokeWidth="1.6"/></svg>
+        <div className="a-main">
+          <div className="a-row ol1"><span>Ліга «{me.league}»</span><span>{me.trophies}{lp?.next ? `/${lp.next}` : ""}</span></div>
+          <div className="bar3"><i style={{ width: `${Math.max(3, Math.min(100, arenaPct))}%` }} /></div>
+        </div>
+      </section>
+
       {hero && (
-        <section className="hero-stage" style={{ ["--hero" as string]: theme.color }}>
-          <HeroEmblem hero={hero.id} size={132} />
-          <h1>{hero.name}</h1>
-          {me.title_name && <div className="title-badge">«{me.title_name}»</div>}
-          <div className="hero-title">{theme.title}</div>
-          <div className="ability-card">
-            <b>{hero.ability_name}</b>
-            <span>{hero.description}</span>
+        <section className="stage3" style={{ ["--hero" as string]: theme.color }}>
+          <div className="side3 l">
+            <button className="side-btn ol1" onClick={onTutorial}><span className="sq">❔</span>Як грати</button>
+            <button className="side-btn ol1" onClick={() => setPanel("training")}><span className="sq">🎯</span>Тренування</button>
           </div>
+          <div className="side3 r">
+            <button className="side-btn ol1" onClick={() => setPanel("duel")}><span className="sq">🤝</span>Дуель</button>
+            <button className="side-btn ol1" onClick={() => setPanel("support")}><span className="sq">💬</span>Підтримка</button>
+          </div>
+          <div className="podium" />
+          <HeroArt hero={hero.id} size="100%" />
+          {owned.length > 1 && <button className="arrow l" aria-label="Попередній герой" onClick={() => cycle(-1)}>‹</button>}
+          {owned.length > 1 && <button className="arrow r" aria-label="Наступний герой" onClick={() => cycle(1)}>›</button>}
+          <div className="h-name ol">{hero.name}</div>
+          <div className="h-sub ol1">{HERO_ANIMAL[hero.id]} · {hero.ability_name}{me.title_name ? ` · «${me.title_name}»` : ""}</div>
         </section>
       )}
 
-      <section className="hero-row" aria-label="Герої">
-        {heroes.map((h) => {
-          const owned = me.heroes.includes(h.id);
-          const active = h.id === me.selected_hero;
-          return owned ? (
-            <button
-              key={h.id}
-              className={`hero-chip ${active ? "active" : ""}`}
-              onClick={() => {
-                haptic("tap");
-                void onSelectHero(h.id);
-              }}
-            >
-              <HeroEmblem hero={h.id} size={48} />
-              <span>{h.name}</span>
-            </button>
-          ) : (
-            <button key={h.id} className="hero-chip locked" onClick={props.onOpenHeroes}>
-              <HeroEmblem hero={h.id} size={48} />
-              <span>🔒 {h.name}</span>
-            </button>
-          );
-        })}
+      <section className="ability3 panel3" onClick={props.onOpenHeroes}>
+        <HeroEmblem hero={hero?.id ?? "king"} size={44} />
+        <div><b className="ol1">{hero?.ability_name}</b>{hero?.description}</div>
       </section>
 
-      <section className="play">
-        <div className="league-line">
-          <span className="league">{me.league}</span>
-          <span className="muted">Рейтингових ігор: {me.ranked_played} · перемог: {me.ranked_won}</span>
-        </div>
+      <div className="modes3" role="radiogroup" aria-label="Режим бою">
+        {(["ranked", "quick"] as const).map((m) => (
+          <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""}
+            onClick={() => { setMode(m); localStorage.setItem("ma.mode", m); }}>
+            {m === "ranked" ? "🏆 Рейтинговий" : "⚡ Швидкий"}
+          </button>
+        ))}
+      </div>
+      <section className="play3">
+        <button className="btn side" onClick={props.onOpenHeroes}><span className="e">🦊</span>Герої</button>
         <button
-          className="btn primary big"
+          className="btn primary go"
           disabled={!online || starting}
           onClick={() => {
             haptic("tap");
             setStarting(true);
-            onPlay("ranked", me.selected_hero, diff);
+            onPlay(mode, me.selected_hero, diff);
             window.setTimeout(() => setStarting(false), 1500);
           }}
         >
-          Рейтинговий бій
+          <span className="t">БІЙ!</span>
+          <span className="s ol1">{mode === "ranked" ? `Рейтинговий · ліга «${me.league}»` : "Без трофеїв, швидко"}</span>
         </button>
-        <div className="mode-grid">
-          <button className="btn" disabled={!online} onClick={() => onPlay("quick", me.selected_hero, diff)}>Швидкий матч</button>
-          <button className="btn" disabled={!online} onClick={() => setPanel("duel")}>Дуель з другом</button>
-          <button className="btn" disabled={!online} onClick={() => setPanel("training")}>Тренування</button>
-        </div>
-        {error && (
-          <div className="lobby-error" role="alert" onClick={onClearError}>{error}</div>
-        )}
       </section>
-
-      <footer className="bottom-links">
-        <button className="link" onClick={onTutorial}>Як грати</button>
-        <button className="link" onClick={() => setPanel("support")}>Підтримка</button>
-      </footer>
+      {error && (
+        <div className="lobby-error" role="alert" onClick={onClearError}>{error}</div>
+      )}
 
       {panel && (
         <div className="modal-bg" onClick={() => setPanel(null)}>

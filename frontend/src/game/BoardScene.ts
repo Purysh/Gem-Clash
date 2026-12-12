@@ -351,13 +351,11 @@ export class BoardScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(0);
     for (let r = 0; r < this.n; r++)
       for (let c = 0; c < this.n; c++) {
-        g.fillStyle((r + c) % 2 ? 0x13262d : 0x183039, 0.94);
-        g.fillRoundedRect(c * CELL + 3, r * CELL + 3, CELL - 6, CELL - 6, 16);
-        g.lineStyle(1, 0x2b4c56, 0.6).strokeRoundedRect(c * CELL + 3, r * CELL + 3, CELL - 6, CELL - 6, 16);
+        // dark violet checkerboard: bright fruit pops against it
+        g.fillStyle((r + c) % 2 ? 0x2b1a6e : 0x22145a, 1);
+        g.fillRect(c * CELL, r * CELL, CELL, CELL);
+        g.fillStyle(0xffffff, 0.05).fillRect(c * CELL, r * CELL, CELL, 4);
       }
-    // small forged rivets at the grid crossings
-    for (let r = 1; r < this.n; r++)
-      for (let c = 1; c < this.n; c++) g.fillStyle(COPPER, 0.35).fillCircle(c * CELL, r * CELL, 2.5);
   }
 
   private makeEmitters() {

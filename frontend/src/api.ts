@@ -127,6 +127,7 @@ export type Me = {
   level_xp: number;
   level_xp_needed: number;
   league: string;
+  league_progress?: { floor: number; next: number | null; next_name: string | null };
   ranked_played: number;
   ranked_won: number;
   heroes: string[];

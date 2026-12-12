@@ -135,10 +135,14 @@ export function App() {
       {screen.name === "tutorial" && (
         <Tutorial
           heroes={heroes}
-          onDone={async () => {
-            await api.prefs({ tutorial_done: true }).catch(() => undefined);
+          first={!me.tutorial_done}
+          current={me.selected_hero}
+          onDone={async (hero, startTraining) => {
+            const first = !me.tutorial_done;
+            await api.prefs(first ? { tutorial_done: true, selected_hero: hero } : { tutorial_done: true }).catch(() => undefined);
             await refreshMe();
             setScreen({ name: "home" });
+            if (startTraining) play("training", hero, "easy");
           }}
         />
       )}
@@ -154,10 +158,10 @@ export function App() {
       {screen.name === "home" && (
         <nav className="tabbar">
           {([
-            ["arena", "Арена", "⚔"],
-            ["heroes", "Герої", "★"],
-            ["quests", "Завдання", "✓"],
-            ["profile", "Профіль", "☺"],
+            ["heroes", "Герої", "🦊"],
+            ["arena", "Бій", "⚔️"],
+            ["quests", "Завдання", "📜"],
+            ["profile", "Профіль", "👤"],
           ] as const).map(([id, label, icon]) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
               <span className="ti">{icon}</span>

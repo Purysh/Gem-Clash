@@ -20,7 +20,7 @@ from .ledger import LedgerError, apply_delta
 from . import progression as prog
 from .kv import make_kv
 from .matches import MatchService
-from .rating import league_for
+from .rating import league_for, league_progress
 from .security import AuthError, ReplayGuard, TokenBucket, issue_token, read_token, validate_init_data
 
 log = logging.getLogger("gem_clash")
@@ -149,8 +149,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "id": user.id, "first_name": user.first_name, "username": user.username,
             "coins": user.coins, "crystals": user.crystals, "xp": user.xp, "trophies": user.trophies,
             "level": level, "level_xp": into, "level_xp_needed": need,
-            "league": league_for(user.trophies), "ranked_played": user.ranked_played,
-            "ranked_won": user.ranked_won,
+            "league": league_for(user.trophies), "league_progress": league_progress(user.trophies),
+            "ranked_played": user.ranked_played, "ranked_won": user.ranked_won,
             "selected_title": user.selected_title,
             "title_name": prog.title_name(user.selected_title) if user.selected_title else None,
             "heroes": sorted(owned), "selected_hero": user.selected_hero,

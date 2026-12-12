@@ -14,9 +14,9 @@ async function player(browser, uid, errors) {
   page.on("console", (m) => m.type() === "error" && !/telegram\.org|ERR_|net::/.test(m.text()) && errors.push(`${uid}: ${m.text()}`));
   await page.route(/telegram\.org/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   await page.goto(`${base}/?dev_user=${uid}`);
-  await page.getByText("Одна арена на двох").waitFor();
+  await page.getByText("Привіт! Це GEM CLASH").waitFor();
   await page.getByRole("button", { name: "Пропустити" }).click();
-  await page.getByRole("button", { name: "Рейтинговий бій" }).waitFor();
+  await page.getByRole("button", { name: /БІЙ!/ }).waitFor();
   return page;
 }
 
@@ -60,15 +60,15 @@ async function playToEnd(a, b, limitMs = 300000) {
   const res = {};
 
   // ranked queue
-  await A.getByRole("button", { name: "Рейтинговий бій" }).click();
+  await A.getByRole("button", { name: /БІЙ!/ }).click({ force: true });
   await A.getByText("Шукаємо суперника").waitFor();
   await A.screenshot({ path: `${out}/01_searching.png` });
-  await B.getByRole("button", { name: "Рейтинговий бій" }).click();
+  await B.getByRole("button", { name: /БІЙ!/ }).click({ force: true });
   await A.locator(".board canvas").waitFor({ timeout: 15000 });
   await B.locator(".board canvas").waitFor({ timeout: 15000 });
   await A.waitForTimeout(800);
-  res.rankedTag = await A.locator(".mode-tag").innerText();
-  res.opponentIsBot = await A.locator(".pb-name em", { hasText: "БОТ" }).count();
+  res.rankedTag = await A.locator(".scorebox .round").innerText();
+  res.opponentIsBot = await A.locator(".who em", { hasText: "БОТ" }).count();
   await A.screenshot({ path: `${out}/02_ranked_A.png` });
   await B.screenshot({ path: `${out}/03_ranked_B.png` });
   res.rankedMoves = await playToEnd(A, B);
@@ -87,8 +87,8 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.getByRole("button", { name: "Прийняти реванш" }).click();
   await A.waitForFunction(() => !document.querySelector(".result-overlay"), null, { timeout: 10000 });
   await A.waitForTimeout(500);
-  res.rematchTag = await A.locator(".mode-tag").innerText();
-  await A.getByRole("button", { name: "Здатися" }).click();
+  res.rematchTag = await A.locator(".scorebox .round").innerText();
+  await A.locator(".quit3").click();
   await A.locator(".modal .btn.danger").click();
   await B.locator(".result-overlay").waitFor({ timeout: 10000 });
   res.forfeitResultB = await B.locator(".result-title").innerText();
@@ -96,16 +96,16 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.getByRole("button", { name: "На головну" }).click();
 
   // friendly duel by invite code
-  await A.getByRole("button", { name: "Дуель з другом" }).click();
+  await A.getByRole("button", { name: /Дуель/ }).first().click();
   await A.getByRole("button", { name: "Створити запрошення" }).click();
   const code = (await A.locator(".invite-code").innerText()).trim();
   await A.screenshot({ path: `${out}/07_invite_A.png` });
-  await B.getByRole("button", { name: "Дуель з другом" }).click();
+  await B.getByRole("button", { name: /Дуель/ }).first().click();
   await B.getByPlaceholder("Код друга").fill(code);
   await B.getByRole("button", { name: "Приєднатися" }).click();
   await A.locator(".board canvas").waitFor({ timeout: 10000 });
   await B.locator(".board canvas").waitFor({ timeout: 10000 });
-  res.duelTag = await B.locator(".mode-tag").innerText();
+  res.duelTag = await B.locator(".scorebox .round").innerText();
   // B loses connection: A sees it
   await B.context().close();
   await A.getByText("НЕ В МЕРЕЖІ").waitFor({ timeout: 10000 });

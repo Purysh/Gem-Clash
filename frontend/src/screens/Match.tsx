@@ -3,7 +3,7 @@ import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
 import type { GameSocket, HeroInfo, MatchView, PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
-import { HERO_THEME, HeroEmblem } from "../heroes";
+import { HERO_ANIMAL, HERO_THEME, HeroArt, heroFace } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { RewardChips } from "./RewardChips";
@@ -50,6 +50,16 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number; gold: boolean }[]>([]);
   const [turnBanner, setTurnBanner] = useState<{ id: number; mine: boolean } | null>(null);
   const offset = useRef(initial.server_time_ms - Date.now());
+  const [vs, setVs] = useState(initial.state.round === 1 && initial.state.turn_number <= 1 && !initial.state.finished);
+  const [cut, setCut] = useState<{ id: number; seat: number } | null>(null);
+  const [moods, setMoods] = useState<Record<number, { m: "joy" | "hit" | "power"; k: number }>>({});
+  const react = (seat: number, m: "joy" | "hit" | "power", delay = 0) =>
+    window.setTimeout(() => setMoods((x) => ({ ...x, [seat]: { m, k: Date.now() + seat } })), delay);
+  useEffect(() => {
+    if (!vs) return;
+    const t = window.setTimeout(() => setVs(false), 2200);
+    return () => window.clearTimeout(t);
+  }, [vs]);
   const me = view.you;
 
   // ------------------------------------------------------------ phaser
@@ -91,6 +101,11 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         if (scene) {
           scene.interactive = false;
           if (ev.type === "ability") {
+            const cid = Date.now();
+            setCut({ id: cid, seat: ev.player });
+            window.setTimeout(() => setCut((c) => (c?.id === cid ? null : c)), 1150);
+            react(ev.player, "power");
+            react(1 - ev.player, "hit", 900);
             const hero = msg.players[ev.player]?.hero;
             scene.enqueue(async () => scene.abilitySurge(cssToInt(HERO_THEME[hero]?.color ?? "#ffffff")));
           }
@@ -111,6 +126,10 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
               scene.interactive = canMove(msg) && !scene.isBusy;
               if (msg.state.finished) (msg.rewards?.outcome === "win" ? sfx.win : sfx.lose)();
             });
+        }
+        if (ev.type === "swap" && ((ev.points ?? 0) >= 80 || ev.extra_move)) {
+          react(ev.player, "joy", 250);
+          if ((ev.points ?? 0) >= 150) react(1 - ev.player, "hit", 500);
         }
         if (ev.extra_move) showToast("Додатковий хід!");
         if (ev.type === "timeout" && mine) showToast("Час вичерпано");
@@ -195,10 +214,10 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     result = (
       <div className={`result-overlay ${outcome}`}>
         <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
-        <div className="result-score">
-          <div><HeroEmblem hero={meP.hero} size={72} /><Counter value={meP.score} from={0} as="b" /><span>{meP.name}</span></div>
-          <div className="vs">:</div>
-          <div><HeroEmblem hero={opP.hero} size={72} /><Counter value={opP.score} from={0} as="b" /><span>{opP.name}</span></div>
+        <HeroArt hero={meP.hero} size={260} mood={outcome === "win" ? "dance" : outcome === "loss" ? "sad" : "idle"} />
+        <div className="result-caps ol1">
+          <div className="me"><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
+          <div className="op"><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -243,38 +262,68 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   return (
     <div className="screen match">
       {result}
-      <div className="duel-head">
-        <PlayerSide p={meP} active={myTurn} cost={st.ability_cost} label="ВИ" />
-        <div className="duel-score">
-          <div className="duel-round">
-            {st.extra_round ? "Дод. раунд" : `Раунд ${st.round}/${st.rounds}`}
-          </div>
-          <div className="duel-pills">
-            <Counter className="pill me" value={meP.score} />
-            <Counter className="pill op" value={opP.score} />
-          </div>
-          <div className="duel-tags">
-            <b className="mode-tag">{MODE_NAMES[view.mode] ?? view.mode}</b>
+      {vs && (
+        <div className="vs-intro" onClick={() => setVs(false)}>
+          <div className="half l"><HeroArt hero={meP.hero} size="90%" mood="joy" /><b className="ol">{meP.name}</b><em className="ol1">{heroInfo(meP.hero)?.name}</em></div>
+          <div className="half r"><HeroArt hero={opP.hero} size="90%" flip mood="joy" /><b className="ol">{opP.name}</b><em className="ol1">{heroInfo(opP.hero)?.name}</em></div>
+          <div className="vs-t">VS</div>
+        </div>
+      )}
+      {cut && (
+        <div key={cut.id} className={`cutin ${cut.seat === me ? "" : "right"}`}>
+          <div className="band" style={{ background: cut.seat === me ? "var(--me)" : "var(--op)" }} />
+          <HeroArt hero={shown.players[cut.seat].hero} size="52%" flip={cut.seat !== me} mood="power" />
+          <div className="cname">{heroInfo(shown.players[cut.seat].hero)?.ability_name}!</div>
+        </div>
+      )}
+      <div className="stage">
+        <div className="awning" />
+        <div className="spot l" /><div className="spot r" />
+        <div className="floor" />
+        <div className="heroes">
+          <HeroArt hero={meP.hero} size="44%" className={myTurn ? "active" : ""} mood={moods[me]?.m} moodKey={moods[me]?.k} />
+          <HeroArt hero={opP.hero} size="44%" flip className={st.turn_player === 1 - me && !st.finished ? "active" : ""} mood={moods[1 - me]?.m} moodKey={moods[1 - me]?.k} />
+        </div>
+        <div className="top">
+          <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" />
+          <div className="scorebox">
+            <div className="caps ol1">
+              <Counter className="me" value={meP.score} />
+              <Counter className="op" value={opP.score} />
+            </div>
+            <div className="round ol1">{st.extra_round ? "Дод. раунд" : `Раунд ${st.round}/${st.rounds}`} · {MODE_NAMES[view.mode] ?? view.mode}</div>
             {(st.multiplier ?? 1) > 1 && <b className="heat-tag">ГАРТ ×{st.multiplier}</b>}
           </div>
+          <Who
+            p={opP}
+            active={st.turn_player === 1 - me && !st.finished}
+            label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? HERO_ANIMAL[opP.hero] ?? "" : "НЕ В МЕРЕЖІ"}
+            grad="var(--op)"
+            right
+          />
         </div>
-        <PlayerSide
-          p={opP}
-          active={st.turn_player === 1 - me && !st.finished}
+        <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}>🏳</button>
+      </div>
+      <div className="cards3">
+        <HeroCard
+          p={meP}
           cost={st.ability_cost}
-          label={opP.is_bot ? "БОТ" : (presence[1 - me] ?? opP.online) ? "" : "НЕ В МЕРЕЖІ"}
-          right
+          ready={abilityReady && !sceneRef.current?.isBusy}
+          onUse={() => {
+            haptic("big");
+            sock.command({ t: "match.ability", match_id: view.match_id });
+          }}
+          title={heroInfo(meP.hero)?.ability_name ?? "Здібність"}
         />
+        <div className="mdots" aria-label="Ходи в черзі">
+          <div className="me">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={myTurn && i < view.state.moves_left ? "on" : ""} />)}</div>
+          <div className="op">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""} />)}</div>
+        </div>
+        <HeroCard p={opP} cost={st.ability_cost} right title={heroInfo(opP.hero)?.ability_name ?? ""} />
       </div>
       <div className={`turn-strip ${myTurn ? "mine" : ""}`}>
         <div className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
-        <span className="turn">{myTurn ? "Ваш хід" : "Хід суперника"}</span>
-        <span className="moves">
-          {Array.from({ length: Math.max(st.moves_per_turn, view.state.moves_left) }, (_, i) => (
-            <i key={i} className={i < view.state.moves_left ? "on" : ""} />
-          ))}
-        </span>
-        <span className={`timer ${remaining <= 5 ? "low" : ""}`}>{remaining}с</span>
+        <span className="turn">{myTurn ? `ВАШ ХІД · ${remaining}` : `Хід суперника · ${remaining}`}</span>
       </div>
       <div className="board-wrap">
         <div className="board-box">
@@ -289,20 +338,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           )}
           {toast && <div className="toast">{toast}</div>}
         </div>
-      </div>
-      <div className="actions">
-        <button
-          className={`btn ability ${abilityReady ? "ready" : ""}`}
-          disabled={!abilityReady || !!sceneRef.current?.isBusy}
-          style={{ ["--hero" as string]: HERO_THEME[meP.hero]?.color }}
-          onClick={() => {
-            haptic("big");
-            sock.command({ t: "match.ability", match_id: view.match_id });
-          }}
-        >
-          {heroInfo(meP.hero)?.ability_name ?? "Здібність"}
-        </button>
-        <button className="btn ghost" onClick={() => setConfirmQuit(true)}>Здатися</button>
       </div>
       {confirmQuit && (
         <div className="modal-bg">
@@ -328,17 +363,26 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-function PlayerSide({ p, active, cost, label, right }: { p: PlayerView; active: boolean; cost: number; label: string; right?: boolean }) {
-  const theme = HERO_THEME[p.hero];
+function Who({ p, active, label, grad, right }: { p: PlayerView; active: boolean; label: string; grad: string; right?: boolean }) {
   return (
-    <div className={`duel-side ${right ? "right" : ""} ${active ? "active" : ""}`} style={{ ["--hero" as string]: theme?.color }}>
-      <div className="duel-avatar"><HeroEmblem hero={p.hero} size={64} /></div>
-      <div className="pb-name">{p.name}</div>
-      {label && <em className="pb-label">{label}</em>}
-      <div className="energy" title={`Енергія ${p.energy}/${cost}`}>
-        {Array.from({ length: cost }, (_, i) => <i key={i} className={i < p.energy ? "on" : ""} />)}
-      </div>
+    <div className={`who ${right ? "right" : ""} ${active ? "active" : ""}`}>
+      <div className="ava ol1" style={{ background: grad }}>{(p.name || "?").slice(0, 1).toUpperCase()}</div>
+      <div className="nm"><b className="ol1">{p.name}</b>{label && <em className="ol1">{label}</em>}</div>
     </div>
+  );
+}
+
+function HeroCard({ p, cost, ready, onUse, title, right }: { p: PlayerView; cost: number; ready?: boolean; onUse?: () => void; title: string; right?: boolean }) {
+  const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
+  const Tag = onUse ? "button" : "div";
+  return (
+    <Tag
+      className={`card3 ${right ? "right" : ""} ${ready ? "ready" : ""}`}
+      {...(onUse ? { onClick: () => ready && onUse(), disabled: !ready, "aria-label": `${title}: ${p.energy}/${cost}` } : { title: `${title}: ${p.energy}/${cost}` })}
+    >
+      <div className="face" style={{ background: `radial-gradient(circle at 50% 30%, ${HERO_THEME[p.hero]?.glow}, ${HERO_THEME[p.hero]?.color})` }}><img src={heroFace(p.hero)} alt="" /></div>
+      <div className="c-main"><b className="ol1">{p.energy}/{cost}</b><span className="c-bar"><i style={{ width: `${pct}%` }} /></span></div>
+    </Tag>
   );
 }
 

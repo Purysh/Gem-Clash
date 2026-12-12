@@ -28,6 +28,28 @@ const paths: Record<string, JSX.Element> = {
   king: <path d="M8 46l4-28 12 12 8-18 8 18 12-12 4 28zM10 50h44v6H10z" />,
 };
 
+export const HERO_ANIMAL: Record<string, string> = {
+  volt: "Фенек", inferno: "Червона панда", frost: "Пінгвін", forest: "Жабка", cosmos: "Космокіт", king: "Левеня",
+};
+
+const BASE = import.meta.env.BASE_URL ?? "/";
+export const heroImg = (hero: string) => `${BASE}heroes/${HERO_THEME[hero] ? hero : "king"}.webp`;
+export const heroFace = (hero: string) => `${BASE}heroes/${HERO_THEME[hero] ? hero : "king"}-face.webp`;
+
+/** Full-body 3D hero render. `mood` plays a short reaction animation (keyed by `moodKey`). */
+export function HeroArt({ hero, size, flip, mood, moodKey, className }: {
+  hero: string; size: number | string; flip?: boolean; mood?: "idle" | "joy" | "hit" | "power" | "sad" | "dance"; moodKey?: number; className?: string;
+}) {
+  return (
+    <div className={`hero-art ${className ?? ""}`} style={{ width: size, height: size }}>
+      <div key={moodKey} className={`hero-art-in mood-${mood ?? "idle"}`}>
+        <img src={heroImg(hero)} alt="" draggable={false} style={flip ? { transform: "scaleX(-1)" } : undefined} />
+      </div>
+    </div>
+  );
+}
+
+/** Hero head in a coloured frame (used where the old vector emblem was). */
 export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number }) {
   const t = HERO_THEME[hero] ?? HERO_THEME.king;
   return (
@@ -36,13 +58,19 @@ export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number })
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(circle at 35% 30%, ${t.glow}, ${t.color} 55%, #0b1519 100%)`,
-        boxShadow: `0 0 ${size / 4}px ${t.color}88`,
+        background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)`,
       }}
     >
-      <svg viewBox="0 0 64 64" width={size * 0.62} height={size * 0.62} fill="#fff" color="#fff">
-        {paths[hero]}
-      </svg>
+      <img src={heroFace(hero)} alt="" draggable={false} width={size} height={size} />
     </div>
+  );
+}
+
+/** Kept for places that want the flat elemental symbol (small badges). */
+export function ElementIcon({ hero, size = 18 }: { hero: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} fill="#fff" color="#fff" aria-hidden="true">
+      {paths[hero]}
+    </svg>
   );
 }
