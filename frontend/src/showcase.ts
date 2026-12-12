@@ -14,6 +14,9 @@ scene.onReady = async () => {
   const list: Scene[] = await (await fetch("/showcase.json")).json();
   const only = new URLSearchParams(location.search).get("only");
   const picked = only ? only.split(",").map(Number).map((i) => list[i]) : list;
+  const q = new URLSearchParams(location.search);
+  // ?nolight=1: the fruit as painted, without the live light (for before/after clips)
+  if (q.get("nolight")) for (let i = 0; i < 5; i++) scene.textures.remove(`lit_${i}_3d`);
   $("t").textContent = "Фрукти";
   $("s").textContent = "Яблуко, ананас, банан, кавун, слива";
   scene.setBoard(picked[0].board);
@@ -24,6 +27,8 @@ scene.onReady = async () => {
     if (v) v.turnAt = views.clock;
     await wait(450);
   }
+  // ?idle=ms: let the board just live for a while before the moves
+  await wait(Number(q.get("idle") ?? 0));
   for (const [k, sc] of picked.entries()) {
     $("t").textContent = sc.title;
     $("s").textContent = sc.sub;

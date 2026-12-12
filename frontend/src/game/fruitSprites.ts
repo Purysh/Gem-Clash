@@ -1,4 +1,5 @@
 /*
+ * Live light: matte_N, lit_N, shd_N (24-frame sheets) from scripts/make-fruit-light.py, loaded in BoardScene.preload.
  * Fruit sprites (public/fruits/*.png): gem_N and cut halves = owner-supplied 2.5D fruit art (2026-12-12); lance/vortex/arrow/core from scripts/make-fruits-2d.cjs
  * 3D renders (Tripo, 2026-12-12): rocket_N (row/column), bomb3_N, core3.
  * (fruit, cut halves, lance = fruit + double arrow, vortex = fruit-coloured bomb, arrow overlay, rainbow core).
