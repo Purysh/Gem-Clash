@@ -295,3 +295,88 @@ export function drawStreak(ctx: CanvasRenderingContext2D, w: number, h: number) 
   ctx.quadraticCurveTo(w / 2, h * 0.7, 0, h / 2);
   ctx.fill();
 }
+
+/** White teardrop seed (tinted per fruit: dark brown apple pips, black watermelon seeds). */
+export function drawSeed(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(1, "#9a9a9a");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 1);
+  ctx.bezierCurveTo(w - 1, h * 0.35, w - 1, h - 1, w / 2, h - 1);
+  ctx.bezierCurveTo(1, h - 1, 1, h * 0.35, w / 2, 1);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.beginPath();
+  ctx.ellipse(w * 0.4, h * 0.45, w * 0.12, h * 0.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Juicy flesh chunk: a soft rounded cube with a wet highlight (tinted per fruit). */
+export function drawChunk(ctx: CanvasRenderingContext2D, s: number) {
+  const g = ctx.createLinearGradient(0, 0, s, s);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.55, "#e6e6e6");
+  g.addColorStop(1, "#a8a8a8");
+  ctx.fillStyle = g;
+  const r = s * 0.28;
+  ctx.beginPath();
+  ctx.roundRect(1, 1, s - 2, s - 2, r);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath();
+  ctx.ellipse(s * 0.34, s * 0.3, s * 0.18, s * 0.09, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Plum stone. */
+export function drawPit(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createRadialGradient(w * 0.38, h * 0.32, 1, w / 2, h / 2, w * 0.6);
+  g.addColorStop(0, "#f0b878");
+  g.addColorStop(0.6, "#b0682c");
+  g.addColorStop(1, "#5c2c0c");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(70,30,8,.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 3);
+  ctx.quadraticCurveTo(w * 0.62, h / 2, w / 2, h - 3);
+  ctx.stroke();
+}
+
+/** The Core: a glowing golden fruit stone ("the fruit's heart"). */
+export function drawCoreSeed(ctx: CanvasRenderingContext2D, s: number) {
+  const cx = s / 2, cy = s / 2;
+  const halo = ctx.createRadialGradient(cx, cy, s * 0.1, cx, cy, s * 0.5);
+  halo.addColorStop(0, "rgba(255,240,180,.9)");
+  halo.addColorStop(0.45, "rgba(255,200,90,.35)");
+  halo.addColorStop(1, "rgba(255,160,40,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, s, s);
+  const w = s * 0.27, h = s * 0.36;
+  const seed = new Path2D();
+  seed.moveTo(cx, cy - h);
+  seed.bezierCurveTo(cx + w * 1.25, cy - h * 0.55, cx + w * 1.1, cy + h * 0.8, cx, cy + h);
+  seed.bezierCurveTo(cx - w * 1.1, cy + h * 0.8, cx - w * 1.25, cy - h * 0.55, cx, cy - h);
+  const g = ctx.createRadialGradient(cx - w * 0.35, cy - h * 0.35, 1, cx, cy, h * 1.1);
+  g.addColorStop(0, "#fffbe0");
+  g.addColorStop(0.35, "#ffd45a");
+  g.addColorStop(0.8, "#e08a10");
+  g.addColorStop(1, "#8a4a00");
+  ctx.fillStyle = g;
+  ctx.fill(seed);
+  ctx.strokeStyle = "rgba(120,60,0,.45)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - h * 0.85);
+  ctx.quadraticCurveTo(cx + w * 0.28, cy, cx, cy + h * 0.85);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath();
+  ctx.ellipse(cx - w * 0.38, cy - h * 0.4, w * 0.18, h * 0.22, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
