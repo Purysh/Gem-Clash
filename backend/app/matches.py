@@ -22,7 +22,8 @@ from engine.rng import Rng
 from engine.rules import Rules
 
 from .db import Database, HeroOwnership, MatchRecord, User, utcnow
-from .economy import EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR, RANKED_PAIR_LIMIT_24H, REWARDS
+from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR,
+                      RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
 from .kv import KV, MemoryKV
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
@@ -447,6 +448,49 @@ class MatchService:
                 and_(MatchRecord.p0_user_id == b, MatchRecord.p1_user_id == a)))
         return int(await s.scalar(q) or 0)
 
+    async def _win_bonuses(self, s, user: User, lm: LiveMatch, seat: int, outcome: str, table: dict,
+                           counts: bool, granted: dict) -> dict:
+        """Win streak and first-wins-of-the-day bonuses. Only counted ranked/quick PvP results
+        move them, so bots, friends and handed wins cannot be farmed. Coins go through the ledger
+        with their own idempotency keys; `granted` gets the totals."""
+        if lm.mode not in ("ranked", "quick") or not counts:
+            return {"streak": user.win_streak, "daily_wins": self._daily_wins(user)}
+        if outcome == "loss":
+            user.win_streak = 0
+            return {"streak": 0, "daily_wins": self._daily_wins(user)}
+        if outcome != "win":
+            return {"streak": user.win_streak, "daily_wins": self._daily_wins(user)}
+        user.win_streak += 1
+        user.best_streak = max(user.best_streak, user.win_streak)
+        today = utcnow().strftime("%Y-%m-%d")
+        if user.daily_wins_day != today:
+            user.daily_wins_day, user.daily_wins = today, 0
+        user.daily_wins += 1
+        base = int(table.get("coins", 0))
+        out = {"streak": user.win_streak, "daily_wins": user.daily_wins}
+
+        async def add(cur: str, amount: int, reason: str, key: str) -> None:
+            if amount <= 0:
+                return
+            e = await apply_delta(s, user, cur, amount, reason, lm.id, f"match:{lm.id}:{seat}:{key}", floor=0)
+            if e is not None:
+                granted[cur] = granted.get(cur, 0) + e.delta
+                out[key] = out.get(key, 0) + e.delta
+
+        pct = streak_bonus_percent(user.win_streak)
+        if pct:
+            out["streak_percent"] = pct
+            await add("coins", base * pct // 100, "win_streak", "streak_coins")
+        if user.daily_wins <= DAILY_WIN_BONUS_COUNT:
+            await add("coins", base, "daily_win", "daily_coins")
+            if user.daily_wins == DAILY_WIN_BONUS_COUNT:
+                await add("crystals", DAILY_WIN_LAST_CRYSTALS, "daily_win", "daily_crystals")
+        return out
+
+    @staticmethod
+    def _daily_wins(user: User) -> int:
+        return user.daily_wins if user.daily_wins_day == utcnow().strftime("%Y-%m-%d") else 0
+
     async def _finish(self, lm: LiveMatch) -> None:
         m = lm.match
         lm.finished_at = self.clock()
@@ -503,11 +547,12 @@ class MatchService:
                             granted[cur] = e.delta
                     p = m.players[seat]
                     counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
+                    bonus = await self._win_bonuses(s, user, lm, seat, outcome, table, counts, granted)
                     progress = await on_match_finished(
                         s, user, match_id=lm.id, mode=lm.mode, hero=m.heroes[seat], outcome=outcome,
                         stats={"destroyed": p.destroyed, "specials": p.specials_made, "abilities": p.abilities},
                         counts=counts)
-                    lm.rewards[seat] = {"outcome": outcome, "granted": granted,
+                    lm.rewards[seat] = {"outcome": outcome, "granted": granted, "bonus": bonus,
                                         "rating_delta": rating_delta[seat] if lm.mode == "ranked" else None,
                                         "flags": flags, "progress": progress}
                 rec.status = "finished"

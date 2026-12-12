@@ -44,6 +44,11 @@ class User(Base):
     selected_title: Mapped[str | None] = mapped_column(String(64), nullable=True)
     tutorial_done: Mapped[bool] = mapped_column(Boolean, default=False)
     selected_hero: Mapped[str] = mapped_column(String(32), default="inferno")
+    # win streak and first-wins-of-the-day bonus (economy 1.1.0)
+    win_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    best_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_wins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_wins_day: Mapped[str] = mapped_column(String(10), default="", server_default="")
 
 
 class HeroOwnership(Base):

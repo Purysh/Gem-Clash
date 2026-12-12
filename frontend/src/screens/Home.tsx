@@ -70,6 +70,8 @@ export function Home(props: Props) {
         </div>
       </section>
 
+      <BonusStrip me={me} />
+
       {hero && (
         <section className="stage3" style={{ ["--hero" as string]: theme.color }}>
           <div className="side3 l">
@@ -228,5 +230,40 @@ export function Home(props: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Next streak threshold and its bonus, mirroring STREAK_BONUS on the server. */
+const STREAK_STEPS: [number, number][] = [[3, 50], [5, 100], [10, 200]];
+
+function BonusStrip({ me }: { me: Me }) {
+  const streak = me.win_streak ?? 0;
+  const dw = me.daily_win_bonus;
+  const daily = me.daily_wins ?? 0;
+  const cur = [...STREAK_STEPS].reverse().find(([n]) => streak >= n);
+  const next = STREAK_STEPS.find(([n]) => streak < n);
+  return (
+    <section className="bonus3">
+      <div className={`b3 panel3 streak ${streak >= 3 ? "hot" : ""}`} title="Перемоги поспіль у рейтинговому та швидкому бою">
+        <span className="ic">🔥</span>
+        <div>
+          <b className="ol1">Серія: {streak}</b>
+          <small>{cur ? `+${cur[1]}% монет за перемогу` : next ? `${next[0] - streak} до +${next[1]}% монет` : ""}</small>
+        </div>
+      </div>
+      {dw && (
+        <div className="b3 panel3 daily" title="Перші перемоги дня дають подвійні монети">
+          <span className="ic">☀️</span>
+          <div>
+            <b className="ol1">Перемоги дня</b>
+            <div className="dots3">
+              {Array.from({ length: dw.count }, (_, i) => (
+                <i key={i} className={i < daily ? "on" : ""}>{i === dw.count - 1 ? "💎" : "×2"}</i>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

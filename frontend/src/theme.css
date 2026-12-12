@@ -255,3 +255,25 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .hd-animal { font: 900 13px Rubik; color: var(--accent); }
 .hero-art.locked-art img { filter: grayscale(.9) brightness(.55) drop-shadow(0 10px 8px #0008); }
 .stage3 .hero-art { max-width: 78%; }
+
+/* ---------- win streak + first wins of the day ---------- */
+.bonus3{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin:6px 10px 0}
+.bonus3 .b3{display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:0}
+.bonus3 b{white-space:nowrap}
+.bonus3 .ic{font-size:22px;filter:drop-shadow(0 2px 0 #1b0a3d)}
+.bonus3 b{display:block;font-size:14px;color:#fff}
+.bonus3 small{display:block;font-size:11px;color:#ffe9a8;font-weight:700}
+.bonus3 .streak.hot{background:linear-gradient(180deg,#ff8a2b,#e5461f);animation:hot3 1.6s ease-in-out infinite}
+.bonus3 .streak.hot .ic{animation:flick3 .5s ease-in-out infinite alternate}
+@keyframes hot3{50%{box-shadow:0 0 18px #ff8a2b,inset 0 -4px 0 rgba(0,0,0,.25)}}
+@keyframes flick3{to{transform:scale(1.15) rotate(-6deg)}}
+.dots3{display:flex;gap:5px;margin-top:3px}
+.dots3 i{font-style:normal;font-size:11px;font-weight:900;min-width:28px;height:20px;display:grid;place-items:center;border-radius:7px;
+  background:#2b1a6e;color:#9d8fd6;border:2px solid #1b0a3d}
+.dots3 i.on{background:linear-gradient(180deg,#ffe14d,#ffb800);color:#1b0a3d;transform:scale(1.05)}
+.bonus-lines{display:flex;flex-direction:column;gap:6px;align-items:center;margin:6px 0}
+.bonus-lines .bl{padding:5px 12px;border-radius:12px;border:2px solid #1b0a3d;font-weight:900;font-size:14px;color:#fff;
+  animation:pop3 .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:.9s}
+.bonus-lines .streak{background:linear-gradient(180deg,#ff8a2b,#e5461f)}
+.bonus-lines .daily{background:linear-gradient(180deg,#ffcf3a,#f08a00);animation-delay:1.1s}
+@keyframes pop3{from{transform:scale(.4);opacity:0}}

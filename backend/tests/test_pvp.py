@@ -2,6 +2,8 @@
 import asyncio
 import time
 
+from sqlalchemy import select
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -131,7 +133,9 @@ def test_ranked_match_between_two_players(client):
         winner = final[0]["state"]["winner"]
         assert winner in (0, 1)
         w, l = (r0, r1) if winner == 0 else (r1, r0)
-        assert w["outcome"] == "win" and w["granted"] == {"coins": 80, "xp": 50, "trophies": 25}
+        assert w["outcome"] == "win" and w["granted"] == {"coins": 160, "xp": 50, "trophies": 25}  # 80 + first-win-of-day 80
+        assert w["bonus"]["streak"] == 1 and w["bonus"]["daily_wins"] == 1 and w["bonus"]["daily_coins"] == 80
+        assert l["bonus"]["streak"] == 0
         assert l["outcome"] == "loss" and l["granted"] == {"coins": 30, "xp": 20}  # newcomer protection
         assert w["rating_delta"] > 0 > l["rating_delta"]
         assert final[0]["rematch"]["available"]
@@ -215,10 +219,10 @@ async def svc(tmp_path):
     await db.dispose()
 
 
-async def ranked_game(service, forfeit_at_turn=None):
-    a = Ticket(1, "ranked", 1000, "inferno", "U1", 0)
-    b = Ticket(2, "ranked", 1000, "frost", "U2", 0)
-    lm = await service._start_pvp([a, b], "ranked")
+async def ranked_game(service, forfeit_at_turn=None, mode="ranked"):
+    a = Ticket(1, mode, 1000, "inferno", "U1", 0)
+    b = Ticket(2, mode, 1000, "frost", "U2", 0)
+    lm = await service._start_pvp([a, b], mode)
     seq = {0: 0, 1: 0}
     while not lm.match.finished:
         p = lm.match.turn_player
@@ -240,6 +244,45 @@ async def test_pair_limit_stops_rewards(svc):
     lm = await ranked_game(service)
     assert "pair_limit" in lm.flags
     assert all(r["granted"] == {} for r in lm.rewards.values())
+
+
+async def test_win_streak_and_daily_wins(svc):
+    from app.db import LedgerEntry
+    service, db, _ = svc
+    streak, daily, crystals = {1: 0, 2: 0}, {1: 0, 2: 0}, {1: 0, 2: 0}
+    for _ in range(8):
+        lm = await ranked_game(service, mode="quick")
+        for seat, uid in enumerate(lm.seats):
+            r = lm.rewards[seat]
+            if r["outcome"] == "win":
+                streak[uid] += 1
+                daily[uid] += 1
+                base = 40  # quick win coins
+                pct = 200 if streak[uid] >= 10 else 100 if streak[uid] >= 5 else 50 if streak[uid] >= 3 else 0
+                exp = base + base * pct // 100 + (base if daily[uid] <= 3 else 0)
+                assert r["granted"]["coins"] == exp, (r, streak[uid], daily[uid])
+                if daily[uid] == 3:
+                    assert r["granted"]["crystals"] == 10
+                    crystals[uid] += 10
+                else:
+                    assert "crystals" not in r["granted"]
+            elif r["outcome"] == "loss":
+                streak[uid] = 0
+            assert r["bonus"]["streak"] == streak[uid]
+    async with db.sessions() as s:
+        for uid in (1, 2):
+            u = await s.get(User, uid)
+            assert u.win_streak == streak[uid] and u.crystals == crystals[uid]
+            assert u.best_streak >= u.win_streak
+        rows = (await s.execute(select(LedgerEntry).where(LedgerEntry.reason == "daily_win"))).scalars().all()
+        assert len({r.idempotency_key for r in rows}) == len(rows)
+
+
+async def test_friendly_and_training_do_not_move_streak(svc):
+    service, db, _ = svc
+    lm = await ranked_game(service, mode="friendly")
+    for r in lm.rewards.values():
+        assert "daily_coins" not in r["bonus"] and r["bonus"]["streak"] == 0
 
 
 async def test_early_forfeit_gives_winner_xp_only(svc):

@@ -224,6 +224,12 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           <p className="muted">Рейтинг навичок: {r.rating_delta > 0 ? "+" : ""}{r.rating_delta}</p>
         )}
         {r?.flags?.map((f) => FLAG_TEXT[f] && <p key={f} className="flag-note">{FLAG_TEXT[f]}</p>)}
+        {r?.bonus && (r.bonus.daily_coins || r.bonus.streak_coins || r.bonus.streak >= 2) ? (
+          <div className="bonus-lines ol1">
+            {r.bonus.streak >= 2 && <span className="bl streak">🔥 Серія перемог: {r.bonus.streak}{r.bonus.streak_coins ? ` · +${r.bonus.streak_coins} монет` : ""}</span>}
+            {r.bonus.daily_coins ? <span className="bl daily">☀️ Перемога дня {r.bonus.daily_wins}: +{r.bonus.daily_coins} монет{r.bonus.daily_crystals ? ` і +${r.bonus.daily_crystals} 💎` : ""}</span> : null}
+          </div>
+        ) : null}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
         <div className="rewards">
           {r && Object.entries(r.granted).map(([k, v], i) => (

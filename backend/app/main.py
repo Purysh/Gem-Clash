@@ -15,7 +15,8 @@ from engine.match import ENGINE_VERSION
 
 from .config import Settings, get_settings
 from .db import Database, HeroOwnership, MatchRecord, User, UserItem, utcnow
-from .economy import ECONOMY_VERSION, REWARDS, STARTER_HEROES, STARTING_BALANCE, level_from_xp
+from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, ECONOMY_VERSION, REWARDS, STARTER_HEROES,
+                      STARTING_BALANCE, level_from_xp)
 from .ledger import LedgerError, apply_delta
 from . import progression as prog
 from .kv import make_kv
@@ -155,6 +156,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "title_name": prog.title_name(user.selected_title) if user.selected_title else None,
             "heroes": sorted(owned), "selected_hero": user.selected_hero,
             "tutorial_done": user.tutorial_done,
+            "win_streak": user.win_streak, "best_streak": user.best_streak,
+            "daily_wins": user.daily_wins if user.daily_wins_day == utcnow().strftime("%Y-%m-%d") else 0,
+            "daily_win_bonus": {"count": DAILY_WIN_BONUS_COUNT, "last_crystals": DAILY_WIN_LAST_CRYSTALS},
             "active_match_id": active.id if active else None,
         }
 

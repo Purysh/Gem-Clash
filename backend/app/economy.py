@@ -1,7 +1,7 @@
 """Central economy configuration (see docs/ECONOMY_BALANCE.md). Versioned."""
 from __future__ import annotations
 
-ECONOMY_VERSION = "1.0.0"
+ECONOMY_VERSION = "1.1.0"  # 1.1.0: win streak and first-wins-of-the-day bonuses
 
 REWARDS = {
     # ranked PvP (stage 3)
@@ -21,6 +21,22 @@ REWARDS = {
     "training_loss": {"xp": 5},
     "training_draw": {"xp": 8},
 }
+
+# Win streak (counted ranked/quick PvP wins in a row; a loss resets it, a draw keeps it).
+# Bonus coins = base win coins x percent / 100. Thresholds are checked from the top.
+STREAK_BONUS = [(10, 200), (5, 100), (3, 50)]
+# First wins of the UTC day (counted PvP wins): each gives the base win coins again;
+# the last one also gives crystals.
+DAILY_WIN_BONUS_COUNT = 3
+DAILY_WIN_LAST_CRYSTALS = 10
+
+
+def streak_bonus_percent(streak: int) -> int:
+    for need, pct in STREAK_BONUS:
+        if streak >= need:
+            return pct
+    return 0
+
 
 # Newcomer protection: no trophy loss below this many trophies
 NEWBIE_TROPHY_FLOOR = 100

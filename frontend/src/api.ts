@@ -71,6 +71,14 @@ export type MatchView = {
     granted: Record<string, number>;
     rating_delta: number | null;
     flags: string[];
+    bonus?: {
+      streak: number;
+      daily_wins: number;
+      streak_percent?: number;
+      streak_coins?: number;
+      daily_coins?: number;
+      daily_crystals?: number;
+    };
     progress?: MatchProgress;
   } | null;
   rematch: { requested: number[]; match_id: string | null; available: boolean };
@@ -128,6 +136,10 @@ export type Me = {
   level_xp_needed: number;
   league: string;
   league_progress?: { floor: number; next: number | null; next_name: string | null };
+  win_streak?: number;
+  best_streak?: number;
+  daily_wins?: number;
+  daily_win_bonus?: { count: number; last_crystals: number };
   ranked_played: number;
   ranked_won: number;
   heroes: string[];
