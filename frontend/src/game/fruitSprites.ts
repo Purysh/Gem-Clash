@@ -1,5 +1,5 @@
 /*
- * Fruit sprites (public/fruits/*.png): hand-built 2D vector art rendered to PNG by scripts/make-fruits-2d.cjs
+ * Fruit sprites (public/fruits/*.png): gem_N and cut halves = owner-supplied 2.5D fruit art (2026-12-12); lance/vortex/arrow/core from scripts/make-fruits-2d.cjs
  * 3D renders (Tripo, 2026-12-12): rocket_N (row/column), bomb3_N, core3.
  * (fruit, cut halves, lance = fruit + double arrow, vortex = fruit-coloured bomb, arrow overlay, rainbow core).
  * Missing or broken files fall back to the procedural Canvas fruit from fruitArt.ts.

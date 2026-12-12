@@ -1,4 +1,5 @@
 // 2D fruit art generator for GEM CLASH: writes PNG sprites (256 px) into frontend/public/fruits.
+// NOTE 2026-12-12: board fruit gem_N / half_l_N / half_r_N now come from the owner-supplied 2.5D art (cut out, see docs/PROGRESS.md); running this script overwrites them.
 // node scripts/make-fruits-2d.cjs public/fruits [--sheet /tmp/sheet.png]   (FRUIT_SET=E|A|B|C|D|old, default E)
 const { chromium } = require("playwright");
 const { BODIES, CLIPS } = require("./fruit-shapes-2d.cjs");
