@@ -144,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def me(user: User = Depends(current_user)):
         async with db.sessions() as s:
             owned = (await s.scalars(select(HeroOwnership.hero_id).where(HeroOwnership.user_id == user.id))).all()
+            road = await prog.road_claimable(s, user)
         level, into, need = level_from_xp(user.xp)
         active = service.active_match_for(user.id)
         return {
@@ -159,6 +160,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "win_streak": user.win_streak, "best_streak": user.best_streak,
             "daily_wins": user.daily_wins if user.daily_wins_day == utcnow().strftime("%Y-%m-%d") else 0,
             "daily_win_bonus": {"count": DAILY_WIN_BONUS_COUNT, "last_crystals": DAILY_WIN_LAST_CRYSTALS},
+            "trophy_road_claimable": road,
             "active_match_id": active.id if active else None,
         }
 
@@ -218,6 +220,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/achievements/{ach_id}/claim")
     async def claim_achievement(ach_id: str, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_achievement(s, u, ach_id))
+
+    @app.get("/api/trophy-road")
+    async def trophy_road(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            return await prog.trophy_road_view(s, user)
+
+    @app.post("/api/trophy-road/{trophies}/claim")
+    async def claim_road(trophies: int, user: User = Depends(current_user)):
+        return await mutate(user.id, lambda s, u: prog.claim_road(s, u, trophies))
 
     @app.get("/api/config")
     async def public_config():

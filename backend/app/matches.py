@@ -547,6 +547,7 @@ class MatchService:
                             granted[cur] = e.delta
                     p = m.players[seat]
                     counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
+                    user.best_trophies = max(user.best_trophies, user.trophies)
                     bonus = await self._win_bonuses(s, user, lm, seat, outcome, table, counts, granted)
                     progress = await on_match_finished(
                         s, user, match_id=lm.id, mode=lm.mode, hero=m.heroes[seat], outcome=outcome,

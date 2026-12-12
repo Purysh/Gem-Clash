@@ -7,6 +7,7 @@ import { Home, type PlayMode } from "./screens/Home";
 import { MatchScreen } from "./screens/Match";
 import { Searching } from "./screens/Searching";
 import { Tutorial } from "./screens/Tutorial";
+import { TrophyRoad } from "./screens/TrophyRoad";
 import { startParam } from "./telegram";
 
 type Screen =
@@ -45,6 +46,7 @@ export function App() {
   const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
   const [tab, setTab] = useState<"arena" | "heroes" | "quests" | "profile">("arena");
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [roadOpen, setRoadOpen] = useState(false);
 
   const refreshMe = useCallback(async () => {
     const [m, p] = await Promise.all([api.me(), api.progress()]);
@@ -192,7 +194,11 @@ export function App() {
           }}
           onTutorial={() => setScreen({ name: "tutorial" })}
           onOpenHeroes={() => setTab("heroes")}
+          onOpenRoad={() => setRoadOpen(true)}
         />
+      )}
+      {screen.name === "home" && roadOpen && (
+        <TrophyRoad heroes={heroes} onClose={() => setRoadOpen(false)} onChanged={refreshMe} />
       )}
       {screen.name === "home" && tab === "arena" && queue && (
         <Searching

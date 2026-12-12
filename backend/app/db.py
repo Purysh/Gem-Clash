@@ -49,6 +49,8 @@ class User(Base):
     best_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     daily_wins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     daily_wins_day: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    # highest trophy count ever reached: Trophy Road milestones stay open after a losing streak
+    best_trophies: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class HeroOwnership(Base):

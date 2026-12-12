@@ -12,6 +12,7 @@ const DIFFS = [
 ];
 
 type Props = {
+  onOpenRoad: () => void;
   me: Me;
   heroes: HeroInfo[];
   online: boolean;
@@ -62,12 +63,14 @@ export function Home(props: Props) {
         <button className="icon-btn" aria-label="Налаштування" onClick={() => setPanel("settings")}>⚙</button>
       </header>
 
-      <section className="arena3 panel3">
+      <section className="arena3 panel3" role="button" aria-label="Шлях трофеїв" onClick={props.onOpenRoad}>
         <svg className="trophy-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4a5 5 0 0 1-10 0z" fill="#ffd23a" stroke="#1b0a3d" strokeWidth="1.6"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" fill="none" stroke="#1b0a3d" strokeWidth="1.6"/><path d="M10 12h4v4h-4zM8 20h8v-3H8z" fill="#ffb800" stroke="#1b0a3d" strokeWidth="1.6"/></svg>
         <div className="a-main">
           <div className="a-row ol1"><span>Ліга «{me.league}»</span><span>{me.trophies}{lp?.next ? `/${lp.next}` : ""}</span></div>
           <div className="bar3"><i style={{ width: `${Math.max(3, Math.min(100, arenaPct))}%` }} /></div>
         </div>
+        <span className="a-go" aria-hidden="true">›</span>
+        {(me.trophy_road_claimable ?? 0) > 0 && <i className="dot">{me.trophy_road_claimable}</i>}
       </section>
 
       <BonusStrip me={me} />

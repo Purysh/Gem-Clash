@@ -95,6 +95,14 @@ export type MatchProgress = {
 
 export type Reward = { coins?: number; crystals?: number; xp?: number; title?: string };
 
+export type RoadReward = Reward & { hero?: string };
+export type TrophyRoad = {
+  best: number;
+  trophies: number;
+  claimable: number;
+  items: { trophies: number; reward: RoadReward; reached: boolean; claimed: boolean }[];
+};
+
 export type Progress = {
   level: number;
   next_level_reward: Reward | null;
@@ -140,6 +148,7 @@ export type Me = {
   best_streak?: number;
   daily_wins?: number;
   daily_win_bonus?: { count: number; last_crystals: number };
+  trophy_road_claimable?: number;
   ranked_played: number;
   ranked_won: number;
   heroes: string[];
@@ -245,6 +254,8 @@ export const api = {
   unlockHero: (id: string) => req<{ ok: boolean }>(`/api/heroes/${id}/unlock`, { method: "POST" }),
   claimQuest: (period: string, quest_id: string) =>
     req<{ granted: Reward }>("/api/quests/claim", { method: "POST", body: JSON.stringify({ period, quest_id }) }),
+  trophyRoad: () => req<TrophyRoad>("/api/trophy-road"),
+  claimRoad: (n: number) => req<{ granted: RoadReward }>(`/api/trophy-road/${n}/claim`, { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
 

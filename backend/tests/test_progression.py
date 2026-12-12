@@ -188,3 +188,44 @@ def test_training_match_reports_progress(client):
     assert p["stats"]["matches_played"] == 1 and p["stats"]["pieces_destroyed"] > 0
     inferno = next(h for h in p["heroes"] if h["id"] == "inferno")
     assert inferno["mastery"]["total"] > 0
+
+
+async def test_trophy_road_claims(db):
+    async with db.sessions() as s:
+        async with s.begin():
+            u = await s.get(User, 1)
+            u.trophies, u.best_trophies = 120, 300  # fell back after reaching 300
+            v = await prog.trophy_road_view(s, u)
+            assert v["best"] == 300 and v["claimable"] == 6
+            with pytest.raises(LedgerError):
+                await prog.claim_road(s, u, 400)  # not reached
+            with pytest.raises(LedgerError):
+                await prog.claim_road(s, u, 33)  # not a milestone
+            r = await prog.claim_road(s, u, 100)
+            assert r["granted"] == {"coins": 200, "title": "Бронзовий боєць"}
+            with pytest.raises(LedgerError):
+                await prog.claim_road(s, u, 100)
+            assert (await prog.claim_road(s, u, 250))["granted"] == {"hero": "forest"}
+            assert "forest" in await prog.owned_heroes(s, u.id)
+            assert await prog.road_claimable(s, u) == 4
+            assert u.coins == 200
+
+
+async def test_trophy_road_owned_hero_becomes_crystals(db):
+    async with db.sessions() as s:
+        async with s.begin():
+            u = await s.get(User, 1)
+            s.add(HeroOwnership(user_id=1, hero_id="forest", source="crystals"))
+            u.best_trophies = 260
+            c0 = u.crystals
+            assert (await prog.claim_road(s, u, 250))["granted"] == {"crystals": 120}
+            assert u.crystals == c0 + 120
+
+
+def test_trophy_road_api(client):
+    tok = login(client, 6101)
+    v = client.get("/api/trophy-road", headers=H(tok)).json()
+    assert v["claimable"] == 0 and v["items"][0] == {"trophies": 20, "reward": {"coins": 100}, "reached": False, "claimed": False}
+    assert client.get("/api/me", headers=H(tok)).json()["trophy_road_claimable"] == 0
+    r = client.post("/api/trophy-road/20/claim", headers=H(tok))
+    assert r.status_code == 400 and r.json()["detail"] == "milestone_not_reached"

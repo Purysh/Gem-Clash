@@ -26,3 +26,7 @@ export const ERR: Record<string, string> = {
   quest_not_active: "Завдання вже неактивне. Оновіть список.",
   title_not_owned: "Цей титул ще не отримано.",
 };
+Object.assign(ERR, {
+  milestone_not_reached: "Ще не вистачає трофеїв.",
+  no_such_milestone: "Такої нагороди немає.",
+});

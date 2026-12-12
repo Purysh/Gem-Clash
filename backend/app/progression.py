@@ -78,6 +78,14 @@ TITLES = {
     "collector": "Колекціонер героїв",
     "veteran": "Ветеран",  # per hero: "veteran:<hero>"
     "master": "Майстер",  # per hero: "master:<hero>"
+    # Trophy Road
+    "road_bronze": "Бронзовий боєць",
+    "road_gold": "Золотий боєць",
+    "road_platinum": "Платиновий боєць",
+    "road_diamond": "Діамантовий боєць",
+    "road_master": "Майстер арени",
+    "road_legend": "Легенда арени",
+    "road_champion": "Чемпіон арени",
 }
 
 
@@ -317,6 +325,90 @@ async def claim_achievement(s: AsyncSession, user: User, ach_id: str) -> dict:
         raise LedgerError("already_claimed")
     s.add(AchievementClaim(user_id=user.id, achievement_id=ach_id))
     return {"granted": await grant(s, user, a.reward, "achievement", f"ach:{user.id}:{ach_id}")}
+
+
+# -------------------------------------------------------------- trophy road
+# Milestones by the highest trophies ever reached. Each is claimed once, for free;
+# nothing here is for sale and nothing changes match strength (heroes are sidegrades).
+# A hero the player already owns is replaced by its crystal unlock price.
+TROPHY_ROAD: list[tuple[int, dict]] = [
+    (20, {"coins": 100}),
+    (50, {"crystals": 10}),
+    (100, {"coins": 200, "title": "road_bronze"}),
+    (175, {"coins": 250}),
+    (250, {"hero": "forest"}),
+    (300, {"crystals": 20}),
+    (400, {"coins": 400}),
+    (500, {"crystals": 30}),
+    (600, {"coins": 500, "title": "road_gold"}),
+    (700, {"hero": "cosmos"}),
+    (850, {"coins": 600}),
+    (1000, {"crystals": 50, "title": "road_platinum"}),
+    (1200, {"hero": "king"}),
+    (1350, {"coins": 900}),
+    (1500, {"crystals": 80, "title": "road_diamond"}),
+    (1800, {"coins": 1200}),
+    (2100, {"crystals": 100, "title": "road_master"}),
+    (2450, {"coins": 1600}),
+    (2800, {"crystals": 150, "title": "road_legend"}),
+    (3200, {"coins": 2000}),
+    (3600, {"crystals": 250, "title": "road_champion"}),
+]
+ROAD = dict(TROPHY_ROAD)
+
+
+def road_claim_id(trophies: int) -> str:
+    return f"road:{trophies}"
+
+
+async def road_claimed(s: AsyncSession, user_id: int) -> set[int]:
+    ids = (await s.scalars(select(AchievementClaim.achievement_id).where(
+        AchievementClaim.user_id == user_id, AchievementClaim.achievement_id.like("road:%")))).all()
+    return {int(i.split(":", 1)[1]) for i in ids}
+
+
+def road_reward_view(reward: dict) -> dict:
+    return {k: (title_name(v) if k == "title" else v) for k, v in reward.items()}
+
+
+async def trophy_road_view(s: AsyncSession, user: User) -> dict:
+    claimed = await road_claimed(s, user.id)
+    best = max(user.best_trophies, user.trophies)
+    items = [{"trophies": n, "reward": road_reward_view(r), "reached": best >= n, "claimed": n in claimed}
+             for n, r in TROPHY_ROAD]
+    return {"best": best, "trophies": user.trophies, "items": items,
+            "claimable": sum(1 for i in items if i["reached"] and not i["claimed"])}
+
+
+async def road_claimable(s: AsyncSession, user: User) -> int:
+    best = max(user.best_trophies, user.trophies)
+    claimed = await road_claimed(s, user.id)
+    return sum(1 for n, _ in TROPHY_ROAD if n <= best and n not in claimed)
+
+
+async def claim_road(s: AsyncSession, user: User, trophies: int) -> dict:
+    reward = ROAD.get(trophies)
+    if reward is None:
+        raise LedgerError("no_such_milestone")
+    if max(user.best_trophies, user.trophies) < trophies:
+        raise LedgerError("milestone_not_reached")
+    cid = road_claim_id(trophies)
+    if await s.scalar(select(AchievementClaim).where(
+            AchievementClaim.user_id == user.id, AchievementClaim.achievement_id == cid)):
+        raise LedgerError("already_claimed")
+    s.add(AchievementClaim(user_id=user.id, achievement_id=cid))
+    reward = dict(reward)
+    out: dict = {}
+    hero = reward.pop("hero", None)
+    if hero:
+        owned = await owned_heroes(s, user.id)
+        if hero in owned:
+            reward["crystals"] = reward.get("crystals", 0) + HERO_UNLOCKS[hero]["crystals"]
+        else:
+            s.add(HeroOwnership(user_id=user.id, hero_id=hero, source="trophy_road"))
+            out["hero"] = hero
+    out.update(await grant(s, user, reward, "trophy_road", f"road:{user.id}:{trophies}"))
+    return {"granted": out}
 
 
 async def progress_view(s: AsyncSession, user: User, now: Optional[datetime] = None) -> dict:
