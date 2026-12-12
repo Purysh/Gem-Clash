@@ -33,6 +33,9 @@ type PieceView = Phaser.GameObjects.Container & {
   jel?: Jelly; // squash-and-stretch factors, tweened (survives reconcile)
   hopAt?: number; // start of a "wave" hop, in scene clock ms
   turnAt?: number; // start of an idle pseudo-3D turn, in scene clock ms
+  lift?: number; // px the fruit floats up while selected
+  leaf?: Phaser.GameObjects.Image; // separate leaf / crown layer that flutters on its own
+  leafOff?: [number, number]; // leaf pivot relative to the body origin, in texture px
   kind?: "fruit" | "lance" | "vortex" | "core";
   oy?: number; // rest y of the fruit image inside the cell
   baseRot?: number; // a vertical Lance is the horizontal one turned 90 degrees
@@ -56,6 +59,8 @@ const IDLE = [
 const FRUIT_K = 1.24;
 const BODY_OY = 0.32 * TEX * 0.92 * FRUIT_K; // fruit is anchored near its bottom so squashes stay planted
 /** Flesh colour of the chunks that fly out of each fruit, and seed colour (-1: none). */
+/** Where each leaf / crown layer is attached to its fruit (fraction of the sprite): it flutters around this point. */
+const LEAF_PIVOT: Record<number, [number, number]> = { 0: [0.43, 0.25], 1: [0.5, 0.34], 4: [0.484, 0.152] };
 const FLESH = [0xfff0c4, 0xfff0a0, 0xfff3c8, 0xff3550, 0xffb048];
 const SEEDS = [0x4a2a12, -1, -1, 0x161010, -1];
 const HALF_FLY = [38, 30, 40, 54, 36];
@@ -71,6 +76,7 @@ export class BoardScene extends Phaser.Scene {
   private queue: Promise<void> = Promise.resolve();
   private selected: Cell | null = null;
   private selectRing!: Phaser.GameObjects.Image;
+  private selShadow!: Phaser.GameObjects.Image;
   private dragStart: { cell: Cell; x: number; y: number } | null = null;
   private busy = 0;
   private spinners = new Set<Phaser.GameObjects.Image>();
@@ -126,8 +132,9 @@ export class BoardScene extends Phaser.Scene {
     warmSounds();
     this.drawSlab();
     this.heatGlow = this.add.graphics().setDepth(1).setAlpha(0);
-    this.selectRing = this.add.image(0, 0, "select").setVisible(false).setDepth(5);
-    this.tweens.add({ targets: this.selectRing, scale: 1.07, alpha: 0.75, yoyo: true, repeat: -1, duration: 380 });
+    this.selectRing = this.add.image(0, 0, "select").setVisible(false).setDepth(1).setBlendMode("ADD").setScale(1.25);
+    this.tweens.add({ targets: this.selectRing, scale: 1.4, alpha: 0.7, yoyo: true, repeat: -1, duration: 520, ease: "Sine.easeInOut" });
+    this.selShadow = this.add.image(0, 0, "selshadow").setVisible(false).setDepth(1);
     this.makeEmitters();
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
@@ -229,9 +236,19 @@ export class BoardScene extends Phaser.Scene {
             rot += 0.06 * Math.sin(2 * Math.PI * k);
           }
         }
-        b.setScale(base * j.sx * (1 - br * 0.6) * turn, base * j.sy * (1 + br));
+        y -= v.lift ?? 0;
+        const sx = base * j.sx * (1 - br * 0.6) * turn, sy = base * j.sy * (1 + br);
+        b.setScale(sx, sy);
         b.rotation = rot;
         b.y = y;
+        if (v.leaf && v.leafOff) {
+          // the leaf rides on the body and flutters around its own stalk (faster when the fruit is picked)
+          const [ox, oy] = v.leafOff, cr = Math.cos(rot), sr = Math.sin(rot);
+          const lx = ox * sx, ly = oy * sy;
+          v.leaf.setPosition(b.x + lx * cr - ly * sr, y + lx * sr + ly * cr).setScale(sx, sy);
+          const amp = v.fi === 1 ? 0.06 : 0.13;
+          v.leaf.rotation = rot + amp * Math.sin(t * (ex ? 9 : v.fi === 1 ? 2.6 : 3.4) + ph * 2) + (v.fi === 1 ? 0 : 0.04);
+        }
         if (v.glaze) v.glaze.setScale(b.scaleX, b.scaleY).setRotation(rot).setY(y).setAlpha(0.38 + 0.15 * Math.sin(t * 2.5 + ph));
       }
   }
@@ -355,14 +372,11 @@ export class BoardScene extends Phaser.Scene {
     gen("beam", 64, 32);
     g.fillStyle(0xffffff, 0.8).fillTriangle(0, 40, 10, 40, 30, 0).fillTriangle(10, 40, 30, 0, 40, 0);
     gen("glint", 40);
-    // Selection frame: copper corners
-    g.lineStyle(4, 0xffd9a8, 1).strokeRoundedRect(6, 6, CELL - 12, CELL - 12, 20);
-    g.lineStyle(7, COPPER, 1);
-    for (const [x, y, dx, dy] of [[4, 4, 1, 1], [CELL - 4, 4, -1, 1], [4, CELL - 4, 1, -1], [CELL - 4, CELL - 4, -1, -1]]) {
-      g.lineBetween(x, y, x + 22 * dx, y);
-      g.lineBetween(x, y, x, y + 22 * dy);
-    }
+    // Selection: a soft warm halo behind the fruit and a shadow under it (the fruit itself floats up)
+    for (let k = 14; k > 0; k--) g.fillStyle(0xfff1b8, 0.05).fillCircle(CELL / 2, CELL / 2, k * 3.4);
     gen("select", CELL);
+    for (let k = 8; k > 0; k--) g.fillStyle(0x000000, 0.07).fillEllipse(40, 12, k * 9, k * 2.6);
+    gen("selshadow", 80, 24);
     g.destroy();
   }
 
@@ -485,6 +499,7 @@ export class BoardScene extends Phaser.Scene {
     v.orbit = undefined;
     v.ph ??= Math.random() * Math.PI * 2;
     v.jel ??= { sx: 1, sy: 1 };
+    v.lift ??= 0;
     if (sp === "prism") {
       // the Core: a beating golden fruit stone with five juice drops in orbit
       const rays = this.add.image(0, 0, "rays").setScale(0.78).setAlpha(0.5).setBlendMode("ADD");
@@ -505,7 +520,8 @@ export class BoardScene extends Phaser.Scene {
       const rocket = lance && this.textures.exists(`rocket_${color}_3d`);
       const bomb3 = vortex && this.textures.exists(`bomb3_${color}_3d`);
       const bombArt = vortex && (bomb3 || this.textures.exists(`vortex_${color}_3d`));
-      const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : `gem_${color}`);
+      const layered = !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
+      const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : layered ? `body_${color}` : `gem_${color}`);
       const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
       v.fi = color;
@@ -527,6 +543,15 @@ export class BoardScene extends Phaser.Scene {
       }
       body.y = v.oy;
       v.add(body);
+      v.leaf = undefined;
+      if (layered) {
+        const [px, py] = LEAF_PIVOT[color] ?? [0.5, 0.3];
+        const [lk] = this.fruitTex(`leaf_${color}`);
+        const w = body.width, h = body.height;
+        v.leaf = this.add.image(0, v.oy, lk).setOrigin(px, py);
+        v.leafOff = [(px - 0.5) * w, (py - 0.82) * h];
+        v.add(v.leaf);
+      }
       if (rocket) {
         // the nozzle flame flickers; the rocket strains along its axis
         const k = (TEX * 1.22) / 2;
@@ -639,10 +664,11 @@ export class BoardScene extends Phaser.Scene {
   private clearSelection() {
     if (this.selected) {
       const v = this.views[this.selected[0]]?.[this.selected[1]];
-      if (v) this.tweens.add({ targets: v, scale: 1, duration: 100 });
+      if (v) this.tweens.add({ targets: v, scale: 1, lift: 0, duration: 140, ease: "Quad.easeOut" });
     }
     this.selected = null;
     this.selectRing?.setVisible(false);
+    this.selShadow?.setVisible(false);
   }
 
   private onDown(p: Phaser.Input.Pointer) {
@@ -662,8 +688,12 @@ export class BoardScene extends Phaser.Scene {
     this.selected = cell;
     const { x, y } = this.pos(cell[0], cell[1]);
     this.selectRing.setPosition(x, y).setVisible(true);
+    this.selShadow.setPosition(x, y + CELL * 0.36).setVisible(true);
     const v = this.views[cell[0]][cell[1]];
-    if (v) this.tweens.add({ targets: v, scale: 1.12, duration: 120, ease: "Back.easeOut" });
+    if (v) {
+      v.lift ??= 0;
+      this.tweens.add({ targets: v, scale: 1.1, lift: 12, duration: 160, ease: "Back.easeOut" });
+    }
     this.dragStart = { cell, x: p.x, y: p.y };
     sfx.select();
     haptic("tap");
@@ -1277,11 +1307,9 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private glint(v: PieceView) {
-    const gl = this.add.image(v.x - 30, v.y - 30, "glint").setDepth(3).setBlendMode("ADD").setAlpha(0);
-    this.tweens.add({
-      targets: gl, x: v.x + 30, y: v.y + 30, alpha: { from: 0.8, to: 0 }, duration: 420, ease: "Sine.easeInOut",
-      onComplete: () => gl.destroy(),
-    });
+    if (v.kind !== "fruit") return;
+    const st = this.add.image(v.x - 16 + Math.random() * 8, v.y - 18 + Math.random() * 8, "flare").setDepth(7).setBlendMode("ADD").setScale(0).setAngle(Math.random() * 40);
+    this.tweens.add({ targets: st, scale: 1.25, angle: st.angle + 90, duration: 260, yoyo: true, ease: "Sine.easeInOut", onComplete: () => st.destroy() });
   }
 
   /** Tempering round: the forge heats up. */

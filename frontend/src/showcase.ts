@@ -8,6 +8,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const scene = new BoardScene();
+Object.assign(window, { __maScene: scene });
 scene.onReady = async () => {
   scene.interactive = false;
   const list: Scene[] = await (await fetch("/showcase.json")).json();
