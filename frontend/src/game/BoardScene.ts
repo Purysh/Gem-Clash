@@ -502,7 +502,7 @@ export class BoardScene extends Phaser.Scene {
       if (lance) {
         const l = this.add.image(0, 0, "lance").setScale(0.86).setBlendMode("ADD").setAlpha(has3d ? 0.28 : 1);
         if (sp === "rv") l.setAngle(90);
-        this.pulsers.add(l);
+        if (!has3d) this.pulsers.add(l); // over the 3D skewer the glow stays faint and still
         v.add(l);
       } else if (vortex) {
         const vx = this.add.image(0, 0, "vortex").setScale(has3d ? 0.95 : 0.8).setAlpha(has3d ? 0.5 : 1).setBlendMode(has3d ? "ADD" : "NORMAL");
