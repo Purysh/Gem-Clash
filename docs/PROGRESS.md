@@ -45,3 +45,9 @@
 Бекенд: 93 тести (API- і PvP-тести також на PostgreSQL 16). Міграція `pvp rating and match fields` перевірена upgrade/downgrade.
 
 **Обмеження:** черга і живі матчі — в одному процесі API (масштабування — етап 8); мультиакаунти ще не виявляються; посилання на дуель у Telegram потребує `VITE_BOT_USERNAME` (без нього — код і копіювання).
+
+## 2026-12-12 — продакшн-розгортання (підготовка)
+Додано `deploy/`: `docker-compose.prod.yml` (Postgres, Redis, backend, bot, frontend, Caddy з автоматичним HTTPS),
+`setup-server.sh` (Docker, swap, ufw, deploy key, генерація `.env` з секретами лише на сервері), `update.sh`,
+`telegram-setup.sh` (команди, кнопка меню Mini App, описи через Bot API), `.dockerignore`, build-args для фронтенду.
+Ще не запущено на реальному сервері.
