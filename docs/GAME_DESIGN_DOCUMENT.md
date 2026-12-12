@@ -1,4 +1,4 @@
-# MATCH ARENA — Game Design Document
+# GEM CLASH — Game Design Document
 
 Версія: 0.2 (етап 2, перший ігровий цикл). Правила: `rules 1.0.0`, рушій: `engine 1.0.0`.
 

@@ -21,7 +21,7 @@ from .db import Database, HeroOwnership, MatchRecord, User, utcnow
 from .economy import NEWBIE_TROPHY_FLOOR, REWARDS
 from .ledger import apply_delta
 
-log = logging.getLogger("match_arena.matches")
+log = logging.getLogger("gem_clash.matches")
 
 Sender = Callable[[dict], Awaitable[None]]
 

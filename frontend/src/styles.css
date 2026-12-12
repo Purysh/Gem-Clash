@@ -1,4 +1,4 @@
-/* MATCH ARENA design system — see docs/UI_UX_SPECIFICATION.md */
+/* GEM CLASH design system — see docs/UI_UX_SPECIFICATION.md */
 :root {
   --bg-0: #140d2b;
   --bg-1: #1f1542;
@@ -32,7 +32,7 @@ button:disabled { cursor: default; opacity: .45; }
 .row { display: flex; gap: 10px; justify-content: center; }
 
 .logo { font-weight: 900; font-size: 40px; letter-spacing: 2px; font-style: italic; text-shadow: 0 4px 0 #0006; }
-.logo span { display: block; font-size: .6em; letter-spacing: 10px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo span { display: block; font-size: .6em; letter-spacing: 12px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo.small { font-size: 24px; text-align: center; }
 .spinner { width: 42px; height: 42px; border-radius: 50%; border: 4px solid #ffffff22; border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

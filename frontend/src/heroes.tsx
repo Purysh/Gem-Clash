@@ -1,4 +1,4 @@
-// Original hero emblems (simple vector art made for MATCH ARENA).
+// Original hero emblems (simple vector art made for GEM CLASH).
 import type { JSX } from "react";
 
 export const HERO_THEME: Record<string, { color: string; glow: string; title: string }> = {

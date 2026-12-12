@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     env: str = "development"  # development | test | staging | production
     bot_token: str = ""
-    database_url: str = "sqlite+aiosqlite:///./match_arena.db"
+    database_url: str = "sqlite+aiosqlite:///./gem_clash.db"
     redis_url: str = ""
     session_secret: str = "change-me-in-env"
     session_ttl_seconds: int = 1800

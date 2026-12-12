@@ -1,4 +1,4 @@
-"""MATCH ARENA Telegram bot (aiogram 3).
+"""GEM CLASH Telegram bot (aiogram 3).
 
 Stage 2 scope: /start (opens the Mini App, keeps deep-link payload), /help,
 /support, /paysupport, /terms. Payments (Telegram Stars) arrive in stage 5.
@@ -18,7 +18,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, W
 router = Router()
 
 TERMS = (
-    "Правила MATCH ARENA (коротко):\n"
+    "Правила GEM CLASH (коротко):\n"
     "• Гра безкоштовна; цифрові товари продаються лише за Telegram Stars.\n"
     "• Ігрові ресурси не можна вивести, обміняти на гроші чи передати іншим гравцям.\n"
     "• Ставки, азартні механіки та платні випадкові скрині відсутні.\n"
@@ -39,14 +39,14 @@ def webapp_url(payload: str | None = None) -> str:
 
 def play_keyboard(payload: str | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Грати в MATCH ARENA", web_app=WebAppInfo(url=webapp_url(payload)))
+        InlineKeyboardButton(text="Грати в GEM CLASH", web_app=WebAppInfo(url=webapp_url(payload)))
     ]])
 
 
 @router.message(CommandStart())
 async def start(message: Message, command: CommandObject) -> None:
     await message.answer(
-        "Ласкаво просимо на MATCH ARENA! Дуелі три-в-ряд на спільному полі. Натисніть кнопку, щоб почати.",
+        "Ласкаво просимо на GEM CLASH! Дуелі три-в-ряд на спільному полі. Натисніть кнопку, щоб почати.",
         reply_markup=play_keyboard(command.args),
     )
 

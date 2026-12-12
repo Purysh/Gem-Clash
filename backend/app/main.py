@@ -20,7 +20,7 @@ from .ledger import apply_delta
 from .matches import MatchService
 from .security import AuthError, ReplayGuard, TokenBucket, issue_token, read_token, validate_init_data
 
-log = logging.getLogger("match_arena")
+log = logging.getLogger("gem_clash")
 
 
 class TelegramAuth(BaseModel):
@@ -52,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await service.stop()
         await db.dispose()
 
-    app = FastAPI(title="MATCH ARENA API", version=ENGINE_VERSION, lifespan=lifespan)
+    app = FastAPI(title="GEM CLASH API", version=ENGINE_VERSION, lifespan=lifespan)
     app.state.settings, app.state.db, app.state.service = settings, db, service
     app.add_middleware(
         CORSMiddleware,
