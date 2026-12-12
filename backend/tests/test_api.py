@@ -198,3 +198,15 @@ def test_ws_rate_limit_and_size(client):
             m = ws.receive_json()
             codes.add(m.get("code") or m["t"])
         assert "rate_limited" in codes
+
+
+def test_training_against_named_boss(client):
+    tok = login(client)
+    with client.websocket_connect("/ws") as ws:
+        auth(ws, tok)
+        ws.send_json({"t": "training.start", "hero": "volt", "difficulty": "easy", "boss": "nobody", "req": 1})
+        assert recv_until(ws, lambda m: m["t"] == "error")["code"] == "bad_boss"
+        ws.send_json({"t": "training.start", "hero": "volt", "difficulty": "easy", "boss": "panda", "req": 2})
+        st = recv_until(ws, lambda m: m["t"] == "match.state")
+        bot = st["players"][1 - st["you"]]
+        assert bot["is_bot"] is True and bot["name"] == "Панда Жарко" and bot["hero"] == "inferno"

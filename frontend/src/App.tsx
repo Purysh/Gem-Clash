@@ -8,6 +8,7 @@ import { Home, type PlayMode } from "./screens/Home";
 import { MatchScreen } from "./screens/Match";
 import { Searching } from "./screens/Searching";
 import { Tutorial } from "./screens/Tutorial";
+import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
 import { startParam } from "./telegram";
 
@@ -103,13 +104,13 @@ export function App() {
     };
   }, []);
 
-  const play = (mode: PlayMode, hero: string, difficulty: string) => {
+  const play = (mode: PlayMode, hero: string, difficulty: string, boss?: string) => {
     const sock = sockRef.current;
     if (!sock) return;
     setLobbyError(null);
     if (mode === "training") {
       setLastStart({ hero, difficulty });
-      sock.send({ t: "training.start", hero, difficulty });
+      sock.send(boss ? { t: "training.start", hero, difficulty, boss } : { t: "training.start", hero, difficulty });
     } else {
       if (sock.send({ t: "queue.join", mode, hero })) setQueue({ mode, since: Date.now() });
     }
@@ -135,7 +136,18 @@ export function App() {
   return (
     <>
       {net !== "online" && <div className="net-banner">Відновлюємо з'єднання…</div>}
-      {screen.name === "tutorial" && (
+      {screen.name === "tutorial" && !me.tutorial_done && (
+        <Onboarding
+          heroes={heroes}
+          onDone={async (hero, fightBoss) => {
+            await api.prefs({ tutorial_done: true, selected_hero: hero }).catch(() => undefined);
+            await refreshMe();
+            setScreen({ name: "home" });
+            if (fightBoss) play("training", hero, "easy", "panda");
+          }}
+        />
+      )}
+      {screen.name === "tutorial" && me.tutorial_done && (
         <Tutorial
           heroes={heroes}
           first={!me.tutorial_done}

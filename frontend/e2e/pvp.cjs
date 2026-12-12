@@ -14,7 +14,7 @@ async function player(browser, uid, errors) {
   page.on("console", (m) => m.type() === "error" && !/telegram\.org|ERR_|net::/.test(m.text()) && errors.push(`${uid}: ${m.text()}`));
   await page.route(/telegram\.org/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   await page.goto(`${base}/?dev_user=${uid}`);
-  await page.getByText("Привіт! Це GEM CLASH").waitFor();
+  await page.locator(".ob-stage").waitFor({ timeout: 8000 });
   await page.getByRole("button", { name: "Пропустити" }).click();
   await page.getByRole("button", { name: /БІЙ!/ }).waitFor();
   return page;

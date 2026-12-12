@@ -9,6 +9,7 @@ import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { SpecialsHelp } from "./SpecialsHelp";
 import { RewardChips } from "./RewardChips";
+import { BOSSES } from "./bosses";
 
 const ERR_TEXT: Record<string, string> = {
   invalid_move: "Такий хід не створює збігу",
@@ -207,7 +208,10 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const remaining = Math.min(view.state.turn_seconds, Math.max(0, Math.ceil((view.deadline_ms - (now + offset.current)) / 1000)));
   const myTurn = view.state.turn_player === me && !view.state.finished;
   const meP = shown.players[me];
-  const opP = shown.players[1 - me];
+  const opRaw = shown.players[1 - me];
+  // a named boss of the journey shows its face instead of the robot
+  const boss = opRaw.is_bot ? BOSSES.find((b) => b.name === opRaw.name) : undefined;
+  const opP: PlayerView = boss ? { ...opRaw, avatar: boss.face, is_bot: false } : opRaw;
   const abilityReady =
     myTurn && !view.state.ability_used && view.players[me].energy >= view.state.ability_cost;
   const heroInfo = (id: string) => heroes.find((h) => h.id === id);

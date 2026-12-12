@@ -405,7 +405,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         async with db.sessions() as s:
                             u = await s.get(User, user.id)
                         lm = await service.start_training(u, str(msg.get("hero", u.selected_hero)),
-                                                          str(msg.get("difficulty", "normal")))
+                                                          str(msg.get("difficulty", "normal")),
+                                                          str(msg["boss"]) if msg.get("boss") else None)
                         await send(service.snapshot_for(user.id, lm.id))
                     elif t == "match.resync":
                         await send(service.snapshot_for(user.id, str(msg.get("match_id", ""))))

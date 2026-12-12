@@ -1,4 +1,4 @@
-// E2E: first launch -> tutorial -> home -> training match vs bot (real pointer input) -> result -> rematch -> forfeit.
+// E2E: first launch -> onboarding (skipped) -> home -> training -> training match vs bot (real pointer input) -> result -> rematch -> forfeit.
 // Usage: NODE_PATH=$(npm root -g) node e2e/play.cjs http://localhost:5173 /tmp/shots
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -15,15 +15,14 @@ fs.mkdirSync(out, { recursive: true });
   await page.route(/telegram\.org/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
   const uid = 900000 + Math.floor(Math.random() * 99999);
   await page.goto(`${base}/?dev_user=${uid}`);
-  await page.getByText("Привіт! Це GEM CLASH").waitFor();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}/01_tutorial.png` });
-  await page.getByRole("button", { name: "Далі" }).click();
-  await page.getByRole("radio", { name: /Ланцюгова/ }).click();
-  await page.screenshot({ path: `${out}/02_tutorial_pick.png` });
-  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Далі" }).click();
-  await page.screenshot({ path: `${out}/03_tutorial_power.png` });
-  await page.getByRole("button", { name: "Перший бій!" }).click(); // first launch goes straight into an easy bot match
+  // first launch: the festival show starts; skipping it goes straight to the first boss
+  await page.locator(".ob-stage").waitFor({ timeout: 8000 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${out}/01_onboarding_stage.png` });
+  await page.getByRole("button", { name: "Пропустити" }).click();
+  await page.getByRole("button", { name: "Тренування" }).click();
+  await page.getByRole("radio", { name: "Легкий" }).click().catch(() => undefined);
+  await page.getByRole("button", { name: "Почати тренування" }).click();
   await page.locator(".vs-intro").waitFor();
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${out}/04_vs.png` });

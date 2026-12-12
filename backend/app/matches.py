@@ -36,6 +36,8 @@ log = logging.getLogger("gem_clash.matches")
 Sender = Callable[[dict], Awaitable[None]]
 
 DIFF_NAMES = {"easy": "Легкий", "normal": "Звичайний", "hard": "Складний"}
+# Named training bosses of the journey: id -> (shown name, the bot's skill). Same bot, a face and a name.
+TRAINING_BOSSES = {"panda": ("Панда Жарко", "inferno")}
 
 # Animation allowance added to the turn deadline after every resolved action, so
 # slow phones are not punished for watching cascades.
@@ -283,16 +285,22 @@ class MatchService:
                 self.mm.leave(uid)
         return lm
 
-    async def start_training(self, user: User, hero: str, difficulty: str) -> LiveMatch:
+    async def start_training(self, user: User, hero: str, difficulty: str, boss: str | None = None) -> LiveMatch:
         existing = self.active_match_for(user.id)
         if existing:
             return existing
         if difficulty not in DIFFICULTIES:
             raise CommandError("bad_difficulty")
+        if boss is not None and boss not in TRAINING_BOSSES:
+            raise CommandError("bad_boss")
         await self._check_hero(user.id, hero)
-        bot_hero = sorted(HEROES)[secrets.randbelow(len(HEROES))]
+        if boss is not None:
+            bot_name, bot_hero = TRAINING_BOSSES[boss]
+        else:
+            bot_name = f"Бот · {DIFF_NAMES[difficulty]}"
+            bot_hero = sorted(HEROES)[secrets.randbelow(len(HEROES))]
         return await self._create("training", [user.id, None],
-                                  [user.first_name or "Гравець", f"Бот · {DIFF_NAMES[difficulty]}"],
+                                  [user.first_name or "Гравець", bot_name],
                                   [hero, bot_hero], bot_difficulty=difficulty)
 
     async def _start_pvp(self, tickets: list[Ticket], mode: str) -> LiveMatch:
