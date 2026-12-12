@@ -225,14 +225,16 @@ export class BoardScene extends Phaser.Scene {
           br = P.br * Math.sin(t * P.brF * 2 + ph);
           y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
         }
-        let turn = 1;
+        let turn = 1, yaw = 0;
         if (v.turnAt !== undefined) {
-          const k = (this.clock - v.turnAt) / 760;
+          // "look around": the fruit turns a little to one side and back, never edge-on (a full spin showed it is a flat picture);
+          // the stem / leaf shift across the body and the highlight slides, which reads as a round fruit turning
+          const k = (this.clock - v.turnAt) / 1100;
           if (k >= 1) v.turnAt = undefined;
           else if (k > 0) {
-            turn = Math.cos(2 * Math.PI * k); // full turn: face, edge, back, edge, face
-            turn = Math.sign(turn) * Math.max(0.08, Math.abs(turn));
-            y -= 7 * Math.sin(Math.PI * k);
+            yaw = 0.55 * Math.sin(2 * Math.PI * k) * Math.exp(-1.2 * k) * ((v.ph ?? 0) > Math.PI ? 1 : -1);
+            turn = Math.cos(yaw);
+            y -= 5 * Math.sin(Math.PI * k);
           }
         }
         if (v.hopAt !== undefined) {
@@ -255,7 +257,7 @@ export class BoardScene extends Phaser.Scene {
           // a slow per-fruit drift keeps the board shimmering, a picked fruit rolls under the light
           let az = 225 - (rot * 180) / Math.PI + 14 * Math.sin(t * 0.7 + ph * 1.7);
           if (ex) az += 40 * Math.sin(t * 2.2);
-          if (v.turnAt !== undefined) az += 360 * Math.min(1, Math.max(0, (this.clock - v.turnAt) / 760));
+          az -= (yaw * 180) / Math.PI * 1.6;
           const f = ((Math.round(az / 15) % 24) + 24) % 24;
           const a = Math.min(0.6, 0.22 + (v.lift ?? 0) * 0.02 + Math.max(0, (v.oy ?? 0) - y) * 0.012);
           for (const o of [v.lit, v.shd]) {
@@ -267,7 +269,7 @@ export class BoardScene extends Phaser.Scene {
         if (v.leaf && v.leafOff) {
           // the leaf rides on the body and flutters around its own stalk (faster when the fruit is picked)
           const [ox, oy] = v.leafOff, cr = Math.cos(rot), sr = Math.sin(rot);
-          const lx = ox * sx, ly = oy * sy;
+          const lx = ox * sx + Math.sin(yaw) * Math.abs(base) * TEX * 0.32, ly = oy * sy;
           v.leaf.setPosition(b.x + lx * cr - ly * sr, y + lx * sr + ly * cr).setScale(sx, sy);
           const amp = v.fi === 1 ? 0.06 : 0.13;
           v.leaf.rotation = rot + amp * Math.sin(t * (ex ? 9 : v.fi === 1 ? 2.6 : 3.4) + ph * 2) + (v.fi === 1 ? 0 : 0.04);
