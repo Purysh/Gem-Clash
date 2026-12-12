@@ -29,3 +29,9 @@
 
 ## 2026-12-12 — назва
 Робочу назву змінено з MATCH ARENA на **GEM CLASH** (репозиторій Purysh/Gem-Clash).
+
+## 2026-12-12 — продакшн-розгортання (підготовка)
+Додано `deploy/`: `docker-compose.prod.yml` (Postgres, Redis, backend, bot, frontend, Caddy з автоматичним HTTPS),
+`setup-server.sh` (Docker, swap, ufw, deploy key, генерація `.env` з секретами лише на сервері), `update.sh`,
+`telegram-setup.sh` (команди, кнопка меню Mini App, описи через Bot API), `.dockerignore`, build-args для фронтенду.
+Ще не запущено на реальному сервері.

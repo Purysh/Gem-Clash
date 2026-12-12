@@ -1,0 +1,55 @@
+# Production stack for one server (e.g. a DigitalOcean droplet).
+# Run from the repo root:  docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
+# Only Caddy is exposed (80/443, automatic Let's Encrypt HTTPS). Postgres/Redis stay on the internal network.
+name: gemclash
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"], interval: 5s, retries: 20 }
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+  backend:
+    build: { context: .., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    env_file: ../.env
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+  bot:
+    build: { context: .., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    command: ["python", "-m", "bot.main"]
+    env_file: ../.env
+    depends_on: [backend]
+  frontend:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_BOT_USERNAME: ${BOT_USERNAME:-}
+        VITE_APP_NAME: ${APP_SHORT_NAME:-}
+    restart: unless-stopped
+    depends_on: [backend]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [frontend]
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  caddyconfig:
