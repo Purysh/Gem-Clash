@@ -16,7 +16,13 @@ scene.onReady = async () => {
   $("t").textContent = "Фрукти";
   $("s").textContent = "Яблуко, ананас, банан, кавун, слива";
   scene.setBoard(picked[0].board);
-  await wait(3200);
+  // intro: fruit turn round one after another so the idle life is easy to see
+  const views = (scene as unknown as { views: ({ turnAt?: number } | null)[][]; clock: number });
+  for (let k = 0; k < 10; k++) {
+    const v = views.views[Math.floor(Math.random() * 7)]?.[Math.floor(Math.random() * 7)];
+    if (v) v.turnAt = views.clock;
+    await wait(450);
+  }
   for (const [k, sc] of picked.entries()) {
     $("t").textContent = sc.title;
     $("s").textContent = sc.sub;

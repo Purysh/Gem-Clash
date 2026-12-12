@@ -32,6 +32,7 @@ type PieceView = Phaser.GameObjects.Container & {
   ph?: number; // idle phase, so the board never moves in lockstep
   jel?: Jelly; // squash-and-stretch factors, tweened (survives reconcile)
   hopAt?: number; // start of a "wave" hop, in scene clock ms
+  turnAt?: number; // start of an idle pseudo-3D turn, in scene clock ms
   kind?: "fruit" | "lance" | "vortex" | "core";
   oy?: number; // rest y of the fruit image inside the cell
   baseRot?: number; // a vertical Lance is the horizontal one turned 90 degrees
@@ -171,7 +172,9 @@ export class BoardScene extends Phaser.Scene {
       this.glintTimer = 900 + Math.random() * 900;
       const r = Math.floor(Math.random() * this.n), c = Math.floor(Math.random() * this.n);
       const v = this.views[r]?.[c];
-      if (v) this.glint(v);
+      // now and then a fruit turns round in place (a pseudo-3D spin) instead of just catching the light
+      if (v && v.kind === "fruit" && this.full && Math.random() < 0.4) v.turnAt = this.clock;
+      else if (v) this.glint(v);
     }
   }
 
@@ -206,6 +209,16 @@ export class BoardScene extends Phaser.Scene {
           br = P.br * Math.sin(t * P.brF * 2 + ph);
           y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
         }
+        let turn = 1;
+        if (v.turnAt !== undefined) {
+          const k = (this.clock - v.turnAt) / 760;
+          if (k >= 1) v.turnAt = undefined;
+          else if (k > 0) {
+            turn = Math.cos(2 * Math.PI * k); // full turn: face, edge, back, edge, face
+            turn = Math.sign(turn) * Math.max(0.08, Math.abs(turn));
+            y -= 7 * Math.sin(Math.PI * k);
+          }
+        }
         if (v.hopAt !== undefined) {
           const k = (this.clock - v.hopAt) / 420;
           if (k >= 1) v.hopAt = undefined;
@@ -216,7 +229,7 @@ export class BoardScene extends Phaser.Scene {
             rot += 0.06 * Math.sin(2 * Math.PI * k);
           }
         }
-        b.setScale(base * j.sx * (1 - br * 0.6), base * j.sy * (1 + br));
+        b.setScale(base * j.sx * (1 - br * 0.6) * turn, base * j.sy * (1 + br));
         b.rotation = rot;
         b.y = y;
         if (v.glaze) v.glaze.setScale(b.scaleX, b.scaleY).setRotation(rot).setY(y).setAlpha(0.38 + 0.15 * Math.sin(t * 2.5 + ph));
@@ -821,6 +834,16 @@ export class BoardScene extends Phaser.Scene {
         ?? step.created.find(([cr, cc, cp]) => cp[0] === p[0] && Math.abs(cr - r) + Math.abs(cc - c) <= 3);
       return t ? this.pos(t[0], t[1]) : null;
     };
+    // how the blade meets each fruit: along its row, down its column, or blasted into quarters
+    const gone = new Set(step.cleared.map(([r, c]) => `${r},${c}`));
+    const blast = step.triggered.length > 0 || step.kind === "combo" || step.kind === "prism";
+    const cutOf = (r: number, c: number, p: PieceJ): "v" | "h" | "x" => {
+      if (blast) return "x";
+      const same = (rr: number, cc: number) => gone.has(`${rr},${cc}`) && step.cleared.some(([a, b, q]) => a === rr && b === cc && q[0] === p[0]);
+      const row = same(r, c - 1) || same(r, c + 1), col = same(r - 1, c) || same(r + 1, c);
+      if (row && col) return "x";
+      return row ? "h" : "v";
+    };
     step.cleared.forEach(([r, c, p], k) => {
       const v = this.views[r][c];
       this.views[r][c] = null;
@@ -836,7 +859,7 @@ export class BoardScene extends Phaser.Scene {
         this.shards[fruit]?.explode(3, x, y);
       } else if (v && fruit >= 0) {
         v.setVisible(false);
-        this.sliceFruit(fruit, x, y, k * 14);
+        this.sliceFruit(fruit, x, y, k * 14, cutOf(r, c, p));
         this.fruitBurst(fruit, x, y, k * 14, step.cleared.length);
       } else if (v) {
         this.tweens.add({ targets: v, scale: 0, alpha: 0, duration: 200, ease: "Back.easeIn" });
@@ -978,23 +1001,53 @@ export class BoardScene extends Phaser.Scene {
     await Promise.all(tasks);
   }
 
-  /** Fruit is cut in two: halves fly apart and drop, juice splats on the board. */
-  private sliceFruit(i: number, x: number, y: number, delay: number) {
-    const ang = (Math.random() - 0.5) * 1.1;
-    const halves = [this.fruitTex(`half_l_${i}`), this.fruitTex(`half_r_${i}`)].map(([key, s]) =>
-      this.add.image(x, y, key).setScale(0.92 * s * FRUIT_K),
-    );
-    halves.forEach((hv, k) => {
-      const dir = k ? 1 : -1;
-      hv.setDepth(6).setRotation(ang);
-      const dx = Math.cos(ang) * dir * (this.full ? HALF_FLY[i] : 24);
-      const dy = Math.sin(ang) * dir * 20;
-      this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
-      this.tweens.add({
-        targets: hv, y: y + dy + 70, angle: hv.angle + dir * (this.full ? 55 : 30), alpha: { from: 1, to: 0 },
-        duration: 520, delay, ease: "Back.easeIn", onComplete: () => hv.destroy(),
+  /**
+   * Fruit is cut by the blade, following the match: a column match cuts it top-to-bottom (halves fly sideways),
+   * a row match cuts it across (the top half pops up and spins, the bottom drops), sometimes a slanted cut,
+   * and blasts from specials chop it into four quarters that scatter. Juice splats on the board.
+   */
+  private sliceFruit(i: number, x: number, y: number, delay: number, mode: "v" | "h" | "x" = "v") {
+    const sc = 0.92 * FRUIT_K;
+    const img = (key: string) => {
+      const [k, s] = this.fruitTex(this.textures.exists(key) || this.textures.exists(`${key}_3d`) ? key : `half_l_${i}`);
+      return this.add.image(x, y, k).setScale(sc * s).setDepth(6);
+    };
+    const fly = this.full ? 1 : 0.55;
+    if (mode === "x") {
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy], k) => {
+        const q = img(`q${k}_${i}`);
+        const sp = (30 + Math.random() * 22) * fly;
+        this.tweens.add({ targets: q, x: x + dx * sp, duration: 560, delay, ease: "Cubic.easeOut" });
+        this.tweens.add({ targets: q, y: y + dy * sp * 0.8 - 16, duration: 200, delay, ease: "Quad.easeOut",
+          onComplete: () => this.tweens.add({ targets: q, y: y + 80, duration: 360, ease: "Quad.easeIn" }) });
+        this.tweens.add({ targets: q, angle: dx * (120 + Math.random() * 160), alpha: { from: 1, to: 0 }, scale: q.scale * 0.8, duration: 560, delay, ease: "Sine.easeIn", onComplete: () => q.destroy() });
       });
-    });
+    } else if (mode === "h") {
+      const top = img(`half_t_${i}`), bot = img(`half_b_${i}`);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      // the top half pops up off the blade and tumbles away
+      this.tweens.add({ targets: top, x: x + side * 26 * fly, duration: 620, delay, ease: "Linear" });
+      this.tweens.add({ targets: top, y: y - 34 * fly, duration: 220, delay, ease: "Quad.easeOut",
+        onComplete: () => this.tweens.add({ targets: top, y: y + 70, duration: 400, ease: "Quad.easeIn" }) });
+      this.tweens.add({ targets: top, angle: side * (this.full ? 200 : 90), alpha: { from: 1, to: 0 }, duration: 620, delay, ease: "Sine.easeIn", onComplete: () => top.destroy() });
+      // the bottom half slumps, wobbles and drops
+      this.tweens.add({ targets: bot, scaleY: bot.scaleY * 0.8, scaleX: bot.scaleX * 1.1, duration: 110, delay, yoyo: true, ease: "Quad.easeOut" });
+      this.tweens.add({ targets: bot, y: y + 60, x: x - side * 8, angle: -side * 25, alpha: { from: 1, to: 0 }, duration: 480, delay: delay + 120, ease: "Back.easeIn", onComplete: () => bot.destroy() });
+    } else {
+      // top-to-bottom, now and then a slanted cut
+      const ang = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.35) : (Math.random() - 0.5) * 0.3;
+      [img(`half_l_${i}`), img(`half_r_${i}`)].forEach((hv, k) => {
+        const dir = k ? 1 : -1;
+        hv.setRotation(ang);
+        const dx = Math.cos(ang) * dir * (this.full ? HALF_FLY[i] : 24);
+        const dy = Math.sin(ang) * dir * 20;
+        this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
+        this.tweens.add({
+          targets: hv, y: y + dy + 70, angle: hv.angle + dir * (this.full ? 55 : 30), alpha: { from: 1, to: 0 },
+          duration: 520, delay, ease: "Back.easeIn", onComplete: () => hv.destroy(),
+        });
+      });
+    }
     if (this.full) {
       const sp = this.add.image(x, y, `splat_${Math.floor(Math.random() * 3)}`).setDepth(1).setTint(JUICE[i]);
       sp.setRotation(Math.random() * Math.PI * 2).setScale(0.35).setAlpha(0);
