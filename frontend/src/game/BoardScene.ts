@@ -3,96 +3,29 @@ import type { BoardJ, MatchEvent, PieceJ, Step } from "../api";
 import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx } from "../sound";
+import { JUICE, drawDrop, drawFruit, drawHalf, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
 
 /*
- * GEM CLASH board — "Elemental Forge" look.
- * Five element gems (flame, ice shard, bolt, leaf, crescent), all drawn procedurally,
- * three forged specials (Lance, Vortex, Core) and gilded gems. Every effect has an
+ * GEM CLASH board — juicy 3D fruit look.
+ * Five fruits (apple, blueberry, lemon, watermelon, plum) drawn procedurally with Canvas 2D;
+ * a cleared fruit is sliced in half and splashes juice. Specials (Lance, Vortex, Core) and gilded fruit. Every effect has an
  * "eco" variant; the scene drops to eco by itself when the device can't keep ~34 fps.
  */
 
-export const COLORS = [0xff6a3d, 0x45d4ff, 0xffd23a, 0x4fe38a, 0xc77dff];
-export const COLOR_CSS = ["#ff6a3d", "#45d4ff", "#ffd23a", "#4fe38a", "#c77dff"];
-export const ELEMENT_NAMES = ["Полум'я", "Крига", "Блискавка", "Лист", "Місяць"];
+export const COLORS = [0xe8262b, 0x2f5fd8, 0xffd21a, 0x2fae3a, 0x8e2fd0];
+export const COLOR_CSS = ["#e8262b", "#2f5fd8", "#ffd21a", "#2fae3a", "#8e2fd0"];
 const GOLD = 0xffcf5a;
 const COPPER = 0xd98a4e;
 const CELL = 100;
 const TEX = 96; // gem texture size
-const R = 40; // gem radius inside the texture
+const R = 40; // piece radius inside the texture
 
 type Cell = [number, number];
-type Pt = { x: number; y: number };
 type PointsCb = (pts: number, x: number, y: number, gold: boolean) => void;
 type PieceView = Phaser.GameObjects.Container & { pkey?: string };
 
 const isGilded = (p: PieceJ) => (p as unknown[])[2] === 1;
 const pieceKey = (p: PieceJ) => `${p[0]}:${p[1]}:${isGilded(p) ? 1 : 0}`;
-
-// ------------------------------------------------------------------ shapes
-// Normalised outlines in [-1, 1]; y grows downwards.
-function teardrop(): Pt[] {
-  const pts: Pt[] = [];
-  for (let i = 0; i < 40; i++) {
-    const t = (i / 40) * Math.PI * 2;
-    pts.push({ x: 0.82 * Math.sin(t) * Math.sin(t / 2), y: -Math.cos(t) * 0.98 + 0.05 });
-  }
-  return pts;
-}
-function shard(): Pt[] {
-  return [
-    { x: 0, y: -1 }, { x: 0.5, y: -0.5 }, { x: 0.62, y: 0.3 }, { x: 0, y: 1 },
-    { x: -0.62, y: 0.3 }, { x: -0.5, y: -0.5 },
-  ];
-}
-function bolt(): Pt[] {
-  return [
-    { x: -0.12, y: -1 }, { x: 0.62, y: -1 }, { x: 0.16, y: -0.2 }, { x: 0.7, y: -0.2 },
-    { x: -0.42, y: 1 }, { x: -0.06, y: 0.14 }, { x: -0.6, y: 0.14 },
-  ];
-}
-function leaf(): Pt[] {
-  const pts: Pt[] = [];
-  const rot = -0.6;
-  const push = (x: number, y: number) =>
-    pts.push({ x: x * Math.cos(rot) - y * Math.sin(rot), y: x * Math.sin(rot) + y * Math.cos(rot) });
-  for (let i = 0; i <= 20; i++) {
-    const t = (i / 20) * Math.PI;
-    push(0.62 * Math.pow(Math.sin(t), 0.9), -Math.cos(t));
-  }
-  for (let i = 19; i > 0; i--) {
-    const t = (i / 20) * Math.PI;
-    push(-0.62 * Math.pow(Math.sin(t), 0.9), -Math.cos(t));
-  }
-  return pts;
-}
-function crescent(): Pt[] {
-  // Outer circle r=1 at origin minus an inner circle; sample both arcs.
-  const cx = 0.48, cy = -0.22, ri = 0.86;
-  const outer: Pt[] = [];
-  const phi = Math.atan2(-cy, -cx);
-  for (let i = 0; i <= 160; i++) {
-    const a = phi - Math.PI + (i / 160) * Math.PI * 2;
-    const p = { x: Math.cos(a), y: Math.sin(a) };
-    if (Math.hypot(p.x - cx, p.y - cy) > ri) outer.push(p);
-  }
-  const inner: Pt[] = [];
-  const psi = Math.atan2(-cy, -cx);
-  for (let i = 160; i >= 0; i--) {
-    const a = psi - Math.PI + (i / 160) * Math.PI * 2;
-    const p = { x: cx + Math.cos(a) * ri, y: cy + Math.sin(a) * ri };
-    if (Math.hypot(p.x, p.y) < 1) inner.push(p);
-  }
-  // close the outline tip-to-tip so the polygon never crosses itself
-  const last = outer[outer.length - 1];
-  const d = (p: Pt) => Math.hypot(p.x - last.x, p.y - last.y);
-  if (d(inner[0]) > d(inner[inner.length - 1])) inner.reverse();
-  return [...outer, ...inner].map((p) => ({ x: p.x * 0.95 - 0.08, y: p.y * 0.95 }));
-}
-const SHAPES = [teardrop(), shard(), bolt(), leaf(), crescent()];
-
-function xf(pts: Pt[], s: number, ox = 0, oy = 0, c = TEX / 2): Phaser.Math.Vector2[] {
-  return pts.map((p) => new Phaser.Math.Vector2(c + p.x * R * s + ox, c + p.y * R * s + oy));
-}
 
 // ------------------------------------------------------------------- scene
 export class BoardScene extends Phaser.Scene {
@@ -187,52 +120,19 @@ export class BoardScene extends Phaser.Scene {
       g.generateTexture(key, w, hh);
       g.clear();
     };
-    COLORS.forEach((color, i) => {
-      const col = Phaser.Display.Color.IntegerToColor(color);
-      const dark = col.clone().darken(42).color;
-      const deep = col.clone().darken(20).color;
-      const light = col.clone().lighten(22).color;
-      const shape = SHAPES[i];
-      g.fillStyle(0x000000, 0.35).fillPoints(xf(shape, 1.0, 0, 5), true);
-      g.fillStyle(dark, 1).fillPoints(xf(shape, 1.04), true);
-      g.fillStyle(deep, 1).fillPoints(xf(shape, 0.94), true);
-      if (i === 4) {
-        // concave outline: shade by offset instead of scaling, so edges stay smooth
-        g.fillStyle(color, 1).fillPoints(xf(shape, 0.9, 1, -1), true);
-        g.fillStyle(light, 0.9).fillEllipse(h - R * 0.55, h - R * 0.05, R * 0.38, R * 0.95);
-      } else {
-        g.fillStyle(color, 1).fillPoints(xf(shape, 0.82, 0, -2), true);
-        g.fillStyle(light, 0.95).fillPoints(xf(shape, 0.52, -2, -6), true);
-        g.fillStyle(0xffffff, 0.45).fillPoints(xf(shape, 0.24, -3, -10), true);
+    COLORS.forEach((_, i) => {
+      for (const [key, draw] of [
+        [`gem_${i}`, (c: CanvasRenderingContext2D) => drawFruit(c, i, h, h - 2, R * 0.92)],
+        [`half_l_${i}`, (c: CanvasRenderingContext2D) => drawHalf(c, i, h, h, R * 0.92, -1)],
+        [`half_r_${i}`, (c: CanvasRenderingContext2D) => drawHalf(c, i, h, h, R * 0.92, 1)],
+      ] as const) {
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, makeCanvas(TEX, TEX, draw));
       }
-      // element marks
-      g.lineStyle(3, light, 0.9);
-      if (i === 1) g.lineBetween(h, h - R * 0.9, h, h + R * 0.9);
-      if (i === 3) {
-        // midrib and side veins along the leaf's own axis
-        const rot = -0.6;
-        const at = (x: number, y: number) => ({
-          x: h + (x * Math.cos(rot) - y * Math.sin(rot)) * R,
-          y: h + (x * Math.sin(rot) + y * Math.cos(rot)) * R,
-        });
-        g.lineStyle(3, dark, 0.55);
-        const a = at(0, -0.75), b = at(0, 0.95);
-        g.lineBetween(a.x, a.y, b.x, b.y);
-        g.lineStyle(2, dark, 0.4);
-        for (const t of [-0.3, 0.15]) {
-          for (const sd of [-1, 1]) {
-            const p0 = at(0, t), p1 = at(sd * 0.32, t - 0.28);
-            g.lineBetween(p0.x, p0.y, p1.x, p1.y);
-          }
-        }
-      }
-      if (i === 4) g.fillStyle(0xffffff, 0.8).fillCircle(h + R * 0.55, h - R * 0.45, 4);
-      g.fillStyle(0xffffff, 0.75).fillEllipse(h - 12, h - 16, 14, 8);
-      gen(`gem_${i}`, TEX);
-      // particle shard tinted by element
-      g.fillStyle(light, 1).fillTriangle(0, 6, 14, 0, 10, 12);
-      gen(`shard_${i}`, 14, 12);
     });
+    if (!this.textures.exists("drop")) this.textures.addCanvas("drop", makeCanvas(16, 16, (c) => drawDrop(c, 16)));
+    for (let k = 0; k < 3; k++)
+      if (!this.textures.exists(`splat_${k}`)) this.textures.addCanvas(`splat_${k}`, makeCanvas(128, 128, (c) => drawSplat(c, 128, 31 + k * 17)));
+    if (!this.textures.exists("streak")) this.textures.addCanvas("streak", makeCanvas(256, 24, (c) => drawStreak(c, 256, 24)));
     // Lance overlay: glowing bar with two forged tips
     g.fillStyle(0xffffff, 0.35).fillRoundedRect(8, h - 9, TEX - 16, 18, 9);
     g.fillStyle(0xffffff, 1).fillRoundedRect(18, h - 4, TEX - 36, 8, 4);
@@ -318,16 +218,16 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private makeEmitters() {
-    this.shards = COLORS.map((_, i) =>
-      this.add.particles(0, 0, `shard_${i}`, {
+    this.shards = JUICE.map((tint) =>
+      this.add.particles(0, 0, "drop", {
         emitting: false,
-        speed: { min: 140, max: 420 },
-        gravityY: 700,
-        lifespan: { min: 380, max: 720 },
-        scale: { start: 1.7, end: 0.3 },
-        alpha: { start: 1, end: 0 },
-        rotate: { min: 0, max: 360 },
-        maxAliveParticles: 260,
+        speed: { min: 160, max: 460 },
+        gravityY: 1100,
+        lifespan: { min: 380, max: 760 },
+        scale: { start: 1.0, end: 0.25 },
+        alpha: { start: 1, end: 0.2 },
+        tint,
+        maxAliveParticles: 300,
       }).setDepth(8),
     );
     this.sparks = this.add.particles(0, 0, "dot", {
@@ -658,30 +558,29 @@ export class BoardScene extends Phaser.Scene {
     // clear
     const dying: PieceView[] = [];
     let sx = 0, sy = 0, gold = false;
-    const per = this.full ? 7 : 2;
+    const per = this.full ? 10 : 3;
+    if (step.cleared.length >= 2) this.slash(step.cleared.map(([r, c]) => this.pos(r, c)));
     step.cleared.forEach(([r, c, p], k) => {
       const v = this.views[r][c];
       this.views[r][c] = null;
       const { x, y } = this.pos(r, c);
       sx += x;
       sy += y;
-      if (v) {
-        dying.push(v);
-        v.setDepth(4);
-        this.tweens.add({
-          targets: v, scale: 1.22, duration: 70, delay: k * 12, ease: "Quad.easeOut",
-          onComplete: () =>
-            this.tweens.add({
-              targets: v, scale: 0, alpha: 0, angle: (Math.random() - 0.5) * 90, duration: 150, ease: "Back.easeIn",
-            }),
-        });
+      if (v) dying.push(v);
+      const fruit = p[1] === "prism" ? -1 : p[0];
+      if (v && fruit >= 0) {
+        v.setVisible(false);
+        this.sliceFruit(fruit, x, y, k * 14);
+      } else if (v) {
+        this.tweens.add({ targets: v, scale: 0, alpha: 0, duration: 200, ease: "Back.easeIn" });
       }
-      this.shards[p[0]]?.explode(per, x, y);
+      if (fruit >= 0) this.shards[fruit]?.explode(per, x, y);
       if (isGilded(p)) {
         gold = true;
         this.coins.explode(this.full ? 6 : 2, x, y);
       }
     });
+    if (step.cleared.length) sfx.splash(step.cleared.length);
     if (step.cleared.length) {
       const cx = sx / step.cleared.length, cy = sy / step.cleared.length;
       const color = COLORS[step.cleared[0][2][0]] ?? 0xffffff;
@@ -753,6 +652,47 @@ export class BoardScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ fx
+  /** Fruit is cut in two: halves fly apart and drop, juice splats on the board. */
+  private sliceFruit(i: number, x: number, y: number, delay: number) {
+    const ang = (Math.random() - 0.5) * 1.1;
+    const halves = [this.add.image(x, y, `half_l_${i}`), this.add.image(x, y, `half_r_${i}`)];
+    halves.forEach((hv, k) => {
+      const dir = k ? 1 : -1;
+      hv.setDepth(6).setScale(0.92).setRotation(ang);
+      const dx = Math.cos(ang) * dir * (this.full ? 38 : 24);
+      const dy = Math.sin(ang) * dir * 20;
+      this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
+      this.tweens.add({
+        targets: hv, y: y + dy + 70, angle: hv.angle + dir * (this.full ? 55 : 30), alpha: { from: 1, to: 0 },
+        duration: 520, delay, ease: "Back.easeIn", onComplete: () => hv.destroy(),
+      });
+    });
+    if (this.full) {
+      const sp = this.add.image(x, y, `splat_${Math.floor(Math.random() * 3)}`).setDepth(1).setTint(JUICE[i]);
+      sp.setRotation(Math.random() * Math.PI * 2).setScale(0.35).setAlpha(0);
+      this.tweens.add({ targets: sp, scale: 0.75 + Math.random() * 0.2, alpha: 0.55, duration: 120, delay: delay + 60, ease: "Quad.easeOut" });
+      this.tweens.add({ targets: sp, alpha: 0, duration: 700, delay: delay + 650, onComplete: () => sp.destroy() });
+    }
+  }
+
+  /** A quick blade streak across the matched fruit. */
+  private slash(pts: { x: number; y: number }[]) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) {
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    }
+    const w = x1 - x0, h = y1 - y0;
+    const ang = w >= h ? (Math.random() - 0.5) * 0.25 : Math.PI / 2 + (Math.random() - 0.5) * 0.25;
+    const len = Math.max(w, h) + CELL * 1.4;
+    const st = this.add.image((x0 + x1) / 2, (y0 + y1) / 2, "streak").setDepth(9).setBlendMode("ADD").setRotation(ang);
+    st.setDisplaySize(len, 26);
+    const sx = st.scaleX;
+    st.scaleX = sx * 0.2;
+    this.tweens.add({ targets: st, scaleX: sx, duration: 90, ease: "Quad.easeOut" });
+    this.tweens.add({ targets: st, alpha: 0, scaleY: 0.2 * st.scaleY, duration: 200, delay: 90, onComplete: () => st.destroy() });
+    sfx.swish();
+  }
+
   private ringBurst(x: number, y: number, color: number, size: number) {
     const ring = this.add.image(x, y, "ring").setDepth(7).setTint(color).setScale(0.15).setBlendMode("ADD");
     this.tweens.add({
