@@ -1,6 +1,6 @@
 /*
  * Generates the 10 fruit models (5 whole + 5 halved) with the Tripo3D API.
- * Key comes from the environment only: TRIPO_API_KEY=... node scripts/tripo-fruits.cjs <out-dir> [--balance]
+ * Key comes from the environment only: TRIPO_API_KEY=... node scripts/tripo-fruits.cjs <out-dir> [--balance] [--only whole_0,half_0]
  * Never commit the key. Output: <out-dir>/whole_<i>.glb, half_<i>.glb (fed to render-fruits.cjs).
  */
 const fs = require("fs");
@@ -55,9 +55,14 @@ async function generate(prompt, file) {
 (async () => {
   console.log("balance", await api("GET", "/user/balance"));
   if (process.argv.includes("--balance")) return;
+  // --only whole_0,half_0 limits the batch (e.g. a trial run)
+  const oi = process.argv.indexOf("--only");
+  const only = oi > 0 ? process.argv[oi + 1].split(",") : null;
   for (let i = 0; i < FRUITS.length; i++) {
-    await generate(FRUITS[i][0], path.join(out, `whole_${i}.glb`));
-    await generate(FRUITS[i][1], path.join(out, `half_${i}.glb`));
+    for (const [k, name] of [[0, `whole_${i}`], [1, `half_${i}`]]) {
+      if (only && !only.includes(name)) continue;
+      await generate(FRUITS[i][k], path.join(out, `${name}.glb`));
+    }
   }
   console.log("balance after", await api("GET", "/user/balance"));
 })().catch((e) => { console.error(e.message); process.exit(1); });

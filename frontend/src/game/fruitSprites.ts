@@ -4,4 +4,4 @@
  * uses the procedural Canvas fruit from fruitArt.ts. Missing or broken files also fall back.
  */
 export const FRUIT_SPRITE_SIZE = 192;
-export const FRUIT_SPRITES: string[] = [];
+export const FRUIT_SPRITES: string[] = ["gem_0"];
