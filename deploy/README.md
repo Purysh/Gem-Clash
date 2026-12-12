@@ -20,5 +20,9 @@ frontend (nginx зі збіркою Vite), Caddy (HTTPS від Let's Encrypt). �
 ## Оновлення
 `bash /opt/gemclash/deploy/update.sh` — git pull, перебудова, перезапуск; міграції Alembic виконуються при старті backend.
 
+## Резервні копії
+Щодня о 03:30 UTC `deploy/backup.sh` робить дамп бази в `/var/backups/gemclash` (останні 14).
+Відновлення: `gunzip -c файл.sql.gz | docker compose -f deploy/docker-compose.prod.yml --env-file .env exec -T postgres psql -U arena arena`.
+
 ## Правила
 Секрети лише в `/opt/gemclash/.env` на сервері. `DEV_AUTH=false`, `ENV=production`. Платежі Stars — лише тестове середовище.

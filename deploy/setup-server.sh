@@ -65,4 +65,6 @@ ENV
   rm -f /root/gemclash-bot-token
   echo "Wrote $APP_DIR/.env (mode 600)"
 fi
+echo '30 3 * * * root bash /opt/gemclash/deploy/backup.sh >> /var/log/gemclash-backup.log 2>&1' > /etc/cron.d/gemclash-backup
+apt-get install -yq unattended-upgrades >/dev/null || true
 bash deploy/update.sh
