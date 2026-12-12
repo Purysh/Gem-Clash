@@ -2,11 +2,11 @@
 import type { JSX } from "react";
 
 export const HERO_THEME: Record<string, { color: string; glow: string; title: string }> = {
-  inferno: { color: "#ff4d6d", glow: "#ff9a5c", title: "Повелитель жару" },
-  frost: { color: "#38b6ff", glow: "#a8e4ff", title: "Варта вічного льоду" },
-  volt: { color: "#ffc93c", glow: "#fff3a0", title: "Шторм у пляшці" },
-  forest: { color: "#2ee59d", glow: "#b6ffd9", title: "Серце гаю" },
-  cosmos: { color: "#b57cff", glow: "#e2c9ff", title: "Мандрівник між зірок" },
+  inferno: { color: "#ff6a3d", glow: "#ffb27a", title: "Повелитель жару" },
+  frost: { color: "#45d4ff", glow: "#a8e4ff", title: "Варта вічного льоду" },
+  volt: { color: "#ffd23a", glow: "#fff3a0", title: "Шторм у пляшці" },
+  forest: { color: "#4fe38a", glow: "#b6ffd9", title: "Серце гаю" },
+  cosmos: { color: "#c77dff", glow: "#e2c9ff", title: "Мандрівник між світів" },
   king: { color: "#ffd700", glow: "#fff1a8", title: "Володар арени" },
 };
 
@@ -36,7 +36,7 @@ export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number })
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(circle at 35% 30%, ${t.glow}, ${t.color} 55%, #1a0f35 100%)`,
+        background: `radial-gradient(circle at 35% 30%, ${t.glow}, ${t.color} 55%, #0b1519 100%)`,
         boxShadow: `0 0 ${size / 4}px ${t.color}88`,
       }}
     >

@@ -27,24 +27,29 @@ HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
         Hero("inferno", "Inferno", RED, "firestorm", "Вогняний шторм",
-             "Перетворює 2 випадкові фігури на бомби і підриває їх."),
+             "Підриває Вихор у випадковому місці й залишає на полі ще один."),
         Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
-             "Очищає рядок і стовпець, де найбільше синіх фігур."),
+             "Очищає рядок і стовпець, де найбільше чорниць."),
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
-             "Запускає 2 ракети з випадкових фігур."),
+             "Запускає 2 Списи з випадкових фруктів."),
         Hero("forest", "Forest", GREEN, "bloom", "Розквіт",
-             "Перефарбовує 7 випадкових фігур у зелений колір."),
+             "Перетворює 7 випадкових фруктів на кавуни."),
         Hero("cosmos", "Cosmos", PURPLE, "singularity", "Сингулярність",
-             "Створює на полі призму: поміняй її з фігурою, щоб знищити весь цей колір."),
+             "Ставить на поле Ядро: поміняй його з фруктом, щоб знищити всі такі фрукти."),
         Hero("king", "King", -1, "royal_decree", "Королівський указ",
-             "Дає +1 хід і ставить на поле бомбу. Заряджається каскадами і спецфігурами."),
+             "Дає +1 хід і ставить на поле Вихор. Заряджається каскадами і спецфруктами."),
     ]
 }
 
 
+# Cosmos' prism is strong, so it charges more slowly (about 2 energy per 3 purple gems).
+ENERGY_RATE = {"cosmos": (2, 3)}
+
+
 def energy_gain(hero: Hero, res: Resolution) -> int:
     if hero.color >= 0:
-        return res.destroyed_by_color.get(hero.color, 0)
+        num, den = ENERGY_RATE.get(hero.id, (1, 1))
+        return (res.destroyed_by_color.get(hero.color, 0) * num + den - 1) // den
     # King: cascades after the first step + every special triggered
     cascades = max(0, len([s for s in res.steps if s.kind != "shuffle"]) - 1)
     return 3 * cascades + 2 * res.specials_triggered
@@ -66,12 +71,13 @@ def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
 
     step = Step("ability")
     if hero.ability == "firestorm":
+        # one bomb detonates now, a second one is left on the board for later
         cells = rng.sample(_normal_cells(board), 2)
-        for r, c in cells:
+        for i, (r, c) in enumerate(cells):
             p = Piece(board.grid[r][c].color, BOMB)
             board.grid[r][c] = p
             step.converted.append((r, c, p))
-        step.cleared, step.triggered = board.detonate(cells)
+        step.cleared, step.triggered = board.detonate(cells[:1])
     elif hero.ability == "ice_cross":
         n = board.n
         rows = [sum(1 for c in range(n) if (p := board.grid[r][c]) and p.color == BLUE) for r in range(n)]

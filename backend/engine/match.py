@@ -16,7 +16,7 @@ from .heroes import HEROES, apply_ability, energy_gain
 from .rng import Rng
 from .rules import Rules
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.2.0"  # 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round
 
 
 class CommandError(Exception):
@@ -54,6 +54,16 @@ class PlayerState:
     hero: str
     score: int = 0
     energy: int = 0
+    # statistics for quests/achievements (not part of the state hash)
+    destroyed: int = 0
+    specials_made: int = 0
+    abilities: int = 0
+    best_cascade: int = 0
+
+    def record(self, res) -> None:
+        self.destroyed += res.destroyed
+        self.specials_made += sum(len(s.created) for s in res.steps)
+        self.best_cascade = max(self.best_cascade, len([s for s in res.steps if s.kind == "match"]))
 
 
 @dataclass
@@ -112,6 +122,8 @@ class Match:
             "moves_left": self.moves_left,
             "moves_per_turn": self.rules.moves_per_turn,
             "turn_seconds": self.rules.turn_seconds,
+            "multiplier": self.multiplier,
+            "gilded_multiplier": self.rules.gilded_multiplier,
             "ability_cost": self.rules.ability_cost,
             "ability_used": self.ability_used,
             "finished": self.finished,
@@ -119,6 +131,15 @@ class Match:
             "end_reason": self.end_reason,
             "hash": self.state_hash(),
         }
+
+    @property
+    def multiplier(self) -> int:
+        """Tempering: the last regular round and extra rounds score more."""
+        return self.rules.final_round_multiplier if self.round >= self.rules.rounds else 1
+
+    def points_for(self, res) -> int:
+        base = res.destroyed + res.gilded_destroyed * (self.rules.gilded_multiplier - 1)
+        return base * self.rules.points_per_piece * self.multiplier
 
     # --------------------------------------------------------------- commands
     def apply(self, cmd: Command) -> dict:
@@ -154,7 +175,8 @@ class Match:
         self.commands.append(Command("swap", cmd.player, a, b))
         res = self.board.apply_swap(a, b, self.rng)
         p = self.players[cmd.player]
-        gained = res.destroyed * self.rules.points_per_piece
+        p.record(res)
+        gained = self.points_for(res)
         p.score += gained
         p.energy = min(self.rules.ability_cost, p.energy + energy_gain(HEROES[p.hero], res))
         self.moves_left -= 1
@@ -182,7 +204,9 @@ class Match:
         p.energy = 0
         self.ability_used = True
         res, extra_moves = apply_ability(hero, self.board, self.rng)
-        gained = res.destroyed * self.rules.points_per_piece
+        p.record(res)
+        p.abilities += 1
+        gained = self.points_for(res)
         p.score += gained
         self.moves_left += extra_moves
         return {"type": "ability", "player": cmd.player, "ability": hero.ability,

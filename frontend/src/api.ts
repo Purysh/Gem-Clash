@@ -2,7 +2,7 @@
 // sends intents and renders what the server returns.
 import { inTelegram, tg } from "./telegram";
 
-export type PieceJ = [number, string]; // [color, special]
+export type PieceJ = [number, string] | [number, string, number]; // [color, special, gilded?]
 export type BoardJ = (PieceJ | null)[][];
 
 export type Step = {
@@ -60,6 +60,8 @@ export type MatchView = {
     winner: number | null;
     end_reason: string;
     hash: string;
+    multiplier?: number;
+    gilded_multiplier?: number;
   };
   deadline_ms: number;
   server_time_ms: number;
@@ -69,8 +71,49 @@ export type MatchView = {
     granted: Record<string, number>;
     rating_delta: number | null;
     flags: string[];
+    progress?: MatchProgress;
   } | null;
   rematch: { requested: number[]; match_id: string | null; available: boolean };
+};
+
+export type MatchProgress = {
+  mastery: { hero: string; gain: number; level: number; level_up: boolean; xp: number; need: number } | null;
+  quests_completed: string[];
+  level_ups: number[];
+  unlocked: string[];
+  level_rewards: Record<string, number>;
+  mastery_rewards: Record<string, number | string>;
+};
+
+export type Reward = { coins?: number; crystals?: number; xp?: number; title?: string };
+
+export type Progress = {
+  level: number;
+  next_level_reward: Reward | null;
+  heroes: {
+    id: string;
+    owned: boolean;
+    source: string | null;
+    mastery: { level: number; xp: number; need: number; total: number };
+    unlock: { level: number; crystals: number } | null;
+    next_mastery_reward: Reward | null;
+  }[];
+  quests: {
+    period: string;
+    id: string;
+    kind: "daily" | "weekly";
+    text: string;
+    progress: number;
+    target: number;
+    claimed: boolean;
+    reward: Reward;
+    pvp_only: boolean;
+  }[];
+  achievements: { id: string; text: string; progress: number; target: number; claimed: boolean; reward: Reward }[];
+  inventory: { id: string; kind: string; name: string }[];
+  selected_title: string | null;
+  stats: Record<string, number | string>;
+  period_ends: { daily: number; weekly: number };
 };
 
 export type Me = {
@@ -88,6 +131,8 @@ export type Me = {
   ranked_won: number;
   heroes: string[];
   selected_hero: string;
+  selected_title: string | null;
+  title_name: string | null;
   tutorial_done: boolean;
   active_match_id: string | null;
 };
@@ -181,8 +226,13 @@ function scheduleRefresh() {
 export const api = {
   me: () => req<Me>("/api/me"),
   config: () => req<PublicConfig>("/api/config"),
-  prefs: (p: { selected_hero?: string; tutorial_done?: boolean }) =>
+  prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string }) =>
     req("/api/me/prefs", { method: "POST", body: JSON.stringify(p) }),
+  progress: () => req<Progress>("/api/progress"),
+  unlockHero: (id: string) => req<{ ok: boolean }>(`/api/heroes/${id}/unlock`, { method: "POST" }),
+  claimQuest: (period: string, quest_id: string) =>
+    req<{ granted: Reward }>("/api/quests/claim", { method: "POST", body: JSON.stringify({ period, quest_id }) }),
+  claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
 
 // ------------------------------------------------------------------ socket

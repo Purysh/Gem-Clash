@@ -373,3 +373,30 @@ def test_match_length_bounded():
 
 def test_rules_digest_changes_with_params():
     assert R.digest() != R.with_overrides(points_per_piece=11).digest()
+
+
+# ------------------------------------------------- 1.1 rules: gilded, Tempering
+def test_gilded_gems_spawn_and_score_more():
+    rng = Rng(3)
+    b = Board.generate(R, rng)
+    gilded = 0
+    for _ in range(40):
+        a, c = b.valid_moves()[0]
+        res = b.apply_swap(a, c, rng)
+        gilded += sum(1 for s in res.steps for _, _, p in s.spawns if p.gilded)
+    assert gilded > 0
+    p = Piece(2, "", True)
+    assert Piece.from_json(p.to_json()) == p and Piece.from_json([2, ""]).gilded is False
+
+
+def test_points_include_gilded_and_final_round_multiplier():
+    m = Match(R, 9, ["volt", "frost"])
+    from engine.board import Resolution
+    res = Resolution(destroyed=5, gilded_destroyed=1)
+    assert m.multiplier == 1 and m.points_for(res) == (5 + 2) * 10
+    m.round = R.rounds
+    assert m.multiplier == 2 and m.points_for(res) == 140
+    no_extras = R.with_overrides(gilded_one_in=0, final_round_multiplier=1)
+    m2 = Match(no_extras, 9, ["volt", "frost"])
+    m2.round = no_extras.rounds
+    assert m2.points_for(res) == 70

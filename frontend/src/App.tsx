@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, GameSocket, login, type HeroInfo, type MatchView, type Me } from "./api";
+import { api, ApiError, GameSocket, login, type HeroInfo, type MatchView, type Me, type Progress } from "./api";
+import { Heroes } from "./screens/Heroes";
+import { Profile } from "./screens/Profile";
+import { Quests, claimableCount } from "./screens/Quests";
 import { Home, type PlayMode } from "./screens/Home";
 import { MatchScreen } from "./screens/Match";
 import { Searching } from "./screens/Searching";
@@ -40,10 +43,13 @@ export function App() {
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const sockRef = useRef<GameSocket | null>(null);
   const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
+  const [tab, setTab] = useState<"arena" | "heroes" | "quests" | "profile">("arena");
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   const refreshMe = useCallback(async () => {
-    const m = await api.me();
+    const [m, p] = await Promise.all([api.me(), api.progress()]);
     setMe(m);
+    setProgress(p);
     return m;
   }, []);
 
@@ -52,8 +58,9 @@ export function App() {
     (async () => {
       try {
         await login();
-        const [m, cfg] = await Promise.all([api.me(), api.config()]);
+        const [m, cfg, pr] = await Promise.all([api.me(), api.config(), api.progress()]);
         setMe(m);
+        setProgress(pr);
         setHeroes(cfg.heroes);
         const sock = new GameSocket();
         sock.onStatus = setNet;
@@ -135,7 +142,32 @@ export function App() {
           }}
         />
       )}
+      {screen.name === "home" && tab === "heroes" && progress && (
+        <Heroes me={me} heroes={heroes} progress={progress} onChanged={async () => void (await refreshMe())} />
+      )}
+      {screen.name === "home" && tab === "quests" && progress && (
+        <Quests progress={progress} onChanged={async () => void (await refreshMe())} />
+      )}
+      {screen.name === "home" && tab === "profile" && progress && (
+        <Profile me={me} progress={progress} onChanged={async () => void (await refreshMe())} />
+      )}
       {screen.name === "home" && (
+        <nav className="tabbar">
+          {([
+            ["arena", "Арена", "⚔"],
+            ["heroes", "Герої", "★"],
+            ["quests", "Завдання", "✓"],
+            ["profile", "Профіль", "☺"],
+          ] as const).map(([id, label, icon]) => (
+            <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
+              <span className="ti">{icon}</span>
+              <span>{label}</span>
+              {id === "quests" && claimableCount(progress) > 0 && <i className="dot">{claimableCount(progress)}</i>}
+            </button>
+          ))}
+        </nav>
+      )}
+      {screen.name === "home" && tab === "arena" && (
         <Home
           me={me}
           heroes={heroes}
@@ -155,9 +187,10 @@ export function App() {
             sock.send({ t: "invite.accept", code, hero: me.selected_hero });
           }}
           onTutorial={() => setScreen({ name: "tutorial" })}
+          onOpenHeroes={() => setTab("heroes")}
         />
       )}
-      {screen.name === "home" && queue && (
+      {screen.name === "home" && tab === "arena" && queue && (
         <Searching
           mode={queue.mode}
           since={queue.since}

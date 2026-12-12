@@ -36,13 +36,14 @@ Cell = tuple[int, int]
 class Piece:
     color: int  # 0..num_colors-1, or -1 for prism
     special: str = NONE
+    gilded: bool = False  # worth rules.gilded_multiplier x points
 
     def to_json(self) -> list:
-        return [self.color, self.special]
+        return [self.color, self.special, 1] if self.gilded else [self.color, self.special]
 
     @staticmethod
     def from_json(v: list) -> "Piece":
-        return Piece(int(v[0]), str(v[1]))
+        return Piece(int(v[0]), str(v[1]), bool(v[2]) if len(v) > 2 else False)
 
 
 Grid = list[list[Optional[Piece]]]
@@ -90,6 +91,7 @@ class Step:
 class Resolution:
     steps: list = field(default_factory=list)
     destroyed: int = 0
+    gilded_destroyed: int = 0
     destroyed_by_color: dict = field(default_factory=dict)
     specials_triggered: int = 0
     initial_max_cluster: int = 0
@@ -363,7 +365,9 @@ class Board:
                         falls.append([r, c, write])
                     write -= 1
             for r in range(write, -1, -1):
-                p = Piece(rng.randint(self.rules.num_colors))
+                color = rng.randint(self.rules.num_colors)
+                gilded = self.rules.gilded_one_in > 0 and rng.randint(self.rules.gilded_one_in) == 0
+                p = Piece(color, NONE, gilded)
                 self.grid[r][c] = p
                 spawns.append((r, c, p))
         return falls, spawns
@@ -438,6 +442,7 @@ class Board:
     @staticmethod
     def _account(res: Resolution, step: Step, initial: bool) -> None:
         res.destroyed += len(step.cleared)
+        res.gilded_destroyed += sum(1 for _, _, p in step.cleared if p.gilded)
         for _, _, p in step.cleared:
             if p.color >= 0:
                 res.destroyed_by_color[p.color] = res.destroyed_by_color.get(p.color, 0) + 1
