@@ -30,25 +30,39 @@ type Phase =
   | { k: "lesson"; n: number };
 
 const STAGE_LINES: { who: "host" | "rival"; text: string }[] = [
-  { who: "host", text: "Привіт! Я Кеша, ведучий Фруктового ярмарку. Навчу тебе грати і підказуватиму в кожному бою!" },
+  { who: "host", text: "Привіт! Я Кеша, ведучий ярмарку. Покажу, як тут грають!" },
   { who: "rival", text: BOSSES[0].taunt },
-  { who: "host", text: "Не зважай на Жарка! Три короткі уроки зі мною, і ти його здолаєш." },
+  { who: "host", text: "Не бійся Жарка! Ти вже все вмієш, а я підказуватиму." },
 ];
+const SAVE_KEY = "gc_onboarding_step";
 const HOST_ROLE = "ведучий і твій тренер";
 const PRAISE = ["Соковито!", "Чудовий хід!", "Отак тримати!", "Красиво ріжеш!"];
 
 export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (hero: string, fightBoss: boolean) => void }) {
-  const [phase, setPhase] = useState<Phase>({ k: "stage", line: 0 });
-  const [hero, setHero] = useState("volt");
+  // the step survives leaving the app: a returning player continues where they stopped
+  const saved = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as { phase: Phase; hero: string } | null; } catch { return null; }
+  }, []);
+  const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "stage", line: 0 });
+  const [hero, setHero] = useState(saved?.hero ?? "volt");
+  useEffect(() => {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ phase, hero })); } catch { /* private mode */ }
+  }, [phase, hero]);
+  const finish = (h: string, boss: boolean) => {
+    try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ }
+    onDone(h, boss);
+  };
   const [tries, setTries] = useState(0);
-  const skip = () => onDone(hero, false);
+  const skip = () => finish(hero, false);
 
   if (phase.k === "stage") {
     const L = STAGE_LINES[phase.line];
     const boss = BOSSES[0];
-    const last = phase.line + 1 >= STAGE_LINES.length;
+    // line 0 = hello, then straight onto the board; lines 1-2 = the rival's challenge after the lessons
+    const last = phase.line === 0 || phase.line + 1 >= STAGE_LINES.length;
+    const next = () => (phase.line === 0 ? setPhase({ k: "lesson", n: 0 }) : last ? finish(hero, true) : setPhase({ k: "stage", line: phase.line + 1 }));
     return (
-      <div className="screen ob ob-stage" onClick={() => (last ? setPhase({ k: "path", step: 0 }) : setPhase({ k: "stage", line: phase.line + 1 }))}>
+      <div className="screen ob ob-stage" onClick={next}>
         <button className="ob-skip" onClick={(e) => { e.stopPropagation(); skip(); }}>Пропустити</button>
         <div className={`ob-spot ${L.who}`} />
         {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
@@ -60,8 +74,8 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
           <b>{L.who === "host" ? <>{HOST.name} <em>{HOST_ROLE}</em></> : <>{boss.name} <em>перший суперник</em></>}</b>
           <p>{L.text}</p>
           <div className="ob-bubble-foot">
-            <span className="ob-pips">{STAGE_LINES.map((_, i) => <i key={i} className={i <= phase.line ? "on" : ""} />)}</span>
-            <small>{last ? "Торкнись, щоб почати" : "Торкнись, щоб продовжити"}</small>
+            <span className="ob-pips" />
+            <small>{phase.line === 0 ? "Торкнись, щоб грати" : last ? "Торкнись: у бій!" : "Торкнись, щоб продовжити"}</small>
           </div>
         </div>
         {phase.line === 0 && <Confetti />}
@@ -74,7 +88,7 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
       <TrainingPath
         step={phase.step}
         hero={hero}
-        onPlay={() => (phase.step === 1 ? setPhase({ k: "pick" }) : phase.step < 3 ? setPhase({ k: "lesson", n: phase.step }) : onDone(hero, true))}
+        onPlay={() => (phase.step === 1 ? setPhase({ k: "pick" }) : phase.step < 3 ? setPhase({ k: "lesson", n: phase.step }) : setPhase({ k: "stage", line: 1 }))}
         onSkip={skip}
       />
     );
@@ -110,7 +124,7 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
       lesson={LESSONS[phase.n]}
       hero={hero}
       skillName={heroes.find((x) => x.id === hero)?.ability_name ?? "Суперудар"}
-      onWin={() => setPhase({ k: "path", step: phase.n + 1 })}
+      onWin={() => (phase.n === 2 ? setPhase({ k: "stage", line: 1 }) : setPhase({ k: "path", step: phase.n + 1 }))}
       onRetry={() => setTries((t) => t + 1)}
       onSkip={skip}
     />
@@ -358,7 +372,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
         </div>
       </div>
       <div className={`ob-coach ${say.mood}`}>
-        <img key={`f${say.n}`} className="ob-coach-face" src={HOST.face} alt={HOST.name} />
+        <img key={`f${say.n}`} className="ob-coach-host" src={HOST.src} alt={HOST.name} />
         <div key={`t${say.n}`} className="ob-coach-say"><b>Кеша</b>{say.text}</div>
       </div>
       <div className="board-wrap ob-wrap">

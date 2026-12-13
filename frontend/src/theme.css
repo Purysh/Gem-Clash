@@ -1089,8 +1089,7 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .ob-dots i { border: 1.5px solid #ffffff44; }
 .ob-board .board { border: 1.5px solid var(--g-line); }
 .ob-coach { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; position: relative; z-index: 2; }
-.ob-coach-face { flex: none; width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid #ffe9a0; background: radial-gradient(circle at 50% 35%, #8a6cff, #3b2a86);
-  box-shadow: 0 3px 0 var(--g-base), 0 0 14px #ffd34d55; animation: ob-face .45s cubic-bezier(.3,1.7,.5,1) both; }
+
 @keyframes ob-face { 0% { transform: scale(.8) rotate(-10deg); } 55% { transform: scale(1.14) rotate(6deg); } 100% { transform: none; } }
 .ob-coach-say { position: relative; flex: 1; padding: 8px 12px; border-radius: 16px; background: linear-gradient(180deg, #fff, #efe9ff); color: var(--ink); font: 700 13.5px/1.3 Rubik;
   box-shadow: 0 3px 0 #b3a2ff, 0 8px 16px #0006; animation: ob-say .3s cubic-bezier(.3,1.5,.5,1) both; transform-origin: 0 50%; }
@@ -1100,7 +1099,6 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .ob-coach.joy .ob-coach-say::before { background: #ecffe3; }
 .ob-coach.alert .ob-coach-say { background: linear-gradient(180deg, #fffdf0, #ffeeb0); box-shadow: 0 3px 0 #ffb820, 0 0 18px #ffd34d88; }
 .ob-coach.alert .ob-coach-say::before { background: #fff6d0; }
-.ob-coach.alert .ob-coach-face { animation: ob-face .45s cubic-bezier(.3,1.7,.5,1) both, ob-nudge .6s .5s ease-in-out infinite alternate; }
 @keyframes ob-nudge { to { translate: 0 -4px; } }
 @keyframes ob-say { from { transform: scale(.7); opacity: 0; } }
 .ob-dock { position: relative; width: 100%; margin-top: 4px; }
@@ -1125,3 +1123,12 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .ob-lesson .ob-wrap:last-of-type { margin-bottom: auto; }
 .ob-path-title { align-self: flex-start; margin-left: 8px; font-size: 25px; }
 .ob-done-t, .ob-stars i, .ob-ready b { paint-order: stroke fill; }
+/* the coach stands by the board whole (no round icon); the waiting actor on stage is only slightly shaded */
+.ob-coach { align-items: flex-end; min-height: 84px; }
+.ob-coach-host { flex: none; width: 104px; height: auto; margin: 0 -6px -8px -8px; transform-origin: 50% 100%; filter: drop-shadow(0 5px 0 #0004); animation: ob-face .45s cubic-bezier(.3,1.7,.5,1) both, ob-breathe 2.6s .5s ease-in-out infinite; }
+.ob-coach.joy .ob-coach-host { animation: ob-cheer .32s ease-in-out 4 alternate, ob-breathe 2.6s 1.4s ease-in-out infinite; }
+.ob-coach.alert .ob-coach-host { animation: ob-face .45s cubic-bezier(.3,1.7,.5,1) both, ob-nudge .6s .5s ease-in-out infinite alternate; }
+.ob-coach-say { margin-bottom: 14px; }
+.ob-coach-say::before { top: auto; bottom: 14px; }
+.ob-actor { filter: brightness(.86) saturate(.9); scale: .88; }
+.ob-actor.talk { filter: none; scale: 1.04; }
