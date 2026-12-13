@@ -63,3 +63,7 @@ def level_from_xp(total_xp: int) -> tuple[int, int, int]:
 # Anti-abuse limits (see docs/SECURITY.md)
 RANKED_PAIR_LIMIT_24H = 3  # rewarded ranked games vs the same opponent per day
 EARLY_FORFEIT_TURNS = 2  # a forfeit before this turn gives the winner XP only
+
+# One-time gift for beating a journey boss for the first time (the first-launch fight). Keyed per user and boss,
+# so replaying the boss never pays again and bots cannot be farmed.
+FIRST_BOSS_WIN = {"coins": 300, "crystals": 10, "xp": 100}

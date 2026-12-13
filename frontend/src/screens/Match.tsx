@@ -247,24 +247,27 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     const r = shown.rewards;
     const outcome = r?.outcome ?? (st.winner === null ? "draw" : st.winner === me ? "win" : "loss");
     result = (
-      <div className={`result-overlay r7 ${outcome}`}>
-        <div className="r7-bg" aria-hidden="true" />
-        <div className="result-title r7-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
-        <div className="r7-duo">
-          <div className={`r7-me ${outcome}`}>
-            {outcome === "win" && <span className="crown">👑</span>}
-            <Avatar url={meP.avatar} name={meP.name} size={120} className="round" ring={outcome === "loss" ? "#8a7fb0" : "linear-gradient(180deg,#ffe98a,#ff9d00)"} />
-            <small className="pl me">{meP.name}</small>
+      <div className={`result-overlay r8 ${outcome}`}>
+        <div className="r8-rays" aria-hidden="true" />
+        <img className="r8-logo" src={ui("logo")} alt="" draggable={false} />
+        <div className="r8-title"><img src={ui("laurel")} alt="" /><b className="result-title"><span>{outcome === "win" ? "ПЕРЕМОГА!" : outcome === "loss" ? "ПОРАЗКА" : "НІЧИЯ"}</span></b><img className="flip" src={ui("laurel")} alt="" /></div>
+        <div className="r8-duo">
+          <div className="r8-me">
+            {outcome === "win" && <img className="crown" src={ui("s_crown")} alt="" />}
+            <span className="pava8"><img src={meP.avatar || ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" /></span>
+            <small className="pl me ts">{meP.name}</small>
           </div>
-          <div className={`r7-op ${outcome}`}>
-            {boss ? <img className="r7-boss" src={boss.src} alt="" draggable={false} /> : <Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={84} className="round" ring="linear-gradient(180deg,#ff9ad0,#e02c8a)" />}
-            <small className="pl op">{opP.name}</small>
+          <div className="r8-op">
+            {boss ? <img className="fig" src={boss.src} alt="" draggable={false} />
+              : opRaw.is_bot ? <Puppet who="zharko" size={Math.round(Math.min(window.innerWidth, 520) * 0.34)} mood={outcome === "win" ? "sad" : "cheer"} />
+              : <span className="pava8 op"><img src={opP.avatar || ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" /></span>}
+            <small className="pl op ts">{opP.name}</small>
           </div>
         </div>
-        <div className="result-caps r7-score">
-          <div className="me"><Counter value={meP.score} from={0} as="b" /></div>
+        <div className="result-caps r8-score">
+          <div className="me ts"><Counter value={meP.score} from={0} as="b" /></div>
           <i className="vs">VS</i>
-          <div className="op"><Counter value={opP.score} from={0} as="b" /></div>
+          <div className="op ts"><Counter value={opP.score} from={0} as="b" /></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -278,14 +281,19 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           </div>
         ) : null}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
-        {r && Object.keys(r.granted).length > 0 && <div className="cap7 r7-cap">Нагороди</div>}
-        <div className="rewards r7-rew">
-          {r && Object.entries(r.granted).map(([k, v], i) => (
-            <span key={k} style={{ animationDelay: `${0.5 + i * 0.15}s` }} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
-              {v > 0 ? "+" : ""}{v} {k === "xp" ? "XP" : ""}
-            </span>
-          ))}
-        </div>
+        {r && Object.keys(r.granted).length > 0 && (
+          <div className="r8-rew">
+            <b className="cap"><img src={ui("gift")} alt="" /><span>Нагороди</span></b>
+            <div className="rewards">
+              {Object.entries(r.granted).map(([k, v], i) => (
+                <span key={k} style={{ animationDelay: `${0.5 + i * 0.15}s` }} className="tile">
+                  <img src={ui(k === "xp" ? "s_star" : k === "coins" ? "coins" : k === "crystals" ? "gem" : "s_trophy")} alt="" draggable={false} />
+                  <b className="ts">{v > 0 ? "+" : ""}{v}{k === "xp" ? " XP" : ""}</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         {opP.avatar_custom && opP.user_id != null && (
           reported ? <p className="muted small">Дякуємо, скаргу надіслано.</p> : (
             <button className="link report" onClick={() => {
@@ -294,7 +302,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             }}>Поскаржитись на аватарку суперника</button>
           )
         )}
-        <div className="row">
+        <div className="row r8-row">
           {shown.mode === "training" ? (
             <button className="btn primary" onClick={onRematchTraining}>Реванш</button>
           ) : (
@@ -315,7 +323,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
                     : "Реванш"}
             </button>
           )}
-          <button className="btn" onClick={onExit}>На головну</button>
+          <button className="btn go" onClick={onExit}>Продовжити</button>
         </div>
       </div>
     );
@@ -452,7 +460,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
 const PUPPET_MOOD: Record<string, "idle" | "cheer" | "sad" | "wow"> = { joy: "cheer", dance: "cheer", hit: "sad", sad: "sad", power: "wow" };
 
 /** One side on the stage: the player's picture in a gold ring, or the rival's figure standing on the fair, with a name plate. */
-function Fighter({ p, active, label, right, mood, figure }: {
+export function Fighter({ p, active, label, right, mood, figure }: {
   p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; figure?: string;
 }) {
   const [broken, setBroken] = useState(false);

@@ -61,6 +61,7 @@ export function App() {
   const [invite, setInvite] = useState<string | null>(null);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const sockRef = useRef<GameSocket | null>(null);
+  const firstFight = useRef(false); // after the first boss fight the player lands on the strikes tab
   const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
   const [tab, setTab] = useState<"arena" | "heroes" | "quests" | "profile">("arena");
   const [panel, setPanel] = useState<PanelId | null>(null);
@@ -170,7 +171,10 @@ export function App() {
             await api.prefs({ tutorial_done: true, selected_hero: hero }).catch(() => undefined);
             await refreshMe();
             setScreen({ name: "home" });
-            if (fightBoss) play("training", hero, "easy", "panda");
+            if (fightBoss) {
+              firstFight.current = true;
+              play("training", hero, "easy", "panda");
+            }
           }}
         />
       )}
@@ -269,6 +273,10 @@ export function App() {
           heroes={heroes}
           onExit={async () => {
             await refreshMe();
+            if (firstFight.current) {
+              firstFight.current = false;
+              setTab("heroes");
+            }
             setScreen({ name: "home" });
           }}
           onRematchTraining={async () => {

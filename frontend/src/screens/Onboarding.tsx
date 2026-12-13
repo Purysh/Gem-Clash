@@ -11,7 +11,8 @@ import { SkillGlyph } from "../icons";
 import { sfx } from "../sound";
 import { haptic } from "../telegram";
 import { BOSSES, HOST } from "./bosses";
-import { SkillDock } from "./Match";
+import { Fighter, SkillCard } from "./Match";
+import { ui } from "./MenuChrome";
 import { Puppet, type PuppetMood } from "./Puppet";
 
 const STAGE_W = Math.min(typeof window === "undefined" ? 390 : window.innerWidth, 440);
@@ -21,9 +22,9 @@ const SKILL_COLOR: Record<string, number> = { inferno: 0, frost: 1, volt: 2, for
 
 type Lesson = { id: number; title: string; goal: number; moves: number; tip: string; skill?: boolean; specials?: boolean; seed: number };
 const LESSONS: Lesson[] = [
-  { id: 0, title: "Перші кроки", goal: 60, moves: 5, seed: 11, tip: "Проведи пальцем, щоб поставити 3 однакові фрукти в ряд!" },
-  { id: 1, title: "Твій суперудар", goal: 90, moves: 6, seed: 23, skill: true, tip: "Збирай фрукти свого кольору: вони заряджають суперудар під полем!" },
-  { id: 2, title: "Останні штрихи", goal: 120, moves: 7, seed: 37, specials: true, tip: "Збери 4 в ряд, і з'явиться Ніж. Зістав його з фруктами, щоб він розрізав ряд!" },
+  { id: 0, title: "Перші кроки", goal: 60, moves: 5, seed: 11, tip: "З'єднай три однакові фрукти!" },
+  { id: 1, title: "Твій суперудар", goal: 90, moves: 6, seed: 23, skill: true, tip: "Збирай банани: вони заряджають твій удар!" },
+  { id: 2, title: "Останні штрихи", goal: 120, moves: 7, seed: 37, specials: true, tip: "З'єднай чотири: буде ніж і ще один хід!" },
 ];
 
 type Phase =
@@ -32,11 +33,14 @@ type Phase =
   | { k: "pick" }
   | { k: "lesson"; n: number };
 
+// First launch as agreed with GPT (2026-12-13): hello, the rival's challenge, then the lessons run inside the fight
+// itself (same screen as a battle, Kesha hints from his corner), then the real fight. No screens in between.
 const STAGE_LINES: { who: "host" | "rival"; text: string }[] = [
-  { who: "host", text: "Привіт! Я Кеша, ведучий ярмарку. Покажу, як тут грають!" },
+  { who: "host", text: "Привіт! Стань чемпіоном ярмарку!" },
   { who: "rival", text: BOSSES[0].taunt },
-  { who: "host", text: "Не бійся Жарка! Ти вже все вмієш, а я підказуватиму." },
 ];
+/** Lessons in the order they are played: three in a row, the knife, the super strike. */
+const LESSON_ORDER = [0, 2, 1];
 const SAVE_KEY = "gc_onboarding_step";
 const HOST_ROLE = "ведучий і твій тренер";
 const PRAISE = ["Соковито!", "Чудовий хід!", "Отак тримати!", "Красиво ріжеш!"];
@@ -46,7 +50,7 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
   const saved = useMemo(() => {
     try { return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as { phase: Phase; hero: string } | null; } catch { return null; }
   }, []);
-  const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "stage", line: 0 });
+  const [phase, setPhase] = useState<Phase>(saved && (saved.phase.k === "stage" || saved.phase.k === "lesson") && (saved.phase.k !== "stage" || saved.phase.line < STAGE_LINES.length) ? saved.phase : { k: "stage", line: 0 });
   const [hero, setHero] = useState(saved?.hero ?? "volt");
   useEffect(() => {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ phase, hero })); } catch { /* private mode */ }
@@ -63,15 +67,16 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
     const L = STAGE_LINES[phase.line];
     const boss = BOSSES[0];
     // line 0 = hello, then straight onto the board; lines 1-2 = the rival's challenge after the lessons
-    const last = phase.line === 0 || phase.line + 1 >= STAGE_LINES.length;
+    const last = phase.line + 1 >= STAGE_LINES.length;
     if (phase.line !== soundLine.current) {
       soundLine.current = phase.line;
       if (phase.line === 0) sfx.reward();
       if (phase.line === 1) sfx.ability("inferno");
     }
-    const next = () => (phase.line === 0 ? setPhase({ k: "lesson", n: 0 }) : last ? finish(hero, true) : setPhase({ k: "stage", line: phase.line + 1 }));
+    const next = () => (last ? setPhase({ k: "lesson", n: LESSON_ORDER[0] }) : setPhase({ k: "stage", line: phase.line + 1 }));
     return (
-      <div className="screen ob ob-stage" onClick={next}>
+      <div className="screen ob ob-stage ob8" onClick={next}>
+        <StageTimer k={phase.line} ms={3600} onDone={next} />
         <button className="ob-skip" onClick={(e) => { e.stopPropagation(); skip(); }}>Пропустити</button>
         <div className={`ob-spot ${L.who}`} />
         {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
@@ -90,7 +95,7 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
           <p>{L.text}</p>
           <div className="ob-bubble-foot">
             <span className="ob-pips" />
-            <small>{phase.line === 0 ? "Торкнись, щоб грати" : last ? "Торкнись: у бій!" : "Торкнись, щоб продовжити"}</small>
+            <small>{last ? "Торкнись: у бій!" : "Торкнись, щоб продовжити"}</small>
           </div>
         </div>
         {phase.line === 0 && <Confetti />}
@@ -139,11 +144,26 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
       lesson={LESSONS[phase.n]}
       hero={hero}
       skillName={heroes.find((x) => x.id === hero)?.ability_name ?? "Суперудар"}
-      onWin={() => (phase.n === 2 ? setPhase({ k: "stage", line: 1 }) : setPhase({ k: "path", step: phase.n + 1 }))}
+      onWin={() => {
+        const i = LESSON_ORDER.indexOf(phase.n);
+        if (i + 1 < LESSON_ORDER.length) setPhase({ k: "lesson", n: LESSON_ORDER[i + 1] });
+        else finish(hero, true);
+      }}
       onRetry={() => setTries((t) => t + 1)}
       onSkip={skip}
     />
   );
+}
+
+/** Moves the greeting on by itself, so the first real move comes within seconds; a tap is faster still. */
+function StageTimer({ k, ms, onDone }: { k: number; ms: number; onDone: () => void }) {
+  const cb = useRef(onDone);
+  cb.current = onDone;
+  useEffect(() => {
+    const t = window.setTimeout(() => cb.current(), ms);
+    return () => window.clearTimeout(t);
+  }, [k, ms]);
+  return null;
 }
 
 function Confetti() {
@@ -253,7 +273,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
         setIntro(false);
         scene.interactive = !busy.current;
         showHint();
-      }, 2400);
+      }, 500);
     };
     scene.onSwap = (a, b) => void play(a, b);
     const game = host.current ? createBoardGame(host.current, scene) : null;
@@ -314,7 +334,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     const left = lesson.goal - st.score;
     const madeBlade = ev.type === "swap" && (ev.steps ?? []).some((x) => (x.created ?? []).length > 0);
     if (ev.type === "ability") coach("Оце удар! Так б'є повна шкала.", "joy");
-    else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни на картку суперудару під полем.", "alert");
+    else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни на картку суперудару над полем.", "alert");
     else if (lesson.specials && madeBlade) coach("Є Ніж! Зістав його з фруктами, і він розріже весь ряд.", "alert");
     else if (ev.type === "swap" && ev.extra_move) coach("4 в ряд! Тримай додатковий хід.", "joy");
     else if (left > 0 && gained.points >= 30) coach(`${PRAISE[st.score % PRAISE.length]} Ще ${left} до мети.`, "joy");
@@ -322,9 +342,12 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     else if (lesson.skill && !st.used) coach("Очки є! Лишилось зарядити й застосувати суперудар.", "alert");
     // the skill lesson is won only once the skill has been used
     if (st.score >= lesson.goal && (!lesson.skill || st.used)) {
+      // no screen between the lessons: a cheer, then the fight simply goes on
+      coach(PRAISE[st.score % PRAISE.length], "joy");
       window.setTimeout(() => {
         sfx.win();
         setResult("win");
+        window.setTimeout(onWin, 1100);
       }, 400);
       return;
     }
@@ -381,24 +404,39 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     return { left: `${((c1 + 0.5) / 7) * 100}%`, top: `${((r1 + 0.5) / 7) * 100}%`, ["--dx" as string]: `${(c2 - c1) * 100}%`, ["--dy" as string]: `${(r2 - r1) * 100}%` } as CSSProperties;
   };
 
+  const stepNo = LESSON_ORDER.indexOf(lesson.id);
   return (
-    <div className="screen ob ob-lesson">
-      <button className="ob-skip" onClick={onSkip}>Пропустити</button>
-      <div className="ob-hud">
-        <div className="ob-goal">
-          <small>Мета</small>
-          <div className="ob-goal-bar"><i style={{ width: `${Math.min(100, (shown / lesson.goal) * 100)}%` }} /><b className="ol1">{shown} / {lesson.goal}</b></div>
+    <div className="screen match m8 ob8l">
+      <div className="m8-stage">
+        <div className="m8-tools"><button className="ob-skip ob8-skip" onClick={onSkip}>Пропустити</button></div>
+        <img className="m8-logo" src={ui("logo")} alt="" draggable={false} />
+        <Fighter p={{ name: "Ти", avatar: null } as unknown as PlayerView} active label="" />
+        <div className="m8-score" aria-label={`Очки ${shown} з ${lesson.goal}`}>
+          <small className="ts">МЕТА</small>
+          <div className="sb">
+            <div className="s me ts">{shown}</div>
+            <div className="s op ts">{lesson.goal}</div>
+            <span className="rb8"><em>{stepNo + 1}</em></span>
+          </div>
+          <div className="rt8">{LESSON_ORDER.map((_, i) => <i key={i} className={`ts ${i < stepNo ? "done" : i === stepNo ? "now" : ""}`}>{i + 1}</i>)}</div>
         </div>
-        <div className="ob-moves">
-          <small>Ходи</small>
-          <div className="ob-dots">{Array.from({ length: lesson.moves }, (_, i) => <i key={i} className={i < moves ? "on" : ""} />)}</div>
+        <Fighter p={{ name: BOSSES[0].name, avatar: null } as unknown as PlayerView} active={false} label="" figure="puppet" right />
+      </div>
+      <div className="m8-sr">
+        <div ref={meter} className={`ob8-card ${lesson.skill ? "" : "off"}`}>
+          <SkillCard mine p={{ hero, energy: charge } as PlayerView} cost={COST} ready={!!ready} name={skillName} onUse={() => void activate()} />
+          {ready && <i className="ob-hand at-btn" aria-hidden="true">👆</i>}
+        </div>
+        <div className="m8-moves" aria-label={`Лишилось ходів: ${moves}`}>
+          <small className="ts">ХОДИ</small>
+          <div>{Array.from({ length: lesson.moves }, (_, i) => <i key={i} className={`me ${i < moves ? "on" : ""}`} />)}</div>
         </div>
       </div>
-      <div className={`ob-coach ${say.mood}`}>
-        <Puppet who="kesha" size={112} className="ob-coach-pp" mood={coachMood} talkKey={say.n} />
-        <div key={`t${say.n}`} className="ob-coach-say"><b>Кеша</b>{say.text}</div>
+      <div className={`m8-timer ob8-coach ${say.mood}`}>
+        <div className="ob8-kesha"><Puppet who="kesha" size={Math.round(Math.min(window.innerWidth, 520) * 0.27)} mood={coachMood} talkKey={say.n} /></div>
+        <div key={`t${say.n}`} className="ob8-say">{say.text}</div>
       </div>
-      <div className="board-wrap ob-wrap">
+      <div className="board-wrap ob-wrap my-turn">
       <div className="board-box ob-board">
         <div ref={host} className="board" />
         {hint && !intro && !ready && (
@@ -408,21 +446,8 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
           <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
         ))}
         {toast && <div className="toast">{toast}</div>}
-        {intro && (
-          <div className="ob-ready">
-            <b className="ob-r1">Набери {lesson.goal} очок!</b>
-            <b className="ob-r2">Готовий?</b>
-            <b className="ob-r3">Вперед!</b>
-          </div>
-        )}
       </div>
       </div>
-      {lesson.skill && (
-        <div ref={meter} className="ob-dock">
-          <SkillDock p={{ hero, energy: charge } as PlayerView} cost={COST} ready={!!ready} name={skillName} onUse={() => void activate()} />
-          {ready && <i className="ob-hand at-btn" aria-hidden="true">👆</i>}
-        </div>
-      )}
       {flies.map((f) => (
         <i key={f.id} className="ob-energy" style={{ left: f.x, top: f.y, ["--tx" as string]: `${f.tx - f.x}px`, ["--ty" as string]: `${f.ty - f.y}px`, ["--c" as string]: f.color } as CSSProperties} />
       ))}
@@ -430,18 +455,6 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
         <div className="ob-cast">
           <div className="ob-cast-burst" />
           <div className="ob-cast-ic"><SkillGlyph skill={hero} size={150} /></div>
-          <Confetti />
-        </div>
-      )}
-      {result === "win" && (
-        <div className="ob-done" onClick={onWin}>
-          <b className="ob-done-t">Пройдено!</b>
-          <div className="ob-stars">{[0, 1, 2].map((i) => <i key={i} style={{ animationDelay: `${0.3 + i * 0.2}s` }}>★</i>)}</div>
-          <div className="ob-done-host">
-            <Puppet who="kesha" size={128} mood="cheer" />
-            <div className="ob-bubble host static side"><b>{HOST.name}</b><p>{lesson.id === 2 ? "Ти готовий до справжнього бою. Жарко вже чекає!" : lesson.id === 1 ? "Суперудар вирішує бої. Запам'ятай цей прийом!" : "Швидко вчишся! Далі покажу твій суперудар."}</p></div>
-          </div>
-          <button className="btn primary big">Далі</button>
           <Confetti />
         </div>
       )}

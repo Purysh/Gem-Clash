@@ -78,7 +78,7 @@ fs.mkdirSync(out, { recursive: true });
   await page.locator(".modal .btn.danger").click();
   await page.locator(".result-overlay").waitFor({ timeout: 10000 });
   const forfeitText = await page.locator(".result-overlay").innerText();
-  await page.getByRole("button", { name: "На головну" }).click();
+  await page.getByRole("button", { name: "Продовжити" }).click();
   await page.getByRole("button", { name: /БІЙ!/ }).waitFor();
   await page.waitForTimeout(500);
   const lvl = await page.locator(".pbar8").innerText();

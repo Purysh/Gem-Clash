@@ -210,3 +210,42 @@ def test_training_against_named_boss(client):
         st = recv_until(ws, lambda m: m["t"] == "match.state")
         bot = st["players"][1 - st["you"]]
         assert bot["is_bot"] is True and bot["name"] == "Панда Жарко" and bot["hero"] == "inferno"
+
+
+def test_first_boss_win_bonus_paid_once(client, monkeypatch):
+    from app import matches as mm
+    from app.economy import FIRST_BOSS_WIN
+    from engine.match import Command
+
+    monkeypatch.setattr(mm, "choose_command", lambda match, player, diff, rng: Command("forfeit", player))
+    tok = login(client)
+
+    def beat_boss(boss):
+        with client.websocket_connect("/ws") as ws:
+            auth(ws, tok)
+            msg = {"t": "training.start", "hero": "volt", "difficulty": "easy", "req": 1}
+            if boss:
+                msg["boss"] = boss
+            ws.send_json(msg)
+            last = recv_until(ws, lambda m: m["t"] == "match.state")
+            mid, me, seq = last["match_id"], last["you"], 0
+            while not last["state"]["finished"]:
+                if last["state"]["turn_player"] == me:
+                    from engine.board import Board
+                    a, c = Board.from_snapshot(DEFAULT_RULES, last["state"]["board"]).valid_moves()[0]
+                    seq += 1
+                    ws.send_json({"t": "match.swap", "match_id": mid, "a": list(a), "b": list(c), "seq": seq})
+                last = recv_until(ws, lambda m: m["t"] == "match.event")
+            return last["rewards"]
+
+    before = client.get("/api/me", headers=H(tok)).json()
+    first = beat_boss("panda")
+    assert first["outcome"] == "win"
+    assert first["granted"]["coins"] == FIRST_BOSS_WIN["coins"]
+    assert first["granted"]["crystals"] == FIRST_BOSS_WIN["crystals"]
+    after = client.get("/api/me", headers=H(tok)).json()
+    assert after["coins"] >= before["coins"] + 300 and after["crystals"] >= before["crystals"] + 10  # level-ups may add more
+    second = beat_boss("panda")
+    assert second["outcome"] == "win" and "coins" not in second["granted"]
+    plain = beat_boss(None)
+    assert "coins" not in plain["granted"]

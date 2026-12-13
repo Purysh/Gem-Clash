@@ -67,7 +67,7 @@ async function playToEnd(a, b, limitMs = 300000) {
   await A.locator(".board canvas").waitFor({ timeout: 15000 });
   await B.locator(".board canvas").waitFor({ timeout: 15000 });
   await A.waitForTimeout(800);
-  res.rankedTag = await A.locator(".rtabs").getAttribute("aria-label");
+  res.rankedTag = await A.locator(".rt8").getAttribute("aria-label");
   res.opponentIsBot = await A.locator(".m6-f em", { hasText: "бот" }).count();
   await A.screenshot({ path: `${out}/02_ranked_A.png` });
   await B.screenshot({ path: `${out}/03_ranked_B.png` });
@@ -87,28 +87,30 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.getByRole("button", { name: "Прийняти реванш" }).click();
   await A.waitForFunction(() => !document.querySelector(".result-overlay"), null, { timeout: 10000 });
   await A.waitForTimeout(500);
-  res.rematchTag = await A.locator(".rtabs").getAttribute("aria-label");
+  res.rematchTag = await A.locator(".rt8").getAttribute("aria-label");
   await A.getByRole("button", { name: "Здатися" }).first().click();
   await A.locator(".modal .btn.danger").click();
   await B.locator(".result-overlay").waitFor({ timeout: 10000 });
   res.forfeitResultB = await B.locator(".result-title").innerText();
-  await A.getByRole("button", { name: "На головну" }).click();
-  await B.getByRole("button", { name: "На головну" }).click();
+  await A.getByRole("button", { name: "Продовжити" }).click();
+  await B.getByRole("button", { name: "Продовжити" }).click();
 
   // friendly duel by invite code
-  await A.getByRole("button", { name: /Дуель/ }).first().click();
+  await A.getByRole("button", { name: "Профіль" }).click();
+  await A.getByRole("button", { name: /Запросити друга/ }).first().click();
   await A.getByRole("button", { name: "Створити запрошення" }).click();
   const code = (await A.locator(".invite-code").innerText()).trim();
   await A.screenshot({ path: `${out}/07_invite_A.png` });
-  await B.getByRole("button", { name: /Дуель/ }).first().click();
+  await B.getByRole("button", { name: "Профіль" }).click();
+  await B.getByRole("button", { name: /Запросити друга/ }).first().click();
   await B.getByPlaceholder("Код друга").fill(code);
   await B.getByRole("button", { name: "Приєднатися" }).click();
   await A.locator(".board canvas").waitFor({ timeout: 10000 });
   await B.locator(".board canvas").waitFor({ timeout: 10000 });
-  res.duelTag = await B.locator(".rtabs").getAttribute("aria-label");
+  res.duelTag = await B.locator(".rt8").getAttribute("aria-label");
   // B loses connection: A sees it
   await B.context().close();
-  await A.getByText("НЕ В МЕРЕЖІ").waitFor({ timeout: 10000 });
+  await A.getByText("офлайн").waitFor({ timeout: 10000 });
   await A.screenshot({ path: `${out}/08_opponent_offline.png` });
   res.offlineShown = true;
   res.errors = errors;

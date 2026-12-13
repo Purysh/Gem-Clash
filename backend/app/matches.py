@@ -24,7 +24,7 @@ from engine.rules import Rules
 
 from .db import Database, HeroOwnership, MatchRecord, User, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR,
-                      RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
+                      FIRST_BOSS_WIN, RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
 from .kv import KV, MemoryKV
 from .avatars import avatar_url
 from .ledger import apply_delta
@@ -581,6 +581,14 @@ class MatchService:
                                               f"match:{lm.id}:{seat}:{cur}", floor=0)
                         if e is not None:
                             granted[cur] = e.delta
+                    if lm.mode == "training" and outcome == "win" and "no_moves" not in flags and not early_forfeit:
+                        boss_id = next((b for b, (nm, _) in TRAINING_BOSSES.items() if nm == lm.names[1 - seat]), None)
+                        if boss_id is not None:
+                            for cur, amount in FIRST_BOSS_WIN.items():
+                                e = await apply_delta(s, user, cur, amount, "first_boss_win", lm.id,
+                                                      f"first_boss:{uid}:{boss_id}:{cur}", floor=0)
+                                if e is not None:
+                                    granted[cur] = granted.get(cur, 0) + e.delta
                     p = m.players[seat]
                     counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
                     user.best_trophies = max(user.best_trophies, user.trophies)
