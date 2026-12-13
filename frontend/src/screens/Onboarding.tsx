@@ -1,8 +1,9 @@
-// First launch as a little show: splash -> the host greets you, a rival taunts -> the training path
-// (3 short solo levels on the real board) -> the first boss. Lessons run on a client copy of the rules
+// First launch as a little show: the host greets you, a rival taunts -> the training path
+// (3 short solo levels on the real board) -> the first boss. The host (Кеша) is the player's coach and
+// never leaves: he shares the stage with the rival, leads the path, and comments every lesson move. Lessons run on a client copy of the rules
 // (game/lessonEngine.ts): no opponent, no rewards, nothing stored except "tutorial done".
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { HeroInfo, MatchEvent } from "../api";
+import type { HeroInfo, MatchEvent, PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
 import { LessonBoard } from "../game/lessonEngine";
 import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
@@ -10,68 +11,58 @@ import { SkillGlyph } from "../icons";
 import { sfx } from "../sound";
 import { haptic } from "../telegram";
 import { BOSSES, HOST } from "./bosses";
+import { SkillDock } from "./Match";
 
-const BASE = import.meta.env.BASE_URL ?? "/";
 const STARTERS = ["volt", "inferno", "frost"];
 const SKILL_COLOR: Record<string, number> = { inferno: 0, frost: 1, volt: 2, forest: 3, cosmos: 4 };
 
 type Lesson = { id: number; title: string; goal: number; moves: number; tip: string; skill?: boolean; specials?: boolean; seed: number };
 const LESSONS: Lesson[] = [
   { id: 0, title: "Перші кроки", goal: 60, moves: 5, seed: 11, tip: "Проведи пальцем, щоб поставити 3 однакові фрукти в ряд!" },
-  { id: 1, title: "Твій скіл", goal: 90, moves: 6, seed: 23, skill: true, tip: "Збирай фрукти кольору свого скіла: вони заряджають шкалу!" },
+  { id: 1, title: "Твій суперудар", goal: 90, moves: 6, seed: 23, skill: true, tip: "Збирай фрукти свого кольору: вони заряджають суперудар під полем!" },
   { id: 2, title: "Останні штрихи", goal: 120, moves: 7, seed: 37, specials: true, tip: "Збери 4 в ряд, і з'явиться Ніж. Зістав його з фруктами, щоб він розрізав ряд!" },
 ];
 
 type Phase =
-  | { k: "splash" }
   | { k: "stage"; line: number }
   | { k: "path"; step: number }
   | { k: "pick" }
   | { k: "lesson"; n: number };
 
 const STAGE_LINES: { who: "host" | "rival"; text: string }[] = [
-  { who: "host", text: "Привіт! Я Кеша. Ласкаво просимо на Фруктовий ярмарок, де всі суперечки вирішують дуеллю фруктів!" },
+  { who: "host", text: "Привіт! Я Кеша, ведучий Фруктового ярмарку. Навчу тебе грати і підказуватиму в кожному бою!" },
   { who: "rival", text: BOSSES[0].taunt },
-  { who: "host", text: "Спокійно, Жарко! Спершу коротке тренування, а тоді новачок покаже, хто тут майстер." },
+  { who: "host", text: "Не зважай на Жарка! Три короткі уроки зі мною, і ти його здолаєш." },
 ];
+const HOST_ROLE = "ведучий і твій тренер";
+const PRAISE = ["Соковито!", "Чудовий хід!", "Отак тримати!", "Красиво ріжеш!"];
 
 export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (hero: string, fightBoss: boolean) => void }) {
-  const [phase, setPhase] = useState<Phase>({ k: "splash" });
+  const [phase, setPhase] = useState<Phase>({ k: "stage", line: 0 });
   const [hero, setHero] = useState("volt");
   const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (phase.k !== "splash") return;
-    const t = window.setTimeout(() => setPhase({ k: "stage", line: 0 }), 2200);
-    return () => window.clearTimeout(t);
-  }, [phase.k]);
   const skip = () => onDone(hero, false);
-
-  if (phase.k === "splash")
-    return (
-      <div className="screen ob ob-splash" onClick={() => setPhase({ k: "stage", line: 0 })}>
-        <div className="ob-logo"><b>GEM</b><b>CLASH</b><i className="ob-shine" /></div>
-        <div className="ob-fruits">{[0, 1, 2, 3, 4].map((i) => <img key={i} src={`${BASE}fruits/gem_${i}.png`} alt="" style={{ animationDelay: `${i * 0.12}s` }} />)}</div>
-        <div className="ob-loading">Завантаження…</div>
-      </div>
-    );
 
   if (phase.k === "stage") {
     const L = STAGE_LINES[phase.line];
     const boss = BOSSES[0];
+    const last = phase.line + 1 >= STAGE_LINES.length;
     return (
-      <div className="screen ob ob-stage" onClick={() => (phase.line + 1 < STAGE_LINES.length ? setPhase({ k: "stage", line: phase.line + 1 }) : setPhase({ k: "path", step: 0 }))}>
+      <div className="screen ob ob-stage" onClick={() => (last ? setPhase({ k: "path", step: 0 }) : setPhase({ k: "stage", line: phase.line + 1 }))}>
         <button className="ob-skip" onClick={(e) => { e.stopPropagation(); skip(); }}>Пропустити</button>
-        <Awning />
         <div className={`ob-spot ${L.who}`} />
-        {L.who === "rival" ? (
-          <img key={`r${phase.line}`} className="ob-char rival" src={boss.src} alt={boss.name} />
-        ) : (
-          <HostImg key={`h${phase.line}`} className="ob-char host" />
-        )}
+        {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
+        <div className={`ob-duo ${phase.line === 0 ? "solo" : ""}`}>
+          <div className={`ob-actor host ${L.who === "host" ? "talk" : ""}`}><HostImg /></div>
+          {phase.line > 0 && <div className={`ob-actor rival ${L.who === "rival" ? "talk" : ""}`}><img src={boss.src} alt={boss.name} /></div>}
+        </div>
         <div key={phase.line} className={`ob-bubble ${L.who}`}>
-          <b>{L.who === "host" ? HOST.name : boss.name}</b>
+          <b>{L.who === "host" ? <>{HOST.name} <em>{HOST_ROLE}</em></> : <>{boss.name} <em>перший суперник</em></>}</b>
           <p>{L.text}</p>
-          <small>Торкнись, щоб продовжити</small>
+          <div className="ob-bubble-foot">
+            <span className="ob-pips">{STAGE_LINES.map((_, i) => <i key={i} className={i <= phase.line ? "on" : ""} />)}</span>
+            <small>{last ? "Торкнись, щоб почати" : "Торкнись, щоб продовжити"}</small>
+          </div>
         </div>
         {phase.line === 0 && <Confetti />}
       </div>
@@ -91,13 +82,14 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
   if (phase.k === "pick")
     return (
       <div className="screen ob ob-pick">
-        <Awning />
-        <HostImg className="ob-char host small" />
-        <div className="ob-bubble host static">
-          <b>{HOST.name}</b>
-          <p>Обери свій перший скіл — це твій суперудар. Пізніше відкриєш ще три.</p>
+        <div className="ob-path-host">
+          <HostImg className="ob-char host small" />
+          <div className="ob-bubble host static side">
+            <b>{HOST.name}</b>
+            <p>Обери свій перший суперудар. Усі три однаково сильні, а пізніше відкриєш ще три.</p>
+          </div>
         </div>
-        <div className="pick3" role="radiogroup" aria-label="Перший скіл">
+        <div className="pick3" role="radiogroup" aria-label="Перший суперудар">
           {STARTERS.map((h) => (
             <button key={h} role="radio" aria-checked={hero === h} className={hero === h ? "on" : ""}
               style={{ ["--hero" as string]: HERO_THEME[h].color }}
@@ -117,20 +109,11 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
       key={`${phase.n}-${tries}`}
       lesson={LESSONS[phase.n]}
       hero={hero}
+      skillName={heroes.find((x) => x.id === hero)?.ability_name ?? "Суперудар"}
       onWin={() => setPhase({ k: "path", step: phase.n + 1 })}
       onRetry={() => setTries((t) => t + 1)}
       onSkip={skip}
     />
-  );
-}
-
-/** The festival dressing: striped market awning and a string of lanterns. */
-function Awning() {
-  return (
-    <div className="ob-awning" aria-hidden="true">
-      <div className="ob-stripes" />
-      <div className="ob-lanterns">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.25}s` }} />)}</div>
-    </div>
   );
 }
 
@@ -148,15 +131,14 @@ function TrainingPath({ step, hero, onPlay, onSkip }: { step: number; hero: stri
   const boss = BOSSES[0];
   const nodes = [
     { label: "Перші кроки", icon: <span className="ob-num">1</span> },
-    { label: "Твій скіл", icon: step > 1 ? <SkillGlyph skill={hero} size={44} /> : <span className="ob-num">2</span> },
+    { label: "Твій суперудар", icon: step > 1 ? <SkillGlyph skill={hero} size={44} /> : <span className="ob-num">2</span> },
     { label: "Останні штрихи", icon: <span className="ob-num">3</span> },
     { label: `Бос: ${boss.name}`, icon: <img className="ob-boss-full" src={boss.src} alt="" /> },
   ];
-  const lines = ["Почнемо з простого: збирай фрукти і набирай очки!", "Чудово! Тепер навчимося бити скілом.", "Ти швидко вчишся! Лишились особливі фрукти.", `Готовий? ${boss.name} уже чекає на арені!`];
+  const lines = ["Почнемо з простого: збирай фрукти і набирай очки!", "Чудово! Тепер навчимося бити суперударом.", "Ти швидко вчишся! Лишились особливі фрукти.", `Готовий? ${boss.name} уже чекає на арені!`];
   return (
     <div className="screen ob ob-path">
       <button className="ob-skip" onClick={onSkip}>Пропустити</button>
-      <Awning />
       <h2 className="ob-path-title ol">Шлях новачка</h2>
       <div className="ob-track">
         {nodes.map((n, i) => (
@@ -168,7 +150,7 @@ function TrainingPath({ step, hero, onPlay, onSkip }: { step: number; hero: stri
       </div>
       <div className="ob-path-host">
         <HostImg className="ob-char host small" />
-        <div className="ob-bubble host static"><p>{lines[step]}</p></div>
+        <div className="ob-bubble host static side" key={step}><b>{HOST.name}</b><p>{lines[step]}</p></div>
       </div>
       <button className="btn primary big ob-play" onClick={onPlay}>{step === 3 ? "У БІЙ!" : "ГРАТИ"}</button>
       <i className="ob-hand" aria-hidden="true">👆</i>
@@ -178,7 +160,7 @@ function TrainingPath({ step, hero, onPlay, onSkip }: { step: number; hero: stri
 
 type Fly = { id: number; x: number; y: number; tx: number; ty: number; color: string };
 
-function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson; hero: string; onWin: () => void; onRetry: () => void; onSkip: () => void }) {
+function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { lesson: Lesson; hero: string; skillName: string; onWin: () => void; onRetry: () => void; onSkip: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene | null>(null);
@@ -208,6 +190,9 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
   const [result, setResult] = useState<"win" | "lose" | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [cast, setCast] = useState(false);
+  // the host coaches every move: `say` is his current line, `mood` makes his face hop
+  const [say, setSay] = useState<{ text: string; mood: "tip" | "joy" | "alert"; n: number }>({ text: lesson.tip, mood: "tip", n: 0 });
+  const coach = (text: string, mood: "tip" | "joy" | "alert" = "tip") => setSay((p) => ({ text, mood, n: p.n + 1 }));
   const busy = useRef(false);
   const COST = 6;
   const skillColor = SKILL_COLOR[hero] ?? 2;
@@ -289,6 +274,15 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
     setScore(st.score);
     setCharge(st.charge);
     setMoves(st.moves);
+    const left = lesson.goal - st.score;
+    const madeBlade = ev.type === "swap" && (ev.steps ?? []).some((x) => (x.created ?? []).length > 0);
+    if (ev.type === "ability") coach("Оце удар! Так б'є повна шкала.", "joy");
+    else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни «Активувати» під полем.", "alert");
+    else if (lesson.specials && madeBlade) coach("Є Ніж! Зістав його з фруктами, і він розріже весь ряд.", "alert");
+    else if (ev.type === "swap" && ev.extra_move) coach("4 в ряд! Тримай додатковий хід.", "joy");
+    else if (left > 0 && gained.points >= 30) coach(`${PRAISE[st.score % PRAISE.length]} Ще ${left} до мети.`, "joy");
+    else if (left > 0) coach(lesson.skill && !st.used ? `Збирай фрукти свого кольору: шкала ${st.charge}/${COST}.` : `Ще ${left} очок до мети. Шукай довші ряди!`);
+    else if (lesson.skill && !st.used) coach("Очки є! Лишилось зарядити й застосувати суперудар.", "alert");
     // the skill lesson is won only once the skill has been used
     if (st.score >= lesson.goal && (!lesson.skill || st.used)) {
       window.setTimeout(() => {
@@ -363,17 +357,10 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
           <div className="ob-dots">{Array.from({ length: lesson.moves }, (_, i) => <i key={i} className={i < moves ? "on" : ""} />)}</div>
         </div>
       </div>
-      {lesson.skill && (
-        <div className={`ob-skill ${ready ? "ready" : ""}`}>
-          <div ref={meter} className="ob-meter">
-            <SkillGlyph skill={hero} size={48} />
-            <div className="ob-charge"><i style={{ width: `${(charge / COST) * 100}%`, background: HERO_THEME[hero]?.color }} /><b className="ol1">{charge}/{COST}</b></div>
-          </div>
-          <button className="btn primary ob-activate" disabled={!ready} onClick={() => void activate()}>Активувати</button>
-          {ready && <i className="ob-hand at-btn" aria-hidden="true">👆</i>}
-        </div>
-      )}
-      <div className="ob-tip">{lesson.tip}</div>
+      <div className={`ob-coach ${say.mood}`}>
+        <img key={`f${say.n}`} className="ob-coach-face" src={HOST.face} alt={HOST.name} />
+        <div key={`t${say.n}`} className="ob-coach-say"><b>Кеша</b>{say.text}</div>
+      </div>
       <div className="board-wrap ob-wrap">
       <div className="board-box ob-board">
         <div ref={host} className="board" />
@@ -393,6 +380,12 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
         )}
       </div>
       </div>
+      {lesson.skill && (
+        <div ref={meter} className="ob-dock">
+          <SkillDock p={{ hero, energy: charge } as PlayerView} cost={COST} ready={!!ready} name={skillName} onUse={() => void activate()} />
+          {ready && <i className="ob-hand at-btn" aria-hidden="true">👆</i>}
+        </div>
+      )}
       {flies.map((f) => (
         <i key={f.id} className="ob-energy" style={{ left: f.x, top: f.y, ["--tx" as string]: `${f.tx - f.x}px`, ["--ty" as string]: `${f.ty - f.y}px`, ["--c" as string]: f.color } as CSSProperties} />
       ))}
@@ -407,6 +400,10 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
         <div className="ob-done" onClick={onWin}>
           <b className="ob-done-t">Пройдено!</b>
           <div className="ob-stars">{[0, 1, 2].map((i) => <i key={i} style={{ animationDelay: `${0.3 + i * 0.2}s` }}>★</i>)}</div>
+          <div className="ob-done-host">
+            <HostImg className="ob-char host small cheer" />
+            <div className="ob-bubble host static side"><b>{HOST.name}</b><p>{lesson.id === 2 ? "Ти готовий до справжнього бою. Жарко вже чекає!" : lesson.id === 1 ? "Суперудар вирішує бої. Запам'ятай цей прийом!" : "Швидко вчишся! Далі покажу твій суперудар."}</p></div>
+          </div>
           <button className="btn primary big">Далі</button>
           <Confetti />
         </div>
@@ -414,7 +411,10 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
       {result === "lose" && (
         <div className="ob-done lose">
           <b className="ob-done-t">Майже!</b>
-          <p>Ходи скінчились. Спробуємо ще раз?</p>
+          <div className="ob-done-host">
+            <HostImg className="ob-char host small" />
+            <div className="ob-bubble host static side"><b>{HOST.name}</b><p>Ходи скінчились, таке буває. Спробуймо ще раз, я підкажу!</p></div>
+          </div>
           <button className="btn primary big" onClick={onRetry}>Ще раз</button>
           <button className="link" onClick={onSkip}>Пропустити навчання</button>
         </div>

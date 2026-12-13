@@ -8,6 +8,7 @@ import { Home, type PlayMode } from "./screens/Home";
 import { MatchScreen } from "./screens/Match";
 import { Searching } from "./screens/Searching";
 import { Tutorial } from "./screens/Tutorial";
+import { Logo, Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
 import { startParam } from "./telegram";
@@ -36,8 +37,21 @@ export const LOBBY_ERRORS: Record<string, string> = {
   bad_invite: "Невірний код запрошення.",
 };
 
+const BOOT_BASE = import.meta.env.BASE_URL ?? "/";
+const BOOT_PICS = [...[0, 1, 2, 3, 4].map((i) => `fruits/gem_${i}.png`), "heroes/host.webp", "heroes/host-face.webp", "heroes/inferno.webp"].map((f) => BOOT_BASE + f);
+/** Warm the browser cache with the first screens' pictures; never holds the game longer than 2.5 s. */
+function preload(urls: string[]) {
+  const all = Promise.all(urls.map((u) => new Promise<void>((res) => {
+    const im = new Image();
+    im.onload = im.onerror = () => res();
+    im.src = u;
+  })));
+  return Promise.race([all, new Promise((r) => window.setTimeout(r, 2500))]);
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "loading" });
+  const [boot, setBoot] = useState(0.12);
   const [me, setMe] = useState<Me | null>(null);
   const [heroes, setHeroes] = useState<HeroInfo[]>([]);
   const [net, setNet] = useState<GameSocket["status"]>("connecting");
@@ -61,8 +75,12 @@ export function App() {
     let off: (() => void) | undefined;
     (async () => {
       try {
+        const t0 = Date.now();
+        const pictures = preload(BOOT_PICS); // start early: they travel while we sign in
         await login();
+        setBoot(0.45);
         const [m, cfg, pr] = await Promise.all([api.me(), api.config(), api.progress()]);
+        setBoot(0.8);
         setMe(m);
         setProgress(pr);
         setHeroes(cfg.heroes);
@@ -92,7 +110,12 @@ export function App() {
           }
         });
         sock.connect();
-        setScreen(m.tutorial_done || pendingDuel ? { name: "home" } : { name: "tutorial" });
+        // the logo gets to finish its entrance, and the first screen never pops in without its pictures
+        await Promise.all([pictures, new Promise((r) => window.setTimeout(r, Math.max(0, 1700 - (Date.now() - t0))))]);
+        setBoot(1);
+        await new Promise((r) => window.setTimeout(r, 420));
+        const next: Screen = m.tutorial_done || pendingDuel ? { name: "home" } : { name: "tutorial" };
+        setScreen((s) => (s.name === "loading" ? next : s)); // a resumed match may already be on screen
       } catch (e) {
         const code = e instanceof ApiError ? e.code : "network";
         setScreen({ name: "error", message: ERRORS[code] ?? "Немає з'єднання із сервером. Спробуйте ще раз." });
@@ -116,17 +139,11 @@ export function App() {
     }
   };
 
-  if (screen.name === "loading")
-    return (
-      <div className="center-screen">
-        <div className="logo">GEM<span>CLASH</span></div>
-        <div className="spinner" />
-      </div>
-    );
+  if (screen.name === "loading") return <Splash progress={boot} />;
   if (screen.name === "error")
     return (
       <div className="center-screen">
-        <div className="logo">GEM<span>CLASH</span></div>
+        <Logo small />
         <p className="muted">{screen.message}</p>
         <button className="btn primary" onClick={() => location.reload()}>Спробувати ще раз</button>
       </div>

@@ -485,7 +485,7 @@ const SKILL_FRUIT: Record<string, number> = { inferno: 0, frost: 1, volt: 2, for
 const SKILL_TINT: Record<string, string> = { inferno: "red", frost: "orange", volt: "yellow", forest: "green", cosmos: "purple", king: "gold" };
 
 /** The player's super-strike card under the board (owner's mockup, 2026-12-13): framed in its fruit colour, charge count, bar, and a big «Активувати». */
-function SkillDock({ p, cost, ready, name, onUse }: { p: PlayerView; cost: number; ready: boolean; name: string; onUse: () => void }) {
+export function SkillDock({ p, cost, ready, name, onUse }: { p: PlayerView; cost: number; ready: boolean; name: string; onUse: () => void }) {
   const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
   const fi = SKILL_FRUIT[p.hero];
   const base = import.meta.env.BASE_URL ?? "/";
