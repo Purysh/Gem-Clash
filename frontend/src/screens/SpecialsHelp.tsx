@@ -7,15 +7,16 @@ const img = (n: string) => `${BASE}fruits/${n}.png`;
 function Pic({ n, v, gold }: { n: string; v?: boolean; gold?: boolean }) {
   return (
     <span className={`sp-pic ${v ? "v" : ""} ${gold ? "gold" : ""}`}>
-      <img src={img(n.startsWith("lance_") ? `rocket_${n.slice(6)}` : n.startsWith("vortex_") ? `bomb3_${n.slice(7)}` : n === "core" ? "core3" : n)} alt="" />
+      <img src={img(n.startsWith("lance_") ? `${v ? "dagger" : "knife"}_${n.slice(6)}` : n.startsWith("vortex_") ? `bomb3_${n.slice(7)}` : n === "core" ? "core3" : n)} alt="" />
     </span>
   );
 }
 
 const SPECIALS: { pic: JSX.Element; name: string; how: string; what: string }[] = [
-  { pic: <Pic n="lance_0" />, name: "Ракета", how: "4 в ряд", what: "Летить уздовж ряду або стовпця, куди дивиться ніс, і збиває все на шляху." },
+  { pic: <Pic n="lance_0" />, name: "Ніж", how: "4 в ряд", what: "Розрізає весь ряд." },
+  { pic: <Pic n="lance_4" v />, name: "Кинжал", how: "4 у стовпець", what: "Розрізає весь стовпець." },
   { pic: <Pic n="vortex_1" />, name: "Бомба", how: "Т або Г", what: "Вибухає і знищує квадрат 3×3 навколо себе." },
-  { pic: <Pic n="core" />, name: "Райдужне ядро", how: "5 в ряд", what: "Поміняй з будь-яким фруктом: зникнуть усі фрукти цього кольору." },
+  { pic: <Pic n="core" />, name: "Блискавка", how: "5 в ряд", what: "Поміняй з будь-яким фруктом: зникнуть усі фрукти цього кольору." },
   { pic: <Pic n="gem_2" gold />, name: "Золотий фрукт", how: "випадає сам", what: "Дає ×3 очок, коли його знищити." },
 ];
 
@@ -23,7 +24,7 @@ const COMBOS: { a: JSX.Element; b: JSX.Element; what: string }[] = [
   { a: <Pic n="lance_3" />, b: <Pic n="lance_4" v />, what: "Хрест: весь ряд і весь стовпець." },
   { a: <Pic n="lance_2" />, b: <Pic n="vortex_0" />, what: "Три ряди і три стовпці одразу." },
   { a: <Pic n="vortex_4" />, b: <Pic n="vortex_3" />, what: "Великий вибух 5×5." },
-  { a: <Pic n="core" />, b: <Pic n="lance_1" />, what: "Найчастіші фрукти стають ракетами і злітають." },
+  { a: <Pic n="core" />, b: <Pic n="lance_1" />, what: "Найчастіші фрукти стають ножами і ріжуть поле." },
   { a: <Pic n="core" />, b: <Pic n="vortex_2" />, what: "Найчастіші фрукти стають бомбами і вибухають." },
   { a: <Pic n="core" />, b: <Pic n="core" />, what: "Очищує все поле!" },
 ];

@@ -104,7 +104,7 @@ export function SkillIcon({ skill, size, className, locked, still }: { skill: st
 /** Short flavour line under each skill. */
 export const SKILL_TAG: Record<string, string> = {
   inferno: "Вогонь · вибухи", frost: "Лід · хрест через поле", volt: "Блискавка · списи",
-  forest: "Природа · перефарбування", cosmos: "Космос · ядро", king: "Корона · зайвий хід",
+  forest: "Природа · перефарбування", cosmos: "Космос · блискавка", king: "Корона · зайвий хід",
 };
 
 /** Kept for places that want the flat elemental symbol (small badges). */

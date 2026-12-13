@@ -836,4 +836,3 @@ html, body, #root { background: radial-gradient(120% 70% at 50% 0%, #6b2fb8 0%, 
 .rtabs i.done { background: #5a35c8; color: #fff; }
 .rtabs i.now { background: linear-gradient(180deg, #ffe14d, #ff9d00); color: var(--ink); transform: scale(1.15); box-shadow: 0 0 10px #ffd34d; }
 .rtabs i.fin:not(.now):not(.done) { color: #ff8f1f; }
-.sp-pic.v img { transform: rotate(-90deg); }
