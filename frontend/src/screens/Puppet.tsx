@@ -12,6 +12,24 @@ type Part = { name: string; role: string; pivot: number[]; at: number[]; rot: nu
 type Rig = { w: number; h: number; foot: number; parts: Part[]; hold?: { part: string; name: string; at: number[]; w: number } };
 export type PuppetWho = keyof typeof RIG;
 
+const castDone = new Set<string>();
+const castWarm = new Map<string, Promise<void>>();
+/** Download every picture of a character (parts, faces, held prop), so a puppet never shows up half-assembled. */
+export function warmCast(who: PuppetWho): Promise<void> {
+  let p = castWarm.get(who);
+  if (!p) {
+    const rig = RIG[who] as Rig;
+    const names = [...rig.parts.map((x) => x.name), ...FACES.filter((f) => f !== "head"), ...(rig.hold ? [rig.hold.name] : [])];
+    p = Promise.all([...new Set(names)].map((n) => new Promise<void>((res) => {
+      const im = new Image();
+      im.onload = im.onerror = () => res();
+      im.src = `${BASE}cast2d/${who}/${n}.webp`;
+    }))).then(() => void castDone.add(who));
+    castWarm.set(who, p);
+  }
+  return p;
+}
+
 /** `talkKey` restarts a short burst of talking (a new line in the bubble); `enter`: "fly" = a bird arrives on an arc flapping, "run" = a walker bounds in from the right edge. */
 export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, className }: {
   who: PuppetWho; size: number; mood?: PuppetMood; talkKey?: string | number; enter?: "fly" | "run" | "magic" | "fire"; flip?: boolean; className?: string;
@@ -19,6 +37,15 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
   const rig = RIG[who] as Rig;
   const [face, setFace] = useState<Face>("head");
   const [burst, setBurst] = useState(false);
+  // the character walks on only when all of its pictures are in (its entrance starts at that moment)
+  const [ready, setReady] = useState(castDone.has(who));
+  useEffect(() => {
+    if (castDone.has(who)) return setReady(true);
+    let live = true;
+    setReady(false);
+    void warmCast(who).then(() => live && setReady(true));
+    return () => { live = false; };
+  }, [who]);
 
   // a new line: talk for a moment, then settle into the mood
   useEffect(() => {
@@ -57,6 +84,7 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
   }, [act, talking]);
 
   const k = size / rig.w;
+  if (!ready) return <div className={`pp ${className ?? ""}`} style={{ width: size, height: rig.h * k }} aria-hidden="true" />;
   return (
     <div className={`pp m-${act} ${enter ? `pp-enter-${enter}` : ""} ${className ?? ""}`} style={{ width: size, height: rig.h * k }} aria-hidden="true">
       <i className="pp-shadow" style={{ top: rig.foot * k - 9 * k, width: 230 * k, height: 34 * k, marginLeft: -115 * k }} />

@@ -1,14 +1,13 @@
 import { useState } from "react";
 import type { HeroInfo } from "../api";
-import { FRUIT_SPRITES } from "../game/fruitSprites";
+import { FRUIT_SPRITES, fruitUrl } from "../game/fruitSprites";
 import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
 import { SkillDemo } from "../game/SkillDemo";
 import { haptic } from "../telegram";
 import { CombosList, SpecialsList } from "./SpecialsHelp";
 
 const STARTERS = ["volt", "inferno", "frost"];
-const BASE = import.meta.env.BASE_URL ?? "/";
-const fruit = (i: number | string) => { const n = typeof i === "number" ? `gem_${i}` : i; return FRUIT_SPRITES.includes(n) ? `${BASE}fruits/${n}.png` : ""; };
+const fruit = (i: number | string) => { const n = typeof i === "number" ? `gem_${i}` : i; return FRUIT_SPRITES.includes(n) ? fruitUrl(n) : ""; };
 
 type Step = { title: string; text: string; mood?: "joy" | "power" | "idle"; fruits?: (number | string)[]; list?: "specials" | "combos" };
 const STEPS: Step[] = [

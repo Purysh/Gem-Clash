@@ -243,17 +243,20 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     const scene = new BoardScene();
     sceneRef.current = scene;
     if (import.meta.env.DEV) Object.assign(window, { __maScene: scene });
+    // The intro counts from the moment the board is really drawn: on a slow connection the art arrives late,
+    // and a timer started earlier used to unlock an empty board that onReady then locked for good.
+    let t = 0;
     scene.onReady = () => {
       scene.setBoard(lb.snapshot());
       scene.interactive = false;
+      t = window.setTimeout(() => {
+        setIntro(false);
+        scene.interactive = !busy.current;
+        showHint();
+      }, 2400);
     };
     scene.onSwap = (a, b) => void play(a, b);
     const game = host.current ? createBoardGame(host.current, scene) : null;
-    const t = window.setTimeout(() => {
-      setIntro(false);
-      scene.interactive = true;
-      showHint();
-    }, 2400);
     return () => {
       window.clearTimeout(t);
       game?.destroy(true);

@@ -1246,3 +1246,138 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .ob-coach-pp { margin: -22px -14px -14px -16px; }
 .ob-path-host .pp, .ob-done-host .pp { margin: -10px -12px -6px -12px; }
 .ob .pp .pp-part img, .ob-actor .pp .pp-part img, .ob-actor.talk .pp .pp-part img { width: auto; height: auto; animation: none; filter: none; }
+
+/* ---- board is still loading its art: a soft spinner instead of an empty dark square ---- */
+.board.board-loading { position: relative; }
+.board.board-loading::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.18); border-top-color: #ffd34d;
+  animation: board-spin 0.8s linear infinite; z-index: 2;
+}
+.board.board-loading::after {
+  content: "Розкладаємо фрукти…"; position: absolute; left: 0; right: 0; top: calc(50% + 34px); text-align: center;
+  font-weight: 800; font-size: 14px; color: rgba(255, 255, 255, 0.82); z-index: 2;
+}
+@keyframes board-spin { to { transform: rotate(360deg); } }
+
+/* ---- tester pass 2026-12-13 ---- */
+/* quests: the «Забрати» button was pushed half out of its card on a phone */
+.quest .q-main { flex: 1 1 0; min-width: 0; }
+.quest > .btn, .quest > .q-state { flex: none; }
+.quest > .btn.small-btn { width: auto; min-width: 78px; padding: 9px 10px; }
+/* home: the floating fruit stays behind the side buttons and their captions */
+.side-btn { z-index: 2; }
+.orbit4 { z-index: 0; }
+
+/* ================= match v5 (2026-12-13): the board is the screen =================
+   Owner's screenshot from a 357 px Telegram window: the board took a third of the screen under five fat panels.
+   Now the header is three thin rows (players + rounds, score rope, turn), the board takes the full width,
+   and the super-strike dock is one low row. Sizes grow only when the window is tall enough to afford it. */
+.screen.match { --m5: 1; padding: calc(var(--safe-top) + var(--content-top) + 4px) 0 calc(var(--safe-bottom) + 6px); gap: 5px; justify-content: flex-start; max-width: 560px; }
+.m5-head { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 0 6px; position: relative; z-index: 3; }
+.m5-duel { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 28px; align-items: center; gap: 5px; }
+.m5-btn { width: 28px; height: 28px; padding: 0; border-radius: 10px; border: 1.5px solid var(--g-line); background: var(--g-pan); color: #fff; font: 900 15px Rubik; display: grid; place-items: center; box-shadow: 0 2px 0 #120a36; }
+.m5-btn:active { transform: translateY(2px); box-shadow: none; }
+.m5-side { display: flex; align-items: center; gap: 6px; min-width: 0; height: 44px; padding: 3px 8px 3px 4px; border-radius: 14px; border: 1.5px solid #9fd8ff88;
+  background: linear-gradient(180deg, #3f9bff, #1d5fd6); box-shadow: inset 0 1px 0 #ffffff50, 0 2px 0 #120a36; transition: box-shadow .2s, filter .2s; filter: saturate(.75) brightness(.86); }
+.m5-side.right { flex-direction: row-reverse; padding: 3px 4px 3px 8px; border-color: #ffb3d088; background: linear-gradient(180deg, #ff5fa8, #d4246f); text-align: right; }
+.m5-side.active { filter: none; box-shadow: inset 0 1px 0 #ffffff60, 0 0 0 2px #ffe14d, 0 0 12px #ffd34daa; }
+.m5-side .who-ava { flex: none; width: 36px; height: 36px; }
+.screen.match .m5-side .who-ava .pava { width: 36px !important; height: 36px !important; }
+.m5-face { width: 36px; height: 36px; border-radius: 11px; object-fit: cover; object-position: 50% 20%; background: #ffffff30; border: 1.5px solid #fff8; box-sizing: border-box; }
+.m5-side .nm { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.05; }
+.m5-side .nm b { font: 900 13px/1.1 Rubik; color: #fff; text-shadow: 0 1px 0 #0006; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+.m5-side .nm em { font: 800 9px Rubik; font-style: normal; text-transform: uppercase; letter-spacing: .4px; color: #ffffffc0; }
+.screen.match .m5-turn .scorebox { flex: none; flex-direction: row !important; }
+.screen.match .m5-turn .scorebox { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.screen.match .m5-turn .rtabs { margin: 0; gap: 2px; }
+.screen.match .m5-turn .rtabs i { width: 15px; height: 17px; border-radius: 5px; border-width: 1.5px; font: 900 10px/14px Rubik; }
+.screen.match .m5-turn .heat-tag { margin: 0; font-size: 9px; padding: 1px 5px; }
+
+.m5-tug { position: relative; display: grid; grid-template-columns: minmax(42px, auto) 1fr minmax(42px, auto); align-items: center; gap: 6px; }
+.screen.match .m5-tug .tug-num, .screen.match .m5-tug .tug-num * { font: 900 22px/1 Rubik !important; min-width: 0; }
+.m5-tug .tug-num.me { text-align: left; padding-left: 4px; } .m5-tug .tug-num.op { text-align: right; padding-right: 4px; }
+.screen.match .m5-tug .tug-bar { height: 14px; border-radius: 9px; border: 2px solid #120a36; box-shadow: none; }
+.screen.match .m5-tug .tug-bar .tb.me { border-radius: 7px 0 0 7px; } .screen.match .m5-tug .tug-bar .tb.op { border-radius: 0 7px 7px 0; }
+.screen.match .m5-tug .tug-bar .tb::before { top: 2px; height: 3px; }
+.screen.match .m5-tug .tug-bar .knot { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-width: 2px; }
+.screen.match .m5-tug .tug-gain { top: -2px; font-size: 16px; } .m5-tug .tug-gain.me { left: 46px; } .m5-tug .tug-gain.op { right: 46px; }
+
+.m5-turn { display: flex; align-items: center; gap: 6px; }
+.screen.match .m5-turn .mdots { flex: none; flex-direction: row; gap: 3px; }
+.screen.match .m5-turn .mdots i { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #150a3c; box-shadow: inset 0 1px 2px #000a; }
+.screen.match .m5-turn .mdots i.on { background: radial-gradient(circle at 35% 30%, #fff, #ffe14d); box-shadow: 0 0 7px #ffe14d; }
+.screen.match .m5-turn .mdots.me-old i.on { background: radial-gradient(circle at 35% 30%, #b8f0ff, #21b0ff); box-shadow: 0 0 7px #21b0ff; }
+.screen.match .m5-turn .mdots.op-old i.on { background: radial-gradient(circle at 35% 30%, #ffc0dc, #ff4fa0); box-shadow: 0 0 7px #ff4fa0; }
+.m5-timer { position: relative; flex: 1; min-width: 0; height: 24px; border-radius: 12px; overflow: hidden; background: #150a3c; border: 1.5px solid #ffb3d066; display: grid; place-items: center; }
+.m5-timer .turn-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 10px; background: linear-gradient(180deg, #ff7fb8, #d4246f); transition: width 1s linear; }
+.m5-turn.mine .m5-timer { border-color: #9fd8ff88; } .m5-turn.mine .m5-timer .turn-fill { background: linear-gradient(180deg, #5fc4ff, #1d6fe0); }
+.m5-timer .mdots { position: absolute; right: 8px; top: 50%; translate: 0 -50%; }
+.m5-timer .turn { position: relative; font: 900 13px/1 Rubik; font-style: italic; color: #fff; white-space: nowrap; }
+.m5-opskill { flex: none; display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px 0 2px; border-radius: 12px; background: #150a3c; border: 1.5px solid #ffb3d066; }
+.m5-opskill em { font: 900 11px Rubik; font-style: normal; color: #ffc0dc; }
+
+/* the board: full width, square, centred in whatever height is left */
+.screen.match .board-wrap { flex: 1 1 0; min-height: 0; padding: 0 4px; box-sizing: border-box; }
+.screen.match .board-box { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+.screen.match .board { border-radius: 16px; }
+
+/* speech on the board edge: short, out of the way of the fruit the player is about to move */
+.m5-say { position: absolute; z-index: 6; top: 6px; max-width: 78%; padding: 6px 10px; border-radius: 14px; background: #fff; color: #2a1466; font: 800 12px/1.25 Rubik;
+  box-shadow: 0 3px 0 #120a36, 0 6px 16px #0007; pointer-events: none; animation: ob-pop .3s cubic-bezier(.3,1.6,.5,1) both; }
+.m5-say.boss { right: 6px; border-top-right-radius: 4px; color: #b3122a; }
+.m5-say.host { left: 6px; display: flex; align-items: center; gap: 8px; border-top-left-radius: 4px; }
+.m5-say.host img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
+.m5-say.host b { display: block; color: #6a3fe0; font-size: 11px; }
+
+/* the super-strike dock: one low row; the caption never clips */
+.screen.match .skill-dock { flex: none; margin-top: 0; padding: 0 6px; gap: 6px; height: 54px; }
+.screen.match .sk-card { flex: 1 1 0; padding: 4px 8px 4px 4px; border-radius: 16px; gap: 6px; }
+.screen.match .sk-card .sk-art { width: 42px; height: 42px; border-radius: 12px; }
+.screen.match .sk-card .sk-art > * { flex: none; scale: .74; }
+.screen.match .sk-card .sk-info { gap: 2px; }
+.screen.match .sk-card .sk-info b { font-size: 11.5px; line-height: 1.05; -webkit-line-clamp: 1; white-space: nowrap; display: block; }
+.screen.match .sk-card .sk-count img { width: 18px; height: 18px; }
+.screen.match .sk-card .sk-count em { font-size: 14px; line-height: 1; }
+.screen.match .sk-card .sk-bar { height: 7px; }
+.screen.match .btn-activate { flex: 0 0 auto; padding: 0 14px; border-radius: 16px; font: 900 clamp(13px, 4.2vw, 17px) Rubik; white-space: nowrap; }
+
+/* a tall phone can afford a roomier header and dock (the board is already at full width there) */
+@media (min-height: 740px) {
+  .screen.match { gap: 8px; }
+  .m5-head { gap: 8px; padding: 0 8px; }
+  .m5-duel { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 6px; }
+  .m5-btn { width: 34px; height: 34px; border-radius: 12px; }
+  .m5-side { height: 58px; border-radius: 18px; gap: 8px; }
+  .m5-side .who-ava, .m5-face { width: 48px; height: 48px; }
+  .screen.match .m5-side .who-ava .pava { width: 48px !important; height: 48px !important; }
+  .m5-side .nm b { font-size: 15px; } .m5-side .nm em { font-size: 10px; }
+  .screen.match .m5-turn .rtabs i { width: 19px; height: 21px; font: 900 12px/18px Rubik; }
+  .screen.match .m5-tug .tug-num, .screen.match .m5-tug .tug-num * { font-size: 30px !important; }
+  .m5-tug { grid-template-columns: minmax(56px, auto) 1fr minmax(56px, auto); }
+  .screen.match .m5-tug .tug-bar { height: 20px; border-radius: 12px; }
+  .screen.match .m5-tug .tug-bar .knot { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+  .m5-timer, .m5-opskill { height: 30px; border-radius: 15px; } .m5-timer .turn { font-size: 15px; }
+  .screen.match .m5-turn .mdots i { width: 13px; height: 13px; }
+  .screen.match .skill-dock { height: 68px; padding: 0 8px; gap: 8px; }
+  .screen.match .sk-card .sk-art { width: 54px; height: 54px; } .screen.match .sk-card .sk-art > * { scale: .96; }
+  .screen.match .sk-card .sk-info b { font-size: 13px; } .screen.match .sk-card .sk-count em { font-size: 17px; } .screen.match .sk-card .sk-count img { width: 22px; height: 22px; }
+  .screen.match .sk-card .sk-bar { height: 9px; }
+  .screen.match .btn-activate { padding: 0 20px; font-size: 19px; border-radius: 20px; }
+}
+
+/* short windows (Telegram desktop, small phones): the beginner's path fits with its button on screen */
+@media (max-height: 720px) {
+  .ob-path { padding-top: calc(var(--safe-top, 0px) + var(--content-top, 0px) + 10px); gap: 6px; }
+  .ob-path .ob-skip { top: calc(var(--safe-top, 0px) + var(--content-top, 0px) + 10px); }
+  .ob-path-title { font-size: 22px; align-self: flex-start; margin-left: 14px; }
+  .ob-track { gap: 8px; padding: 0; }
+  .ob-disc { width: 48px; height: 48px; border-width: 3px; }
+  .ob-num { font-size: 22px; } .ob-check { font-size: 24px; } .ob-lock { font-size: 18px; }
+  .ob-node b { font-size: 13px; }
+  .ob-node.boss .ob-disc { width: 80px; height: 30px; margin-top: 88px; }
+  .ob-boss-full { width: 112px; bottom: 10px; }
+  .ob-path-host .pp { zoom: .72; }
+  .ob-path-host .ob-bubble { font-size: 13px; padding: 8px 12px; }
+  .ob-play { padding-top: 10px; padding-bottom: 10px; }
+}

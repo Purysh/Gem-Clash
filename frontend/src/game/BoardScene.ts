@@ -4,7 +4,7 @@ import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx, warmSounds } from "../sound";
 import { BIT_SIZE, JUICE, drawBits, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
-import { FRUIT_SPRITES } from "./fruitSprites";
+import { FRUIT_SPRITES, boardArt, fruitUrl } from "./fruitSprites";
 
 /*
  * GEM CLASH board — juicy 3D fruit look.
@@ -122,12 +122,19 @@ export class BoardScene extends Phaser.Scene {
 
   preload() {
     // 3D-rendered fruit sprites; any that fail to load fall back to the Canvas drawing.
-    const base = `${import.meta.env.BASE_URL}fruits/`;
-    for (const key of FRUIT_SPRITES) if (!this.textures.exists(`${key}_3d`)) this.load.image(`${key}_3d`, `${base}${key}.png`);
-    // live light: 24 highlight / shadow frames, one per light direction
+    // Pictures the loading screen has already downloaded and decoded go straight in; only the missing ones are fetched here.
+    for (const key of FRUIT_SPRITES) {
+      if (this.textures.exists(`${key}_3d`)) continue;
+      const im = boardArt.get(key);
+      if (im) this.textures.addImage(`${key}_3d`, im);
+      else this.load.image(`${key}_3d`, fruitUrl(key));
+    }
+    // live light: 24 highlight / shadow frames, one per light direction. Decoration only: never worth holding the board for.
     for (let i = 0; i < 5; i++) {
-      for (const k of ["lit", "shd"])
-        if (!this.textures.exists(`${k}_${i}_3d`)) this.load.spritesheet(`${k}_${i}_3d`, `${base}${k}_${i}.png`, { frameWidth: 256, frameHeight: 256 });
+      for (const k of ["lit", "shd"]) {
+        const im = boardArt.get(`${k}_${i}`);
+        if (im && !this.textures.exists(`${k}_${i}_3d`)) this.textures.addSpriteSheet(`${k}_${i}_3d`, im, { frameWidth: 256, frameHeight: 256 });
+      }
     }
   }
 
@@ -155,6 +162,7 @@ export class BoardScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
     this.input.on(Phaser.Input.Events.POINTER_UP, () => (this.dragStart = null));
+    this.game.canvas.parentElement?.classList.remove("board-loading");
     this.onReady();
   }
 
@@ -1635,6 +1643,7 @@ export class BoardScene extends Phaser.Scene {
 }
 
 export function createBoardGame(parent: HTMLElement, scene: BoardScene): Phaser.Game {
+  parent.classList.add("board-loading"); // a spinner until the art is in (removed in create)
   return new Phaser.Game({
     type: Phaser.AUTO,
     parent,

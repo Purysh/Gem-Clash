@@ -3,9 +3,9 @@
 // a different spot. Pure CSS animation, restarted by key.
 import { useEffect, useState, type CSSProperties, type JSX } from "react";
 import { SkillGlyph } from "../icons";
+import { fruitUrl } from "./fruitSprites";
 
-const BASE = import.meta.env.BASE_URL ?? "/";
-const img = (n: string) => `${BASE}fruits/${n}.png`;
+const img = fruitUrl;
 const LOOP_MS = 5600;
 const JUICE = ["#ff3b4e", "#ffa21a", "#ffd23a", "#ff5d7a", "#b04dff"];
 // fixed, match-free layout (0 apple, 1 pineapple, 2 banana, 3 watermelon, 4 plum)

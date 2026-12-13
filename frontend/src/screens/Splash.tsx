@@ -2,8 +2,8 @@
 // drop in one by one, CLASH slams up from below, the five fruit jump out and keep a running wave, and a juice
 // bar fills with the real loading progress (sign-in, profile, pictures).
 import { useEffect, useState, type CSSProperties } from "react";
+import { fruitUrl } from "../game/fruitSprites";
 
-const BASE = import.meta.env.BASE_URL ?? "/";
 const LINES = ["Миємо фрукти…", "Точимо ножі…", "Розкладаємо ятки…", "Кличемо суперників…"];
 
 export function Logo({ small }: { small?: boolean }) {
@@ -38,7 +38,7 @@ export function Splash({ progress }: { progress: number }) {
       <Logo />
       <div className="sp-fruits" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => (
-          <span key={i} style={{ ["--i" as string]: i } as CSSProperties}><img src={`${BASE}fruits/gem_${i}.png`} alt="" /></span>
+          <span key={i} style={{ ["--i" as string]: i } as CSSProperties}><img src={fruitUrl(`gem_${i}`)} alt="" /></span>
         ))}
       </div>
       <div className="sp-load" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>

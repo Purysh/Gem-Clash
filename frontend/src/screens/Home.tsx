@@ -4,6 +4,7 @@ import type { HeroInfo, Me } from "../api";
 import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { AvatarPicker } from "./AvatarPicker";
 import { duelLink, getPrefs, haptic, setPref, shareLink } from "../telegram";
+import { fruitUrl } from "../game/fruitSprites";
 
 export type PlayMode = "ranked" | "quick" | "training";
 
@@ -91,7 +92,7 @@ export function Home(props: Props) {
           {/* five fruit circle the player: the board's cast, alive in the menu too */}
           <div className="orbit4" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} style={{ ["--i" as string]: i }}><img src={`${import.meta.env.BASE_URL ?? "/"}fruits/gem_${i}.png`} alt="" draggable={false} /></span>
+              <span key={i} style={{ ["--i" as string]: i }}><img src={fruitUrl(`gem_${i}`)} alt="" draggable={false} /></span>
             ))}
           </div>
           <button className="me-ava" aria-label="Змінити аватарку" onClick={() => setPanel("avatar")}>

@@ -1,8 +1,8 @@
 // "Особливі фрукти": what each special does, how to make it, and what two specials do together.
 import type { JSX } from "react";
+import { fruitUrl } from "../game/fruitSprites";
 
-const BASE = import.meta.env.BASE_URL ?? "/";
-const img = (n: string) => `${BASE}fruits/${n}.png`;
+const img = fruitUrl;
 
 function Pic({ n, v, gold }: { n: string; v?: boolean; gold?: boolean }) {
   return (

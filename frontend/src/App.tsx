@@ -12,6 +12,8 @@ import { Logo, Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
 import { startParam } from "./telegram";
+import { fruitUrl, warmBoardArt } from "./game/fruitSprites";
+import { warmCast } from "./screens/Puppet";
 
 type Screen =
   | { name: "loading" }
@@ -38,7 +40,7 @@ export const LOBBY_ERRORS: Record<string, string> = {
 };
 
 const BOOT_BASE = import.meta.env.BASE_URL ?? "/";
-const BOOT_PICS = [...[0, 1, 2, 3, 4].map((i) => `fruits/gem_${i}.png`), "heroes/host.webp", "heroes/host-face.webp", "heroes/inferno.webp"].map((f) => BOOT_BASE + f);
+const BOOT_PICS = [...[0, 1, 2, 3, 4].map((i) => fruitUrl(`gem_${i}`)), ...["cast2d/kesha/full.webp", "cast2d/zharko/full.webp"].map((f) => BOOT_BASE + f)];
 /** Warm the browser cache with the first screens' pictures; never holds the game longer than 2.5 s. */
 function preload(urls: string[]) {
   const all = Promise.all(urls.map((u) => new Promise<void>((res) => {
@@ -76,11 +78,17 @@ export function App() {
     (async () => {
       try {
         const t0 = Date.now();
-        const pictures = preload(BOOT_PICS); // start early: they travel while we sign in
+        const pictures = Promise.all([preload(BOOT_PICS), Promise.race([warmCast("kesha"), new Promise((r) => window.setTimeout(r, 6000))])]); // start early: they travel while we sign in
+        void warmCast("zharko");
+        // the board set travels while we sign in, so no match opens empty; a very slow line stops holding the logo after 12 s
+        // the juice bar is honest: a third for signing in and the profile, the rest for the pictures
+        let art = 0, signed = 0;
+        const bar = () => setBoot((b) => Math.max(b, 0.12 + 0.3 * signed + 0.55 * art));
+        const board = Promise.race([warmBoardArt((d, n) => { art = d / n; bar(); }), new Promise((r) => window.setTimeout(r, 12000))]);
         await login();
-        setBoot(0.45);
+        signed = 0.5; bar();
         const [m, cfg, pr] = await Promise.all([api.me(), api.config(), api.progress()]);
-        setBoot(0.8);
+        signed = 1; bar();
         setMe(m);
         setProgress(pr);
         setHeroes(cfg.heroes);
@@ -111,7 +119,7 @@ export function App() {
         });
         sock.connect();
         // the logo gets to finish its entrance, and the first screen never pops in without its pictures
-        await Promise.all([pictures, new Promise((r) => window.setTimeout(r, Math.max(0, 1700 - (Date.now() - t0))))]);
+        await Promise.all([pictures, board, new Promise((r) => window.setTimeout(r, Math.max(0, 1700 - (Date.now() - t0))))]);
         setBoot(1);
         await new Promise((r) => window.setTimeout(r, 420));
         const next: Screen = m.tutorial_done || pendingDuel ? { name: "home" } : { name: "tutorial" };

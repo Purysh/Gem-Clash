@@ -67,8 +67,8 @@ async function playToEnd(a, b, limitMs = 300000) {
   await A.locator(".board canvas").waitFor({ timeout: 15000 });
   await B.locator(".board canvas").waitFor({ timeout: 15000 });
   await A.waitForTimeout(800);
-  res.rankedTag = await A.locator(".scorebox .round").innerText();
-  res.opponentIsBot = await A.locator(".who em", { hasText: "БОТ" }).count();
+  res.rankedTag = await A.locator(".rtabs").getAttribute("aria-label");
+  res.opponentIsBot = await A.locator(".m5-side em", { hasText: "бот" }).count();
   await A.screenshot({ path: `${out}/02_ranked_A.png` });
   await B.screenshot({ path: `${out}/03_ranked_B.png` });
   res.rankedMoves = await playToEnd(A, B);
@@ -87,7 +87,7 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.getByRole("button", { name: "Прийняти реванш" }).click();
   await A.waitForFunction(() => !document.querySelector(".result-overlay"), null, { timeout: 10000 });
   await A.waitForTimeout(500);
-  res.rematchTag = await A.locator(".scorebox .round").innerText();
+  res.rematchTag = await A.locator(".rtabs").getAttribute("aria-label");
   await A.getByRole("button", { name: "Здатися" }).first().click();
   await A.locator(".modal .btn.danger").click();
   await B.locator(".result-overlay").waitFor({ timeout: 10000 });
@@ -105,7 +105,7 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.getByRole("button", { name: "Приєднатися" }).click();
   await A.locator(".board canvas").waitFor({ timeout: 10000 });
   await B.locator(".board canvas").waitFor({ timeout: 10000 });
-  res.duelTag = await B.locator(".scorebox .round").innerText();
+  res.duelTag = await B.locator(".rtabs").getAttribute("aria-label");
   // B loses connection: A sees it
   await B.context().close();
   await A.getByText("НЕ В МЕРЕЖІ").waitFor({ timeout: 10000 });
