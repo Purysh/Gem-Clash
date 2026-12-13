@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { UiIcon } from "../icons";
 import type { Me } from "../api";
-import { Avatar } from "../heroes";
 import { haptic } from "../telegram";
-import { PlayerBar, type PanelId } from "./MenuChrome";
+import { Ava8, PlayerBar, ui, type PanelId } from "./MenuChrome";
 import { Puppet } from "./Puppet";
 
 export type PlayMode = "ranked" | "quick" | "training";
@@ -29,10 +27,9 @@ const TIPS = [
   "Перші перемоги дня дають ×2 монет.",
 ];
 
-/** Arena (menu v7): the player in the middle of the fair, one main button, small ones around. */
+/** Arena (menu v8): the owner's GPT picture one to one. The player in the middle of the fair, one main button. */
 export function Home({ me, online, error, onClearError, onOpenRoad, onPanel, onPlay, onTutorial }: Props) {
   const [starting, setStarting] = useState(false);
-  const [mode, setMode] = useState<"ranked" | "quick">((localStorage.getItem("ma.mode") as "ranked" | "quick") ?? "ranked");
   const [tip, setTip] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => setTip((i) => (i + 1) % TIPS.length), 7000);
@@ -46,66 +43,53 @@ export function Home({ me, online, error, onClearError, onOpenRoad, onPanel, onP
   const daily = me.daily_wins ?? 0;
 
   return (
-    <div className="screen home home7 v7">
-      <PlayerBar me={me} onSettings={() => onPanel("settings")} />
+    <div className="screen home home8 v8">
+      <PlayerBar me={me} />
+      <img className="logo8" src={ui("logo")} alt="GEM CLASH" draggable={false} />
 
-      <button className="road7 gpan" aria-label="Шлях трофеїв" onClick={onOpenRoad}>
-        <small className="cap7">Шлях трофеїв · ліга «{me.league}»</small>
-        <span className="r7-n"><UiIcon name="trophy" size={26} /><b>{me.trophies}</b></span>
-        <span className="bar7"><i style={{ width: `${Math.max(4, Math.min(100, roadPct))}%` }} />{lp?.next && <em>{lp.next}</em>}</span>
-        <span className="gift7" aria-hidden="true" />
+      <button className="road8 pan8" aria-label="Шлях трофеїв" onClick={onOpenRoad}>
+        <span className="cap8 ts">Шлях трофеїв</span>
+        <img className="cup" src={ui("trophy")} alt="" draggable={false} />
+        <b className="n ts">{me.trophies}</b>
+        <span className="bar8"><i style={{ width: `${Math.max(4, Math.min(100, roadPct))}%` }} />{lp?.next && <em>{lp.next}</em>}</span>
+        <img className="gift" src={ui("gift")} alt="" draggable={false} />
         {(me.trophy_road_claimable ?? 0) > 0 && <i className="dot">{me.trophy_road_claimable}</i>}
       </button>
 
-      <section className="hero7">
-        <button className="me7" aria-label="Змінити аватарку" onClick={() => onPanel("avatar")}>
-          <Avatar url={me.avatar} name={me.first_name} size={150} ring="linear-gradient(180deg,#ffe98a,#ff9d00)" className="round" />
-          <span className="me-edit">✎</span>
+      <section className="hero8">
+        <button className="me8" aria-label="Змінити аватарку" onClick={() => onPanel("avatar")}>
+          {me.avatar ? <Ava8 me={me} /> : <img className="full" src={ui("portrait")} alt="" draggable={false} />}
         </button>
-        <div className={`streak7 ${streak >= 3 ? "hot" : ""}`} title="Перемоги поспіль у рейтинговому та швидкому бою">
-          <UiIcon name="fire" size={22} />Серія перемог: {streak}
+        <div className="streak8 ts" title="Перемоги поспіль у рейтинговому та швидкому бою">
+          <img src={ui("fire")} alt="" draggable={false} />Серія перемог: {streak}
         </div>
       </section>
 
-      <section className="play7">
-        <button className="sq7" onClick={() => onPanel("training")}><UiIcon name="target" size={30} /><span>Тренування</span></button>
-        <button className="go7" disabled={!online || starting}
+      <section className="play8">
+        <button className="sq8 ts" onClick={() => onPanel("training")}><img src={ui("dumbbell")} alt="" draggable={false} /><span>Тренування</span></button>
+        <button className="go8" aria-label="БІЙ!" disabled={!online || starting}
           onClick={() => {
             haptic("tap");
             setStarting(true);
-            onPlay(mode, me.selected_hero, "normal");
+            onPlay("ranked", me.selected_hero, "normal");
             window.setTimeout(() => setStarting(false), 1500);
           }}>
-          <span className="t">БІЙ!</span>
+          <img src={ui("go")} alt="" draggable={false} />
         </button>
-        <button className="sq7" onClick={onTutorial}><UiIcon name="help" size={30} /><span>Як грати</span></button>
+        <button className="sq8 ts" onClick={onTutorial}><img src={ui("ask")} alt="" draggable={false} /><span>Як грати</span></button>
       </section>
 
-      <div className="mode7">
-        <div role="radiogroup" aria-label="Режим бою">
-          {(["ranked", "quick"] as const).map((m) => (
-            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""}
-              onClick={() => { setMode(m); localStorage.setItem("ma.mode", m); }}>
-              {m === "ranked" ? "Рейтинговий" : "Швидкий"}
-            </button>
-          ))}
-        </div>
-        <button className="duel7" aria-label="Дуель з другом" onClick={() => onPanel("duel")}><UiIcon name="duel" size={18} />Дуель</button>
-      </div>
-
-      <section className="foot7">
-        <div className="kesha7" aria-hidden="true"><Puppet who="kesha" size={92} mood="talk" talkKey={tip} /></div>
-        <div className="f7-col">
-          {dw && (
-            <div className="daily7 gpan" title="Перші перемоги дня дають подвійні монети">
-              <small className="cap7">Перші {dw.count} перемоги дня</small>
-              <div className="d7-dots">
-                {Array.from({ length: dw.count }, (_, i) => <i key={i} className={i < daily ? "on" : ""}>{i < daily ? "✓" : i === dw.count - 1 ? "💎" : "×2"}</i>)}
-              </div>
+      <section className="foot8">
+        {dw && (
+          <div className="daily8 pan8" title="Перші перемоги дня дають подвійні монети">
+            <small className="ts">Перші {dw.count} перемоги дня</small>
+            <div className="dots">
+              {Array.from({ length: dw.count }, (_, i) => <i key={i} className={i < daily ? "on" : ""}>{i < daily ? <img src={ui("check")} alt="✓" /> : null}</i>)}
             </div>
-          )}
-          <div className="tip7" key={tip}>{TIPS[tip]}</div>
-        </div>
+          </div>
+        )}
+        <div className="kesha8" aria-hidden="true"><Puppet who="kesha" size={Math.round(Math.min(window.innerWidth, 520) * 0.4)} mood="talk" talkKey={tip} /></div>
+        <div className="tip8" key={tip}>{TIPS[tip]}</div>
       </section>
 
       {error && <div className="lobby-error" role="alert" onClick={onClearError}>{error}</div>}

@@ -9,7 +9,10 @@ import "@fontsource/rubik/latin-700.css";
 import "@fontsource/rubik/cyrillic-900.css";
 import "@fontsource/rubik/latin-900.css";
 import "./styles.css";
+import "@fontsource/nunito/cyrillic-900.css";
+import "@fontsource/nunito/latin-900.css";
 import "./theme.css";
+import "./menu8.css";
 
 initTelegram();
 installTapSound();

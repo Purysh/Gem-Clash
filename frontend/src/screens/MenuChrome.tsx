@@ -1,54 +1,42 @@
 // Shared menu furniture (menu v7, the owner's GPT screens): the player bar, gold page titles,
 // and the modal panels that more than one tab opens.
 import { useState, type ReactNode } from "react";
-import { UiIcon } from "../icons";
 import type { Me } from "../api";
-import { Avatar } from "../heroes";
 import { AvatarPicker } from "./AvatarPicker";
 import { duelLink, getPrefs, setPref, shareLink } from "../telegram";
 
 export type PanelId = "settings" | "training" | "duel" | "avatar";
 
-const GOLD_RING = "linear-gradient(180deg,#ffe98a,#ff9d00)";
+
+const BASE = import.meta.env.BASE_URL ?? "/";
+/** A painted menu picture cut from the owner's GPT screens (public/ui). */
+export const ui = (name: string) => `${BASE}ui/${name}.webp?v=${__BUILD__}`;
+
+/** The player's round picture in a gold ring; the painted boy stands in until there is a photo. */
+export function Ava8({ me }: { me: Me }) {
+  const [broken, setBroken] = useState(false);
+  const src = me.avatar && !broken ? me.avatar : ui("ava");
+  return <span className="pava8"><img src={src} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} /></span>;
+}
 
 /** Top strip of every menu tab: who is playing and what they own. */
-export function PlayerBar({ me, onSettings }: { me: Me; onSettings?: () => void }) {
+export function PlayerBar({ me }: { me: Me }) {
   return (
-    <header className="pbar7">
-      <Avatar url={me.avatar} name={me.first_name} size={44} ring={GOLD_RING} className="round" />
-      <div className="pb-name">
-        <b>{me.first_name || "Гравець"}</b>
-        <span title="Рівень акаунта">Рів. {me.level}</span>
-      </div>
-      <span className="pb-pill" title="Монети"><i className="ic-coin" />{me.coins}</span>
-      <span className="pb-pill" title="Кристали"><i className="ic-gem" />{me.crystals}</span>
-      {onSettings && (
-        <button className="pb-gear" aria-label="Налаштування" onClick={onSettings}><UiIcon name="gear" size={24} /></button>
-      )}
+    <header className="pbar8">
+      <Ava8 me={me} />
+      <div className="pb8-name"><b className="ts">{me.first_name || "Гравець"}</b></div>
+      <span className="pb8-lvl ts" title="Рівень акаунта">Рів. {me.level}</span>
+      <span className="pb8-pill coin ts" title="Монети"><img src={ui("coin2")} alt="" />{me.coins}</span>
+      <span className="pb8-pill gem ts" title="Кристали"><img src={ui("gem2")} alt="" />{me.crystals}</span>
     </header>
   );
 }
 
-function Laurel({ flip }: { flip?: boolean }) {
+/** Screen title: the painted gold plate from the picture. `w` is its width on the 1024 px picture. */
+export function PageTitle({ art, w, children }: { art: string; w: number; children: ReactNode }) {
   return (
-    <svg className={`laurel7 ${flip ? "flip" : ""}`} viewBox="0 0 28 44" aria-hidden="true">
-      <g fill="#ffc21a" stroke="#7a4300" strokeWidth="1.4" strokeLinejoin="round">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <ellipse key={i} cx={19 - i * 1.2} cy={38 - i * 8} rx="7.5" ry="3.6" transform={`rotate(${-28 - i * 16} ${19 - i * 1.2} ${38 - i * 8})`} />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
-/** Screen title: fat gold letters between two laurel sprigs. */
-export function PageTitle({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
-  return (
-    <h1 className="title7">
-      <Laurel />
-      {icon}
-      <span>{children}</span>
-      <Laurel flip />
+    <h1 className="title8" style={{ width: `calc(${w} * var(--u))` }} aria-label={String(children)}>
+      <img src={ui(art)} alt="" draggable={false} />
     </h1>
   );
 }
@@ -66,6 +54,7 @@ export function MenuPanel(props: {
   invite: string | null;
   onClose: () => void;
   onTraining: (difficulty: string) => void;
+  onQuick: () => void;
   onCreateInvite: () => void;
   onCancelInvite: () => void;
   onJoinInvite: (code: string) => void;
@@ -92,6 +81,7 @@ export function MenuPanel(props: {
             </div>
             <p className="hint">Суперник у тренуванні завжди позначений як бот. За тренування нараховується лише досвід.</p>
             <button className="btn primary" onClick={() => { onClose(); props.onTraining(diff); }}>Почати тренування</button>
+            <button className="btn" onClick={() => { onClose(); props.onQuick(); }}>Швидкий бій з гравцем (без трофеїв)</button>
           </>
         ) : panel === "duel" ? (
           <>

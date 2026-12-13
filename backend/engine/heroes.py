@@ -26,17 +26,17 @@ class Hero:
 HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
-        Hero("inferno", "Inferno", RED, "firestorm", "Вогняний шторм",
+        Hero("inferno", "Inferno", RED, "firestorm", "Полум'я",
              "Підриває Бомбу у випадковому місці й залишає на полі ще одну."),
-        Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
+        Hero("frost", "Frost", BLUE, "ice_cross", "Мороз",
              "Очищає рядок і стовпець, де найбільше ананасів."),
-        Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
+        Hero("volt", "Volt", YELLOW, "chain_lightning", "Розряд",
              "Запускає 2 Ножі або Кинжали з випадкових фруктів."),
-        Hero("forest", "Forest", GREEN, "bloom", "Розквіт",
+        Hero("forest", "Forest", GREEN, "bloom", "Листопад",
              "Перетворює 7 випадкових фруктів на кавуни."),
-        Hero("cosmos", "Cosmos", PURPLE, "singularity", "Сингулярність",
+        Hero("cosmos", "Cosmos", PURPLE, "singularity", "Чорна діра",
              "Ставить на поле Блискавку: поміняй її з фруктом, щоб знищити всі такі фрукти."),
-        Hero("king", "King", -1, "royal_decree", "Королівський указ",
+        Hero("king", "King", -1, "royal_decree", "Золотий дощ",
              "Дає +1 хід і ставить на поле Бомбу. Заряджається каскадами і спецфруктами."),
     ]
 }

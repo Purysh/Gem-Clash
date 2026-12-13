@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, type Me, type Progress, type Reward } from "../api";
-import { UiIcon } from "../icons";
 import { fruitUrl } from "../game/fruitSprites";
-import { PageTitle, PlayerBar } from "./MenuChrome";
+import { PageTitle, PlayerBar, ui } from "./MenuChrome";
 import { haptic } from "../telegram";
 import { sfx } from "../sound";
 import { ERR, RewardChips } from "./RewardChips";
@@ -49,38 +48,38 @@ export function Quests({ me, progress, onChanged }: { me: Me; progress: Progress
   const row = (key: string, text: string, prog: number, target: number, claimed: boolean, reward: Reward, pvp: boolean, fn: () => Promise<{ granted: Reward }>) => {
     const done = prog >= target;
     return (
-      <div key={key} className={`quest q7 ${claimed ? "claimed" : done ? "done" : ""}`}>
-        <span className="q7-ic"><QuestIcon text={text} /></span>
-        <div className="q-main">
-          <div className="q-text">{text}{pvp && <em> PvP</em>}</div>
-          <div className="bar7"><i style={{ width: `${Math.min(100, (100 * prog) / target)}%` }} /><em>{Math.min(prog, target)}/{target}</em></div>
+      <div key={key} className={`q8 pan8 ${claimed ? "claimed" : done ? "done" : ""}`}>
+        <span className="ic"><QuestIcon text={text} /></span>
+        <div className="main">
+          <b className="ts">{text}{pvp && <em> PvP</em>}</b>
+          <span className={`bar8 ${done ? "green" : ""}`}><i style={{ width: `${Math.min(100, (100 * prog) / target)}%` }} /><em>{Math.min(prog, target)}/{target}</em></span>
         </div>
-        <div className="q7-rew"><RewardChips r={reward} /></div>
-        {claimed ? <span className="q7-got">✓</span> : done ? (
-          <button className="btn7 green" disabled={busy !== null} onClick={() => claim(key, fn)}>Забрати</button>
+        <div className="rew"><Reward8 r={reward} /></div>
+        {claimed ? <span className="got8 ts"><img src={ui("done")} alt="" />Забрано</span> : done ? (
+          <button className="btn8" disabled={busy !== null} onClick={() => claim(key, fn)}>Забрати</button>
         ) : null}
       </div>
     );
   };
 
   return (
-    <div className="tab-page v7">
+    <div className="tab-page page8 v8 qs8">
       <PlayerBar me={me} />
-      <PageTitle>Завдання</PageTitle>
-      <div className="seg seg7">
-        <button className={tab === "quests" ? "on" : ""} onClick={() => setTab("quests")}>Завдання</button>
-        <button className={tab === "achievements" ? "on" : ""} onClick={() => setTab("achievements")}>Досягнення</button>
+      <PageTitle art="t_quests" w={672}>Завдання</PageTitle>
+      <div className="seg8">
+        <button className={`ts ${tab === "quests" ? "on" : ""}`} onClick={() => setTab("quests")}>Завдання</button>
+        <button className={`ts ${tab === "achievements" ? "on" : ""}`} onClick={() => setTab("achievements")}><img src={ui("s_trophy")} alt="" />Досягнення</button>
       </div>
       {tab === "quests" &&
         groups.map((g) => (
-          <section key={g.kind} className="quest-group qg7">
-            <div className="qhead7"><b>{g.title}</b> • оновлення через <i>{left(g.ends, now)}</i></div>
+          <section key={g.kind} className="qg8">
+            <div className="qh8 ts"><img src={ui("calendar")} alt="" /><b>{g.title}</b> • оновлення через <i>{left(g.ends, now)}</i></div>
             {progress.quests.filter((q) => q.kind === g.kind).map((q) =>
               row(q.id, q.text, q.progress, q.target, q.claimed, q.reward, q.pvp_only, () => api.claimQuest(q.period, q.id)))}
           </section>
         ))}
       {tab === "achievements" && (
-        <section className="quest-group qg7">
+        <section className="qg8">
           {progress.achievements.map((a) => row(a.id, a.text, a.progress, a.target, a.claimed, a.reward, false, () => api.claimAchievement(a.id)))}
         </section>
       )}
@@ -89,16 +88,37 @@ export function Quests({ me, progress, onChanged }: { me: Me; progress: Progress
   );
 }
 
+/** What a task pays, as on the picture: a painted pile and a fat number. */
+function Reward8({ r }: { r: Reward }) {
+  const e = Object.entries(r).filter(([k, v]) => v && k !== "xp") as [string, number | string][];
+  const xp = (r as Record<string, number>).xp;
+  if (!e.length && xp) return <span className="rw"><b className="ts">+{xp} XP</b></span>;
+  return (
+    <>
+      {e.slice(0, 2).map(([k, v]) => (
+        <span key={k} className="rw">
+          <img src={ui(k === "coins" ? "coins" : k === "crystals" ? "gemr" : k === "title" ? "ribbon" : "s_trophy")} alt="" draggable={false} />
+          <b className="ts">{k === "title" ? "Титул" : v}</b>
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** A picture for a task, guessed from its wording (the server sends text only). */
 function QuestIcon({ text }: { text: string }) {
   const t = text.toLowerCase();
+  const pic = (n: string) => <img src={ui(n)} alt="" draggable={false} />;
   const fruit = ["яблу", "ананас", "банан", "кавун", "слив"].findIndex((f) => t.includes(f));
-  if (fruit >= 0) return <img src={fruitUrl(`gem_${fruit}`)} alt="" draggable={false} />;
-  if (/бомб/.test(t)) return <img src={fruitUrl("bomb3_0")} alt="" draggable={false} />;
+  if (fruit === 0) return pic("q_apple");
+  if (fruit > 0) return <img src={fruitUrl(`gem_${fruit}`)} alt="" draggable={false} />;
+  if (/бомб/.test(t)) return pic("q_bomb");
   if (/ніж|кинжал|спец/.test(t)) return <img src={fruitUrl("knife_0")} alt="" draggable={false} />;
   if (/блискав/.test(t)) return <img src={fruitUrl("core3")} alt="" draggable={false} />;
-  const name = /вигра|перемо|троф/.test(t) ? "trophy" : /удар|скіл|здібн/.test(t) ? "skills" : /рейтинг|pvp|дуел/.test(t) ? "duel" : /сері/.test(t) ? "fire" : "target";
-  return <UiIcon name={name} size={34} />;
+  if (/удар|скіл|здібн/.test(t)) return pic("q_bolt");
+  if (/вигра|перемо|троф/.test(t)) return pic("q_win");
+  if (/сері/.test(t)) return pic("fire");
+  return pic("q_swords");
 }
 
 export function claimableCount(p: Progress | null): number {

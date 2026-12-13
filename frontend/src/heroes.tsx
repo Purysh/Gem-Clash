@@ -76,13 +76,15 @@ export function Avatar({ url, name, skill, size, bot, className, ring }: {
 }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
-  const photo = !!url && !broken;
+  // without a photo a player is shown as the painted boy of the owner's pictures
+  const fallback = !bot && (!url || broken);
+  const photo = (!!url && !broken) || fallback;
   const letter = bot ? "🤖" : (name || "?").trim().slice(0, 1).toUpperCase();
   return (
     <div className={`pava ${className ?? ""}`} style={{ width: size, height: size, ["--ring" as string]: ring ?? "var(--me)" }}>
       <div className="pava-in">
         {photo ? (
-          <img src={url!} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+          <img src={fallback ? `${BASE}ui/ava.webp` : url!} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
         ) : (
           <span className="pava-letter ol1" style={{ fontSize: size * 0.48 }}>{letter}</span>
         )}

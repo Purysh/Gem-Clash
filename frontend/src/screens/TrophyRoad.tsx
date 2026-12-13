@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { UiIcon } from "../icons";
 import { api, type ApiError, type HeroInfo, type RoadReward, type Me, type TrophyRoad as Road } from "../api";
-import { Avatar, SkillIcon } from "../heroes";
-import { PageTitle } from "./MenuChrome";
+import { SkillIcon } from "../heroes";
+import { Ava8, PageTitle, ui } from "./MenuChrome";
 import { haptic } from "../telegram";
 import { sfx } from "../sound";
 import { ERR, RewardChips } from "./RewardChips";
@@ -13,12 +12,12 @@ const LEAGUE_GATES: Record<number, string> = {
   2100: "Майстер", 2800: "Легенда", 3600: "Чемпіон",
 };
 
-function RewardIcon({ r }: { r: RoadReward }) {
-  if (r.hero) return <SkillIcon skill={r.hero} size={46} />;
-  if (r.title) return <span className="rr-ic"><UiIcon name="medal" size={44} /></span>;
-  if (r.crystals) return <i className="ic-gem big" />;
-  return <i className="ic-coin big" />;
+function rewardArt(r: RoadReward) {
+  return r.hero ? `sk_${r.hero}` : r.title ? "r_medal" : r.crystals ? "r_gems" : "r_coins";
 }
+
+/** Row height and stop centres on the 1024 px picture. */
+const ROW = 168, CX = { r: 566, l: 458 };
 
 export function TrophyRoad({ me, heroes, onClose, onChanged }: {
   me: Me;
@@ -35,7 +34,7 @@ export function TrophyRoad({ me, heroes, onClose, onChanged }: {
   // scroll so the next milestone is in view
   useEffect(() => {
     if (!road || !listRef.current) return;
-    const el = listRef.current.querySelector<HTMLElement>(".pin7");
+    const el = listRef.current.querySelector<HTMLElement>(".pin8");
     el?.scrollIntoView({ block: "center" });
   }, [road === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -59,60 +58,84 @@ export function TrophyRoad({ me, heroes, onClose, onChanged }: {
 
   const heroName = (id: string) => heroes.find((h) => h.id === id)?.ability_name ?? id;
   const nextIdx = road ? road.items.findIndex((i) => !i.reached) : -1;
-
   const toNext = road && nextIdx >= 0 ? road.items[nextIdx].trophies - road.best : 0;
   const prevT = road && nextIdx > 0 ? road.items[nextIdx - 1].trophies : 0;
-  const nextPct = road && nextIdx >= 0 ? Math.max(4, Math.min(100, (100 * (road.best - prevT)) / (road.items[nextIdx].trophies - prevT))) : 100;
-  // the player's pin stands right before the next milestone (after the last one when the road is finished)
-  const pinAt = road ? (nextIdx >= 0 ? nextIdx : road.items.length) : -1;
-  const pin = road && (
-    <div className="pin7" key="pin">
-      <Avatar url={me.avatar} name={me.first_name} size={46} ring="linear-gradient(180deg,#ffe98a,#ff9d00)" className="round" />
-      <span>Ти тут • {road.trophies}</span>
-    </div>
-  );
+  const frac = road && nextIdx >= 0 ? Math.max(0, Math.min(1, (road.best - prevT) / (road.items[nextIdx].trophies - prevT))) : 1;
+  const nextPct = Math.max(4, 100 * frac);
+
+  // the road is drawn top down: the highest stop first
+  const n = road?.items.length ?? 0;
+  const side = (i: number) => (i % 2 ? "l" : "r");
+  const cy = (i: number) => (n - 1 - i) * ROW + ROW / 2 + 40;
+  const H = n * ROW + 190;
+  let d = "";
+  for (let i = 0; i < n; i++) {
+    const x = CX[side(i)], y = cy(i);
+    d += i === 0 ? `M ${x} ${y + ROW * 0.6} L ${x} ${y}` : ` C ${CX[side(i - 1)]} ${cy(i - 1) - ROW * 0.55}, ${x} ${y + ROW * 0.55}, ${x} ${y}`;
+  }
+  // gold reaches the player's place on the road
+  const reached = nextIdx < 0 ? n : nextIdx;
+  const goldY = n === 0 ? H : reached === 0 ? cy(0) + ROW * 0.6 * (1 - frac) : nextIdx < 0 ? cy(n - 1) : cy(reached - 1) - ROW * frac * 0.85;
+  const pinI = nextIdx < 0 ? n - 1 : nextIdx;
 
   return (
-    <div className="road3 v7 road7s" role="dialog" aria-label="Шлях трофеїв">
-      <header className="road-top">
-        <button className="m5-btn" aria-label="Назад" onClick={onClose}>‹</button>
-        <PageTitle>Шлях трофеїв</PageTitle>
-        <span className="pb-pill" title="Трофеї"><UiIcon name="trophy" size={20} /> {road?.trophies ?? "…"}</span>
+    <div className="road3 v8 rd8" role="dialog" aria-label="Шлях трофеїв">
+      <header className="rd8-top">
+        <button className="back" aria-label="Назад" onClick={onClose}><img src={ui("back")} alt="" /></button>
+        <PageTitle art="t_road" w={606}>Шлях трофеїв</PageTitle>
+        <span className="cups ts" title="Трофеї"><img src={ui("s_trophy")} alt="" />{road?.trophies ?? "…"}</span>
       </header>
-      <div className="road-list rl7" ref={listRef}>
-        {road?.items.flatMap((it, i) => {
-          const r = it.reward;
-          const state = it.claimed ? "done" : it.reached ? "claim" : i === nextIdx ? "next" : "locked";
-          const node = (
-            <div key={it.trophies} className={`rn rn7 ${state} ${i % 2 ? "r" : "l"}`}>
-              {LEAGUE_GATES[it.trophies] && <div className="gate7">Ліга «{LEAGUE_GATES[it.trophies]}»</div>}
-              <div className="rn7-badge"><UiIcon name="trophy" size={20} /><b>{it.trophies}</b></div>
-              <div className="rn7-card gpan">
-                <RewardIcon r={r} />
-                <div className="rn-text">
-                  {r.hero ? <b>Удар «{heroName(r.hero)}»</b> : <RewardChips r={r} />}
-                  {state === "done" && <i className="got7">✓ Отримано</i>}
-                  {state === "claim" && (
-                    <button className="btn7 green" disabled={busy !== null} onClick={() => claim(it.trophies)}>Забрати</button>
+      <div className="rd8-list" ref={listRef}>
+        {road && (
+          <div className="rd8-in" style={{ height: `calc(${H} * var(--u))` }}>
+            <svg viewBox={`0 0 1024 ${H}`} preserveAspectRatio="none" aria-hidden="true">
+              <defs><clipPath id="rd8gold"><rect x="0" y={goldY} width="1024" height={H} /></clipPath></defs>
+              <path d={d} fill="none" stroke="#2a1070" strokeWidth="122" strokeLinecap="round" opacity=".55" transform="translate(0 10)" />
+              <path d={d} fill="none" stroke="#9a68ee" strokeWidth="112" strokeLinecap="round" />
+              <path d={d} fill="none" stroke="#6a35d0" strokeWidth="94" strokeLinecap="round" />
+              <g clipPath="url(#rd8gold)">
+                <path d={d} fill="none" stroke="#ff9d00" strokeWidth="112" strokeLinecap="round" />
+                <path d={d} fill="none" stroke="#ffd83a" strokeWidth="94" strokeLinecap="round" />
+                <path d={d} fill="none" stroke="#fff3a0" strokeWidth="18" strokeLinecap="round" strokeDasharray="6 46" opacity=".8" />
+              </g>
+            </svg>
+            {road.items.map((it, i) => {
+              const r = it.reward;
+              const state = it.claimed ? "done" : it.reached ? "claim" : "locked";
+              return (
+                <div key={it.trophies} className={`rn8 ${state} ${side(i)}`} style={{ top: `calc(${cy(i) - ROW / 2} * var(--u))` }}>
+                  <div className="stop"><img src={ui("r_cup")} alt="" /><b className="ts">{it.trophies}</b></div>
+                  <div className="card">
+                    <img className={`art ${r.hero ? "tile" : ""}`} src={ui(rewardArt(r))} alt="" draggable={false} />
+                    <div className="tx ts">
+                      {r.hero ? <b>Суперудар:<br />{heroName(r.hero)}</b> : r.title ? <b>Титул:<br />{r.title}</b>
+                        : <b>{r.crystals ? "Кристали" : "Монети"}<br /><em>×{r.crystals || r.coins}</em></b>}
+                      {LEAGUE_GATES[it.trophies] && state === "locked" && <small>Ліга «{LEAGUE_GATES[it.trophies]}»</small>}
+                      {state === "done" && <i className="ok8"><img src={ui("done")} alt="" />Отримано</i>}
+                      {state === "claim" && <button className="btn8" disabled={busy !== null} onClick={() => claim(it.trophies)}>Забрати</button>}
+                    </div>
+                    {state === "locked" && <img className="lock" src={ui("r_lock")} alt="" />}
+                  </div>
+                  {i === pinI && (
+                    <div className={`pin8 ${nextIdx < 0 ? "top" : ""}`}>
+                      <Ava8 me={me} />
+                      <span className="ts">Ти тут • <i>{road.trophies}</i></span>
+                    </div>
                   )}
                 </div>
-                {(state === "locked" || state === "next") && <span className="lock"><UiIcon name="lock" size={16} /></span>}
-              </div>
-            </div>
-          );
-          return i === pinAt ? [pin, node] : [node];
-        })}
-        {road && pinAt === road.items.length && pin}
+              );
+            })}
+          </div>
+        )}
       </div>
       {road && (
-        <footer className="rfoot7 gpan">
-          <UiIcon name="trophy" size={30} />
+        <footer className="rf8 pan8" title="Рахується найбільша кількість трофеїв, поразки нагород не забирають.">
+          <img src={ui("f_trophy")} alt="" draggable={false} />
           <div>
-            <b>{nextIdx >= 0 ? <>До наступної нагороди: <i>{toNext}</i> трофеїв</> : "Усі нагороди шляху відкрито!"}</b>
-            <span className="bar7"><i style={{ width: `${nextPct}%` }} />{nextIdx >= 0 && <em>{road.best}/{road.items[nextIdx].trophies}</em>}</span>
-            <small>Рахується найбільша кількість трофеїв, поразки нагород не забирають.</small>
+            <b className="ts">{nextIdx >= 0 ? <>До наступної нагороди: <i>{toNext}</i> трофеїв</> : "Усі нагороди шляху відкрито!"}</b>
+            <span className="bar8"><i style={{ width: `${nextPct}%` }} />{nextIdx >= 0 && <em>{road.best}/{road.items[nextIdx].trophies}</em>}</span>
           </div>
-          <span className="gift7" aria-hidden="true" />
+          <img src={ui("f_gift")} alt="" draggable={false} />
         </footer>
       )}
       {toast && (

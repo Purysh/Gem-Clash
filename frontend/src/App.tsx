@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { UiIcon } from "./icons";
 import { api, ApiError, GameSocket, login, type HeroInfo, type MatchView, type Me, type Progress } from "./api";
 import { Heroes } from "./screens/Heroes";
 import { Profile } from "./screens/Profile";
@@ -11,7 +10,7 @@ import { Tutorial } from "./screens/Tutorial";
 import { Logo, Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
-import { MenuPanel, type PanelId } from "./screens/MenuChrome";
+import { MenuPanel, ui, type PanelId } from "./screens/MenuChrome";
 import { startParam } from "./telegram";
 import { fruitUrl, warmBoardArt } from "./game/fruitSprites";
 import { warmCast } from "./screens/Puppet";
@@ -200,15 +199,15 @@ export function App() {
         <Profile me={me} progress={progress} onChanged={async () => void (await refreshMe())} onPanel={setPanel} />
       )}
       {screen.name === "home" && (
-        <nav className="tabbar tab7">
+        <nav className="tabbar tab8">
           {([
-            ["arena", "Арена", "trophy"],
-            ["heroes", "Удари", "skills"],
-            ["quests", "Завдання", "quests"],
-            ["profile", "Профіль", "profile"],
+            ["arena", "Арена", "tab_trophy2"],
+            ["heroes", "Удари", "tab_skills"],
+            ["quests", "Завдання", "tab_clip2"],
+            ["profile", "Профіль", "tab_profile"],
           ] as const).map(([id, label, icon]) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
-              <span className="ti"><UiIcon name={icon} size={28} /></span>
+              <span className="ti"><img src={ui(icon)} alt="" draggable={false} /></span>
               <span>{label}</span>
               {id === "quests" && claimableCount(progress) > 0 && <i className="dot">{claimableCount(progress)}</i>}
             </button>
@@ -234,6 +233,7 @@ export function App() {
           invite={invite}
           onClose={() => setPanel(null)}
           onTraining={(d) => play("training", me.selected_hero, d)}
+          onQuick={() => play("quick", me.selected_hero, "normal")}
           onCreateInvite={() => sock.send({ t: "invite.create", hero: me.selected_hero })}
           onCancelInvite={() => setInvite(null)}
           onJoinInvite={(code) => {

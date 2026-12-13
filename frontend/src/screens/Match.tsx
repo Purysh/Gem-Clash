@@ -11,6 +11,8 @@ import { SpecialsHelp } from "./SpecialsHelp";
 import { RewardChips } from "./RewardChips";
 import { BOSSES, BOSS_LINES, HOST } from "./bosses";
 import { fruitUrl } from "../game/fruitSprites";
+import { ui } from "./MenuChrome";
+import { Puppet } from "./Puppet";
 
 const ERR_TEXT: Record<string, string> = {
   invalid_move: "Такий хід не створює збігу",
@@ -320,7 +322,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   }
 
   return (
-    <div className="screen match">
+    <div className="screen match m8">
       {result}
       {vs && (
         <div className="vs-intro" onClick={() => setVs(false)}>
@@ -347,23 +349,20 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           </div>
         </div>
       )}
-      {/* Match v6 (2026-12-13): the genre's proven layout in our own look. A small stage with both sides and the score between them,
-          two charge cards with the move dots in the middle, a full-width turn bar, then the board. */}
-      <div className={`m6-stage ${boss ? "has-boss" : ""}`}>
-        <i className="m6-lights" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <u key={i} style={{ ["--i" as string]: i }} />)}</i>
-        <div className="m6-tools">
-          <button className="m5-btn m5-back" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-          <button className="m5-btn m6-q" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
+      {/* Match v8 (2026-12-13): the owner's GPT picture one to one. The fair with both sides and the score between them,
+          then the charge cards with the move dots, the turn bar and the board. */}
+      <div className={`m8-stage ${boss ? "has-boss" : ""}`}>
+        <div className="m8-tools">
+          <button className="m8-btn" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><img src={ui("back")} alt="" /></button>
+          <button className="m8-btn q ts" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
         </div>
+        <img className="m8-logo" src={ui("logo")} alt="" draggable={false} />
         <Fighter p={meP} active={myTurn} label="" mood={moods[me]} />
-        <ScoreBox me={meP.score} op={opP.score}>
-          <div className="scorebox">
-            <div className="rtabs" aria-label={st.extra_round ? "Додатковий раунд" : `Раунд ${st.round} з ${st.rounds}`}>
-              {Array.from({ length: st.rounds }, (_, i) => (
-                <i key={i} className={`${i + 1 < st.round || st.extra_round ? "done" : i + 1 === st.round ? "now" : ""} ${i + 1 === st.rounds ? "fin" : ""}`}>{i + 1}</i>
-              ))}
-              {st.extra_round && <i className="now fin">+</i>}
-            </div>
+        <ScoreBox me={meP.score} op={opP.score} round={st.extra_round ? "+" : String(st.round)}>
+          <div className="rt8" aria-label={st.extra_round ? "Додатковий раунд" : `Раунд ${st.round} з ${st.rounds}`}>
+            {Array.from({ length: st.rounds }, (_, i) => (
+              <i key={i} className={`ts ${i + 1 < st.round || st.extra_round ? "done" : i + 1 === st.round ? "now" : ""}`}>{i + 1}</i>
+            ))}
             {(st.multiplier ?? 1) > 1 && <b className="heat-tag">×{st.multiplier}</b>}
           </div>
         </ScoreBox>
@@ -372,12 +371,11 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           active={st.turn_player === 1 - me && !st.finished}
           label={opP.is_bot || (presence[1 - me] ?? opP.online) ? "" : "офлайн"}
           mood={moods[1 - me]}
-          face={boss?.face}
-          figure={boss?.src}
+          figure={boss ? boss.src : opRaw.is_bot ? "puppet" : undefined}
           right
         />
       </div>
-      <div className="m6-sr">
+      <div className="m8-sr">
         <SkillCard
           mine
           p={meP}
@@ -389,19 +387,18 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             sock.command({ t: "match.ability", match_id: view.match_id });
           }}
         />
-        <div className="m6-moves" aria-label={`Лишилось ходів: ${view.state.moves_left}`}>
-          <small>ХОДИ</small>
+        <div className="m8-moves" aria-label={`Лишилось ходів: ${view.state.moves_left}`}>
+          <small className="ts">ХОДИ</small>
           <div>
             {Array.from({ length: Math.max(st.moves_per_turn, myTurn ? view.state.moves_left : 0) }, (_, i) => <i key={`m${i}`} className={`me ${myTurn && !st.finished && i < view.state.moves_left ? "on" : ""}`} />)}
-            <s />
             {Array.from({ length: Math.max(st.moves_per_turn, !myTurn ? view.state.moves_left : 0) }, (_, i) => <i key={`o${i}`} className={`op ${!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""}`} />)}
           </div>
         </div>
         <SkillCard p={opP} cost={st.ability_cost} ready={false} name={heroInfo(opP.hero)?.ability_name ?? "Суперудар"} />
       </div>
-      <div className={`m6-timer ${myTurn ? "mine" : ""}`}>
+      <div className={`m8-timer ${myTurn ? "mine" : ""}`}>
         <i className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
-        <span className="turn ol1">{myTurn ? `Твій хід • ${remaining}` : `Хід суперника • ${remaining}`}</span>
+        <span className="turn ts">{myTurn ? `Твій хід • ${remaining}` : `Хід суперника • ${remaining}`}</span>
       </div>
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
@@ -452,17 +449,22 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-/** One side on the stage: the player's own picture (or a journey boss at full height when the window is tall), with a name tag. */
-function Fighter({ p, active, label, right, mood, face, figure }: {
-  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; face?: string; figure?: string;
+const PUPPET_MOOD: Record<string, "idle" | "cheer" | "sad" | "wow"> = { joy: "cheer", dance: "cheer", hit: "sad", sad: "sad", power: "wow" };
+
+/** One side on the stage: the player's picture in a gold ring, or the rival's figure standing on the fair, with a name plate. */
+function Fighter({ p, active, label, right, mood, figure }: {
+  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; figure?: string;
 }) {
+  const [broken, setBroken] = useState(false);
+  const a = Math.min(window.innerWidth, 520) / 941;
   return (
-    <div className={`m6-f ${right ? "right" : ""} ${active ? "active" : ""} ${figure ? "fig" : ""}`}>
+    <div className={`m8-f ${right ? "right" : ""} ${active ? "active" : ""} ${figure ? "fig" : ""}`}>
       <div key={mood?.k} className={`who-ava mood-${mood?.m ?? "idle"}`}>
-        {figure && <img className="m6-fig" src={figure} alt="" draggable={false} />}
-        {face ? <img className="m6-face" src={face} alt="" draggable={false} /> : <Avatar url={p.avatar} name={p.name} bot={p.is_bot} size={44} ring={right ? "var(--op)" : "var(--me)"} className={active ? "on" : ""} />}
+        {figure === "puppet" ? <Puppet who="zharko" size={Math.round(330 * a)} mood={PUPPET_MOOD[mood?.m ?? ""] ?? "idle"} />
+          : figure ? <img className="m8-fig" src={figure} alt="" draggable={false} />
+          : <span className="pava8"><img src={p.avatar && !broken ? p.avatar : ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} /></span>}
       </div>
-      <div className="nm"><b>{p.name}</b>{label && <em>{label}</em>}</div>
+      <div className="nm ts"><b>{p.name}</b>{label && <em>{label}</em>}</div>
     </div>
   );
 }
@@ -499,15 +501,15 @@ export function SkillCard({ p, cost, ready, name, onUse, mine, wide }: {
   return (
     <button className={`sk6 ${mine ? "mine" : "op"} ${wide ? "wide" : ""} t-${SKILL_TINT[p.hero] ?? "gold"} ${ready ? "ready" : ""}`}
       onClick={() => ready && onUse?.()} disabled={!mine || !ready} aria-label={`${name}: ${Math.min(p.energy, cost)} з ${cost}${ready ? ". Тисни, щоб ударити" : ""}`}>
-      <span className="sk6-art"><SkillIcon skill={p.hero} size={34} /></span>
+      <span className="sk6-art"><img src={ui(`sk_${p.hero}`)} alt="" draggable={false} /></span>
       <span className="sk6-info">
         {wide && <b>{name}</b>}
         <span className="sk6-count">
           {fi !== undefined ? <img src={fruitUrl(`gem_${fi}`)} alt="" /> : <i className="sk-star">★</i>}
-          <em>{Math.min(p.energy, cost)}/{cost}</em>
+          <em className="ts">{Math.min(p.energy, cost)}/{cost}</em>
           {ready && <u>ТИСНИ!</u>}
         </span>
-        <span className="sk6-bar"><i style={{ width: `${pct}%` }} /></span>
+        <span className="sk6-bar seg" style={{ ["--n" as string]: cost }}><i style={{ width: `${pct}%` }} /></span>
       </span>
     </button>
   );
@@ -540,7 +542,7 @@ function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; her
 
 /** Number that rolls to its new value and bumps when it grows. */
 /** Juice tug-of-war: both scores, a bar that shifts toward the leader, flying "+N" on every gain. */
-function ScoreBox({ me, op, children }: { me: number; op: number; children?: React.ReactNode }) {
+function ScoreBox({ me, op, round, children }: { me: number; op: number; round?: string; children?: React.ReactNode }) {
   const prev = useRef({ me, op });
   const [gains, setGains] = useState<{ id: number; side: "me" | "op"; n: number }[]>([]);
   const [hit, setHit] = useState<{ side: "me" | "op"; k: number } | null>(null);
@@ -557,12 +559,13 @@ function ScoreBox({ me, op, children }: { me: number; op: number; children?: Rea
     window.setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 1300);
   }, [me, op]);
   return (
-    <div className="m6-score" aria-label={`Рахунок ${me} : ${op}`}>
-      <small>РАХУНОК</small>
+    <div className="m8-score" aria-label={`Рахунок ${me} : ${op}`}>
+      <small className="ts">РАХУНОК</small>
       <div className="sb">
-        <Counter className={`s me ol1 ${hit?.side === "me" ? "hurt" : ""}`} value={me} />
-        <Counter className={`s op ol1 ${hit?.side === "op" ? "hurt" : ""}`} value={op} />
+        <Counter className={`s me ts ${hit?.side === "me" ? "hurt" : ""}`} value={me} />
+        <Counter className={`s op ts ${hit?.side === "op" ? "hurt" : ""}`} value={op} />
         {gains.map((g) => <b key={g.id} className={`tug-gain ${g.side} ol1`}>+{g.n}</b>)}
+        {round && <span className="rb8"><em>{round}</em></span>}
       </div>
       {children}
     </div>
