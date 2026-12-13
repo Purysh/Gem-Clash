@@ -68,7 +68,7 @@ async function playToEnd(a, b, limitMs = 300000) {
   await B.locator(".board canvas").waitFor({ timeout: 15000 });
   await A.waitForTimeout(800);
   res.rankedTag = await A.locator(".rtabs").getAttribute("aria-label");
-  res.opponentIsBot = await A.locator(".m5-side em", { hasText: "бот" }).count();
+  res.opponentIsBot = await A.locator(".m6-f em", { hasText: "бот" }).count();
   await A.screenshot({ path: `${out}/02_ranked_A.png` });
   await B.screenshot({ path: `${out}/03_ranked_B.png` });
   res.rankedMoves = await playToEnd(A, B);

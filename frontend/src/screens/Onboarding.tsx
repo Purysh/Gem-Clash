@@ -314,7 +314,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     const left = lesson.goal - st.score;
     const madeBlade = ev.type === "swap" && (ev.steps ?? []).some((x) => (x.created ?? []).length > 0);
     if (ev.type === "ability") coach("Оце удар! Так б'є повна шкала.", "joy");
-    else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни «Активувати» під полем.", "alert");
+    else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни на картку суперудару під полем.", "alert");
     else if (lesson.specials && madeBlade) coach("Є Ніж! Зістав його з фруктами, і він розріже весь ряд.", "alert");
     else if (ev.type === "swap" && ev.extra_move) coach("4 в ряд! Тримай додатковий хід.", "joy");
     else if (left > 0 && gained.points >= 30) coach(`${PRAISE[st.score % PRAISE.length]} Ще ${left} до мети.`, "joy");

@@ -40,7 +40,7 @@ fs.mkdirSync(out, { recursive: true });
         busy: s ? s.isBusy : true, inter: s ? s.interactive : false, energy: v.players[v.you].energy, cost: v.state.ability_cost, used: v.state.ability_used };
     });
     if (!st || st.fin || st.turn !== st.me || st.busy || !st.inter) { await page.waitForTimeout(150); continue; }
-    const abilityBtn = page.locator(".btn-activate.ready:not([disabled])");
+    const abilityBtn = page.locator(".sk6.mine.ready:not([disabled])");
     if (await abilityBtn.count()) {
       await abilityBtn.click({ force: true }); abilities++;
       await page.waitForTimeout(1200);

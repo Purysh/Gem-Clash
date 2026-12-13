@@ -337,23 +337,16 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           </div>
         </div>
       )}
-      {/* Compact header (2026-12-13): three thin rows, so the board gets the whole width even in a small Telegram window. */}
-      <div className="m5-head">
-        <div className="m5-duel">
-          <button className="m5-btn m5-back" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-          <Side p={meP} active={myTurn} label="ви" mood={moods[me]} />
-          <button className="m5-vs" aria-label="Особливі фрукти" onClick={() => setHelp(true)}><UiIcon name="duel" size={26} /></button>
-          <Side
-            p={opP}
-            active={st.turn_player === 1 - me && !st.finished}
-            label={opP.is_bot ? (boss ? "бос" : "бот") : (presence[1 - me] ?? opP.online) ? "" : "не в мережі"}
-            mood={moods[1 - me]}
-            face={boss?.face}
-            right
-          />
+      {/* Match v6 (2026-12-13): the genre's proven layout in our own look. A small stage with both sides and the score between them,
+          two charge cards with the move dots in the middle, a full-width turn bar, then the board. */}
+      <div className={`m6-stage ${boss ? "has-boss" : ""}`}>
+        <i className="m6-lights" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <u key={i} style={{ ["--i" as string]: i }} />)}</i>
+        <div className="m6-tools">
+          <button className="m5-btn m5-back" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+          <button className="m5-btn m6-q" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
         </div>
-        <Tug me={meP.score} op={opP.score} />
-        <div className={`m5-turn ${myTurn ? "mine" : ""}`}>
+        <Fighter p={meP} active={myTurn} label="" mood={moods[me]} />
+        <ScoreBox me={meP.score} op={opP.score}>
           <div className="scorebox">
             <div className="rtabs" aria-label={st.extra_round ? "Додатковий раунд" : `Раунд ${st.round} з ${st.rounds}`}>
               {Array.from({ length: st.rounds }, (_, i) => (
@@ -363,16 +356,42 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             </div>
             {(st.multiplier ?? 1) > 1 && <b className="heat-tag">×{st.multiplier}</b>}
           </div>
-          <div className="m5-timer">
-            <i className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
-            <span className="turn ol1">{myTurn ? `Ваш хід • ${remaining}` : `Хід суперника • ${remaining}`}</span>
-            <div className="mdots" aria-label={`Лишилось ходів: ${view.state.moves_left}`}>{Array.from({ length: Math.max(st.moves_per_turn, view.state.moves_left) }, (_, i) => <i key={i} className={!st.finished && i < view.state.moves_left ? "on" : ""} />)}</div>
-          </div>
-          <div className="m5-opskill" title={`${heroInfo(opP.hero)?.ability_name ?? ""}: ${opP.energy}/${st.ability_cost}`} aria-label={`Суперудар суперника: ${Math.min(opP.energy, st.ability_cost)} з ${st.ability_cost}`}>
-            <SkillIcon skill={opP.hero} size={22} />
-            <em>{Math.min(opP.energy, st.ability_cost)}/{st.ability_cost}</em>
+        </ScoreBox>
+        <Fighter
+          p={opP}
+          active={st.turn_player === 1 - me && !st.finished}
+          label={opP.is_bot || (presence[1 - me] ?? opP.online) ? "" : "офлайн"}
+          mood={moods[1 - me]}
+          face={boss?.face}
+          figure={boss?.src}
+          right
+        />
+      </div>
+      <div className="m6-sr">
+        <SkillCard
+          mine
+          p={meP}
+          cost={st.ability_cost}
+          ready={abilityReady && !sceneRef.current?.isBusy}
+          name={heroInfo(meP.hero)?.ability_name ?? "Суперудар"}
+          onUse={() => {
+            haptic("big");
+            sock.command({ t: "match.ability", match_id: view.match_id });
+          }}
+        />
+        <div className="m6-moves" aria-label={`Лишилось ходів: ${view.state.moves_left}`}>
+          <small>ХОДИ</small>
+          <div>
+            {Array.from({ length: Math.max(st.moves_per_turn, myTurn ? view.state.moves_left : 0) }, (_, i) => <i key={`m${i}`} className={`me ${myTurn && !st.finished && i < view.state.moves_left ? "on" : ""}`} />)}
+            <s />
+            {Array.from({ length: Math.max(st.moves_per_turn, !myTurn ? view.state.moves_left : 0) }, (_, i) => <i key={`o${i}`} className={`op ${!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""}`} />)}
           </div>
         </div>
+        <SkillCard p={opP} cost={st.ability_cost} ready={false} name={heroInfo(opP.hero)?.ability_name ?? "Суперудар"} />
+      </div>
+      <div className={`m6-timer ${myTurn ? "mine" : ""}`}>
+        <i className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
+        <span className="turn ol1">{myTurn ? `Твій хід • ${remaining}` : `Хід суперника • ${remaining}`}</span>
       </div>
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
@@ -398,16 +417,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           )}
         </div>
       </div>
-      <SkillDock
-        p={meP}
-        cost={st.ability_cost}
-        ready={abilityReady && !sceneRef.current?.isBusy}
-        name={heroInfo(meP.hero)?.ability_name ?? "Суперудар"}
-        onUse={() => {
-          haptic("big");
-          sock.command({ t: "match.ability", match_id: view.match_id });
-        }}
-      />
       {help && <SpecialsHelp onClose={() => setHelp(false)} />}
       {confirmQuit && (
         <div className="modal-bg">
@@ -433,14 +442,15 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   );
 }
 
-/** One player in the header: small avatar, name, a tiny tag. `face` = a journey boss's painted portrait. */
-function Side({ p, active, label, right, mood, face }: {
-  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; face?: string;
+/** One side on the stage: the player's own picture (or a journey boss at full height when the window is tall), with a name tag. */
+function Fighter({ p, active, label, right, mood, face, figure }: {
+  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; face?: string; figure?: string;
 }) {
   return (
-    <div className={`m5-side ${right ? "right" : ""} ${active ? "active" : ""}`}>
+    <div className={`m6-f ${right ? "right" : ""} ${active ? "active" : ""} ${figure ? "fig" : ""}`}>
       <div key={mood?.k} className={`who-ava mood-${mood?.m ?? "idle"}`}>
-        {face ? <img className="m5-face" src={face} alt="" draggable={false} /> : <Avatar url={p.avatar} name={p.name} bot={p.is_bot} size={36} ring={right ? "var(--op)" : "var(--me)"} className={active ? "on" : ""} />}
+        {figure && <img className="m6-fig" src={figure} alt="" draggable={false} />}
+        {face ? <img className="m6-face" src={face} alt="" draggable={false} /> : <Avatar url={p.avatar} name={p.name} bot={p.is_bot} size={44} ring={right ? "var(--op)" : "var(--me)"} className={active ? "on" : ""} />}
       </div>
       <div className="nm"><b>{p.name}</b>{label && <em>{label}</em>}</div>
     </div>
@@ -467,28 +477,35 @@ function BossSay({ mood }: { mood?: { m: string; k: number } }) {
 const SKILL_FRUIT: Record<string, number> = { inferno: 0, frost: 1, volt: 2, forest: 3, cosmos: 4 };
 const SKILL_TINT: Record<string, string> = { inferno: "red", frost: "orange", volt: "yellow", forest: "green", cosmos: "purple", king: "gold" };
 
-/** The player's super-strike card under the board (owner's mockup, 2026-12-13): framed in its fruit colour, charge count, bar, and a big «Активувати». */
-export function SkillDock({ p, cost, ready, name, onUse }: { p: PlayerView; cost: number; ready: boolean; name: string; onUse: () => void }) {
+/**
+ * A super-strike charge card. Yours is the trigger: when it is full it lights up and a tap fires the strike
+ * (no separate button, so the board keeps the room). The opponent's is the same card, read-only.
+ */
+export function SkillCard({ p, cost, ready, name, onUse, mine, wide }: {
+  p: PlayerView; cost: number; ready: boolean; name: string; onUse?: () => void; mine?: boolean; wide?: boolean;
+}) {
   const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
   const fi = SKILL_FRUIT[p.hero];
   return (
-    <div className="skill-dock">
-      <button className={`sk-card t-${SKILL_TINT[p.hero] ?? "gold"} ${ready ? "ready" : ""}`} onClick={() => ready && onUse()} disabled={!ready} aria-label={`${name}: ${p.energy}/${cost}`}>
-        <span className="sk-art"><SkillIcon skill={p.hero} size={54} /></span>
-        <span className="sk-info">
-          <b className="ol1">{name}</b>
-          <span className="sk-count">
-            {fi !== undefined ? <img src={fruitUrl(`gem_${fi}`)} alt="" /> : <i className="sk-star">★</i>}
-            <em className="ol1">{Math.min(p.energy, cost)}/{cost}</em>
-          </span>
-          <span className="sk-bar"><i style={{ width: `${pct}%` }} /></span>
+    <button className={`sk6 ${mine ? "mine" : "op"} ${wide ? "wide" : ""} t-${SKILL_TINT[p.hero] ?? "gold"} ${ready ? "ready" : ""}`}
+      onClick={() => ready && onUse?.()} disabled={!mine || !ready} aria-label={`${name}: ${Math.min(p.energy, cost)} з ${cost}${ready ? ". Тисни, щоб ударити" : ""}`}>
+      <span className="sk6-art"><SkillIcon skill={p.hero} size={34} /></span>
+      <span className="sk6-info">
+        {wide && <b>{name}</b>}
+        <span className="sk6-count">
+          {fi !== undefined ? <img src={fruitUrl(`gem_${fi}`)} alt="" /> : <i className="sk-star">★</i>}
+          <em>{Math.min(p.energy, cost)}/{cost}</em>
+          {ready && <u>ТИСНИ!</u>}
         </span>
-      </button>
-      <button className={`btn-activate ${ready ? "ready" : ""}`} onClick={() => ready && onUse()} disabled={!ready}>
-        <span className="ol1">Активувати</span>
-      </button>
-    </div>
+        <span className="sk6-bar"><i style={{ width: `${pct}%` }} /></span>
+      </span>
+    </button>
   );
+}
+
+/** Lessons: the same charge card, wide and alone under the board. */
+export function SkillDock({ p, cost, ready, name, onUse }: { p: PlayerView; cost: number; ready: boolean; name: string; onUse: () => void }) {
+  return <div className="skill-dock m6-dock"><SkillCard mine wide p={p} cost={cost} ready={ready} name={name} onUse={onUse} /></div>;
 }
 
 function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; heroes: HeroInfo[] }) {
@@ -513,7 +530,7 @@ function ProgressSummary({ p, heroes }: { p: import("../api").MatchProgress; her
 
 /** Number that rolls to its new value and bumps when it grows. */
 /** Juice tug-of-war: both scores, a bar that shifts toward the leader, flying "+N" on every gain. */
-function Tug({ me, op }: { me: number; op: number }) {
+function ScoreBox({ me, op, children }: { me: number; op: number; children?: React.ReactNode }) {
   const prev = useRef({ me, op });
   const [gains, setGains] = useState<{ id: number; side: "me" | "op"; n: number }[]>([]);
   const [hit, setHit] = useState<{ side: "me" | "op"; k: number } | null>(null);
@@ -529,17 +546,15 @@ function Tug({ me, op }: { me: number; op: number }) {
     const ids = add.map((a) => a.id);
     window.setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 1300);
   }, [me, op]);
-  const pct = Math.max(8, Math.min(92, (100 * (me + 50)) / (me + op + 100)));
   return (
-    <div className="m5-tug" aria-label={`Рахунок ${me} : ${op}`}>
-      <Counter className="tug-num me ol1" value={me} />
-      <div className="tug-bar">
-        <i className={`tb me ${hit?.side === "me" ? "hurt" : ""}`} key={`m${hit?.side === "me" ? hit.k : 0}`} style={{ width: `${pct}%` }} />
-        <i className={`tb op ${hit?.side === "op" ? "hurt" : ""}`} key={`o${hit?.side === "op" ? hit.k : 0}`} style={{ width: `${100 - pct}%` }} />
-        <span className="knot" style={{ left: `${pct}%` }} />
+    <div className="m6-score" aria-label={`Рахунок ${me} : ${op}`}>
+      <small>РАХУНОК</small>
+      <div className="sb">
+        <Counter className={`s me ol1 ${hit?.side === "me" ? "hurt" : ""}`} value={me} />
+        <Counter className={`s op ol1 ${hit?.side === "op" ? "hurt" : ""}`} value={op} />
+        {gains.map((g) => <b key={g.id} className={`tug-gain ${g.side} ol1`}>+{g.n}</b>)}
       </div>
-      <Counter className="tug-num op ol1" value={op} />
-      {gains.map((g) => <b key={g.id} className={`tug-gain ${g.side} ol1`}>+{g.n}</b>)}
+      {children}
     </div>
   );
 }
