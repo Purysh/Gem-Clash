@@ -16,7 +16,7 @@ from .heroes import HEROES, apply_ability, energy_gain
 from .rng import Rng
 from .rules import Rules
 
-ENGINE_VERSION = "1.3.0"  # 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round; 1.3: per-strike cost and charge rules
+ENGINE_VERSION = "1.4.0"  # 1.4: specials fire by tap or drag; 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round; 1.3: per-strike cost and charge rules
 
 
 class CommandError(Exception):
@@ -27,7 +27,7 @@ class CommandError(Exception):
 
 @dataclass
 class Command:
-    type: str  # "swap" | "ability" | "timeout" | "forfeit"
+    type: str  # "swap" | "tap" | "ability" | "timeout" | "forfeit"
     player: int
     a: Optional[tuple] = None
     b: Optional[tuple] = None
@@ -157,6 +157,8 @@ class Match:
             raise CommandError("not_your_turn")
         if cmd.type == "swap":
             return self._swap(cmd)
+        if cmd.type == "tap":
+            return self._tap(cmd)
         if cmd.type == "ability":
             return self._ability(cmd)
         if cmd.type == "timeout":
@@ -175,7 +177,22 @@ class Match:
             raise CommandError("invalid_move")
         self.commands.append(Command("swap", cmd.player, a, b))
         res = self.board.apply_swap(a, b, self.rng)
-        p = self.players[cmd.player]
+        return self._after_move(cmd.player, res, {"type": "swap", "player": cmd.player, "a": list(a), "b": list(b)})
+
+    def _tap(self, cmd: Command) -> dict:
+        """Fire a special fruit where it stands (double tap). Costs a move like a swap."""
+        try:
+            a = (int(cmd.a[0]), int(cmd.a[1]))
+        except (TypeError, ValueError, IndexError):
+            raise CommandError("bad_cells")
+        if not self.board.can_tap(a):
+            raise CommandError("invalid_move")
+        self.commands.append(Command("tap", cmd.player, a))
+        res = self.board.apply_tap(a, self.rng)
+        return self._after_move(cmd.player, res, {"type": "tap", "player": cmd.player, "a": list(a)})
+
+    def _after_move(self, player: int, res, event: dict) -> dict:
+        p = self.players[player]
         p.record(res)
         gained = self.points_for(res)
         p.score += gained
@@ -187,9 +204,8 @@ class Match:
             self.extra_moves_used += 1
             self.moves_left += 1
             extra = True
-        event = {"type": "swap", "player": cmd.player, "a": list(a), "b": list(b),
-                 "steps": [s.to_json() for s in res.steps], "points": gained,
-                 "extra_move": extra, "shuffled": res.shuffled}
+        event.update({"steps": [s.to_json() for s in res.steps], "points": gained,
+                      "extra_move": extra, "shuffled": res.shuffled})
         if self.moves_left <= 0:
             self._end_turn()
         return event

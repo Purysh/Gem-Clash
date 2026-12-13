@@ -428,6 +428,11 @@ class MatchService:
                         and all(isinstance(v, int) and not isinstance(v, bool) for v in a + b)):
                     raise CommandError("bad_cells")
                 cmd = Command("swap", seat, tuple(a), tuple(b))
+            elif t == "match.tap":
+                a = msg.get("a")
+                if not (isinstance(a, list) and len(a) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in a)):
+                    raise CommandError("bad_cells")
+                cmd = Command("tap", seat, tuple(a))
             elif t == "match.ability":
                 cmd = Command("ability", seat)
             elif t == "match.forfeit":
@@ -544,7 +549,7 @@ class MatchService:
                 if early_forfeit:
                     flags.append("early_forfeit")
                 pair_limited = False
-                if lm.mode in ("ranked", "quick") and not any(c.type in ("swap", "ability") for c in m.commands):
+                if lm.mode in ("ranked", "quick") and not any(c.type in ("swap", "tap", "ability") for c in m.commands):
                     flags.append("no_moves")
                 if lm.mode == "ranked":
                     if await self._pair_games_24h(s, lm.seats[0], lm.seats[1], lm.id) >= RANKED_PAIR_LIMIT_24H:

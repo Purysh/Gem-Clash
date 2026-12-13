@@ -468,7 +468,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         await send(service.snapshot_for(user.id, lm.id))
                     elif t == "match.resync":
                         await send(service.snapshot_for(user.id, str(msg.get("match_id", ""))))
-                    elif t in ("match.swap", "match.ability", "match.forfeit"):
+                    elif t in ("match.swap", "match.tap", "match.ability", "match.forfeit"):
                         await send(await service.client_command(user.id, msg))
                     else:
                         await send({"t": "error", "code": "unknown_type", "ref": ref})

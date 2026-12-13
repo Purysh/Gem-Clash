@@ -35,6 +35,14 @@ type Props = {
 };
 
 
+/** Shown while a special fruit is selected: what the second tap or a drag will do. */
+const SP_HINT: Record<string, string> = {
+  rh: "Тисни ще раз: Ніж розріже цей ряд. Або потягни його в сусідній.",
+  rv: "Тисни ще раз: Кинжал розріже цей стовпець. Або потягни в сусідній.",
+  bomb: "Тисни ще раз: Бомба підірве квадрат 3×3. Потягни на ніж: вибух більший.",
+  prism: "Потягни на фрукт: зникнуть усі такі. Або тисни ще раз.",
+};
+
 const FLAG_TEXT: Record<string, string> = {
   early_forfeit: "Суперник здався на початку: нараховано лише досвід.",
   pair_limit: "Забагато рейтингових ігор із цим суперником за добу: нагороди не нараховано.",
@@ -57,6 +65,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [vs, setVs] = useState(initial.state.round === 1 && initial.state.turn_number <= 1 && !initial.state.finished);
   const [help, setHelp] = useState(false);
   const [cut, setCut] = useState<{ id: number; seat: number } | null>(null);
+  const [spHint, setSpHint] = useState<string | null>(null);
   const energyRef = useRef<number[]>(initial.players.map((p) => p.energy));
   const [moods, setMoods] = useState<Record<number, { m: "joy" | "hit" | "power"; k: number }>>({});
   const react = (seat: number, m: "joy" | "hit" | "power", delay = 0) =>
@@ -84,6 +93,13 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         showToast("Немає з'єднання");
       }
     };
+    scene.onTap = (a) => {
+      if (!sock.command({ t: "match.tap", match_id: initial.match_id, a })) {
+        scene.interactive = true;
+        showToast("Немає з'єднання");
+      }
+    };
+    scene.onSpecialSelect = setSpHint;
     if (host.current) game = createBoardGame(host.current, scene);
     setClosingConfirmation(true);
     return () => {
@@ -103,7 +119,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         setView(msg);
         const ev = msg.event;
         const mine = ev.player === msg.you;
-        let charged = ev.type === "swap" ? Math.max(0, (msg.players[ev.player]?.energy ?? 0) - (energyRef.current[ev.player] ?? 0)) : 0;
+        let charged = ev.type === "swap" || ev.type === "tap" ? Math.max(0, (msg.players[ev.player]?.energy ?? 0) - (energyRef.current[ev.player] ?? 0)) : 0;
         energyRef.current = msg.players.map((q: PlayerView) => q.energy);
         if (scene) {
           scene.interactive = false;
@@ -143,7 +159,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
               if (msg.state.finished) (msg.rewards?.outcome === "win" ? sfx.win : sfx.lose)();
             });
         }
-        if (ev.type === "swap" && ((ev.points ?? 0) >= 80 || ev.extra_move)) {
+        if ((ev.type === "swap" || ev.type === "tap") && ((ev.points ?? 0) >= 80 || ev.extra_move)) {
           react(ev.player, "joy", 250);
           if ((ev.points ?? 0) >= 150) react(1 - ev.player, "hit", 500);
         }
@@ -421,6 +437,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
           <div ref={host} className="board" />
+          {spHint && myTurn && SP_HINT[spHint] && <div className="sp-hint8" role="status">{SP_HINT[spHint]}</div>}
           {roundBanner && (
             <div key={roundBanner.id} className={`round-banner ${roundBanner.final ? "final" : ""}`}>
               <b>{roundBanner.text}</b>

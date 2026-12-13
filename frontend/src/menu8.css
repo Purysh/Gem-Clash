@@ -435,3 +435,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, #root::-webkit-scrollbar, .tab
 .sh8 .star8 { color: #ffe14d; font-size: 1.1em; }
 .sh8 .ok8 { position: static; flex: none; }
 .sh8.own { opacity: .8; }
+
+/* ---------- how to use a selected special ---------- */
+.sp-hint8 { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 94%; padding: 6px 14px 7px; border-radius: 16px; background: linear-gradient(180deg, #ffe66a, #ffb21a); border: 2.5px solid #fff3b0; box-shadow: 0 3px 0 #7a3a00, 0 0 16px #ffc21a99; color: #4a1f00; font: 900 13px/1.2 Nunito, sans-serif; text-align: center; text-shadow: none; -webkit-text-stroke: 0; pointer-events: none; animation: toast-pop .25s cubic-bezier(.3,1.6,.5,1) both; }
+.sp-use { margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: #fff3c4; color: #4a1f00; font-size: 14px; line-height: 1.25; text-align: left; }

@@ -109,6 +109,11 @@ export class BoardScene extends Phaser.Scene {
   public fx: "full" | "eco" = "full";
   public interactive = false;
   public onSwap: (a: Cell, b: Cell) => void = () => undefined;
+  /** Second tap on a selected special: fire it where it stands. */
+  public onTap: (a: Cell) => void = () => undefined;
+  /** A special was selected (its kind) or the selection is gone (null): the screen shows how to use it. */
+  public onSpecialSelect: (kind: string | null) => void = () => undefined;
+  private areaFx: Phaser.GameObjects.Graphics | null = null;
   public onReady: () => void = () => undefined;
   public onFxChange: (fx: "full" | "eco") => void = () => undefined;
   private pendingLocal: { a: Cell; b: Cell } | null = null;
@@ -800,9 +805,28 @@ export class BoardScene extends Phaser.Scene {
       const v = this.views[this.selected[0]]?.[this.selected[1]];
       if (v) this.tweens.add({ targets: v, scale: 1, lift: 0, duration: 140, ease: "Quad.easeOut" });
     }
+    if (this.selected && this.areaFx?.visible) this.onSpecialSelect(null);
     this.selected = null;
     this.selectRing?.setVisible(false);
     this.selShadow?.setVisible(false);
+    this.areaFx?.setVisible(false);
+  }
+
+  /** Glow over the cells a selected special will hit: its row, its column or the 3x3 square. */
+  private showArea(cell: Cell, kind: string) {
+    const g = (this.areaFx ??= this.add.graphics().setDepth(1).setBlendMode("ADD"));
+    this.tweens.killTweensOf(g);
+    g.clear().setVisible(true).setAlpha(0.3);
+    const [r, c] = cell, n = this.n;
+    g.fillStyle(kind === "bomb" ? 0xff8a3a : 0xffe14d, 1);
+    if (kind === "rh") g.fillRoundedRect(4, r * CELL + 8, n * CELL - 8, CELL - 16, 26);
+    else if (kind === "rv") g.fillRoundedRect(c * CELL + 8, 4, CELL - 16, n * CELL - 8, 26);
+    else if (kind === "bomb") {
+      const r0 = Math.max(0, r - 1), c0 = Math.max(0, c - 1), r1 = Math.min(n - 1, r + 1), c1 = Math.min(n - 1, c + 1);
+      g.fillRoundedRect(c0 * CELL + 6, r0 * CELL + 6, (c1 - c0 + 1) * CELL - 12, (r1 - r0 + 1) * CELL - 12, 30);
+    } else g.setVisible(false);
+    this.tweens.add({ targets: g, alpha: 0.55, yoyo: true, repeat: -1, duration: 420, ease: "Sine.easeInOut" });
+    this.onSpecialSelect(kind);
   }
 
   private onDown(p: Phaser.Input.Pointer) {
@@ -817,7 +841,16 @@ export class BoardScene extends Phaser.Scene {
         this.trySwap(a, cell);
         return;
       }
+      const again = r0 === cell[0] && c0 === cell[1] && !!this.board[r0]?.[c0]?.[1];
       this.clearSelection();
+      if (again) {
+        // second tap on the same special: it fires
+        this.dragStart = null;
+        this.interactive = false;
+        haptic("tap");
+        this.onTap(cell);
+        return;
+      }
     }
     this.selected = cell;
     const { x, y } = this.pos(cell[0], cell[1]);
@@ -829,6 +862,8 @@ export class BoardScene extends Phaser.Scene {
       this.tweens.add({ targets: v, scale: 1.1, lift: 12, duration: 160, ease: "Back.easeOut" });
     }
     this.dragStart = { cell, x: p.x, y: p.y };
+    const sp = this.board[cell[0]]?.[cell[1]]?.[1];
+    if (sp) this.showArea(cell, String(sp));
     sfx.select();
     haptic("tap");
   }

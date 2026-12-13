@@ -239,6 +239,8 @@ class Board:
             return True
         if pa.special == PRISM or pb.special == PRISM:
             return True
+        if self.rules.special_tap and (pa.special or pb.special):
+            return True  # a special dragged onto any neighbour fires from its new cell
         g = self.grid
         g[a[0]][a[1]], g[b[0]][b[1]] = pb, pa
         try:
@@ -452,6 +454,20 @@ class Board:
             res.initial_max_cluster = m
         res.any_max_cluster = max(res.any_max_cluster, m)
 
+    def _blast(self, cell: Cell, rng: Rng, prefer: list[Cell]) -> Resolution:
+        """Fire the special standing on `cell` (rules.special_tap)."""
+        step = Step("blast")
+        step.cleared, step.triggered = self.detonate([cell])
+        return self.resolve(rng, step, prefer)
+
+    def can_tap(self, cell: Cell) -> bool:
+        p = self.at(cell) if self.inb(*cell) else None
+        return bool(self.rules.special_tap and p is not None and p.special)
+
+    def apply_tap(self, cell: Cell, rng: Rng) -> Resolution:
+        """Fire a special where it stands. Validate with can_tap first."""
+        return self._blast(cell, rng, [cell])
+
     def apply_swap(self, a: Cell, b: Cell, rng: Rng) -> Resolution:
         """Apply a swap that has already been validated with is_valid_swap."""
         pa, pb = self.at(a), self.at(b)
@@ -473,6 +489,9 @@ class Board:
             step.triggered.insert(0, [prism_cell[0], prism_cell[1], PRISM])
             return self.resolve(rng, step, [b, a])
         g = self.grid
+        if self.rules.special_tap and (pa.special or pb.special):
+            g[a[0]][a[1]], g[b[0]][b[1]] = pb, pa
+            return self._blast(b if pa.special else a, rng, [b, a])
         g[a[0]][a[1]], g[b[0]][b[1]] = pb, pa
         clusters = self.find_clusters()
         step = self._resolve_clusters(clusters, [b, a])

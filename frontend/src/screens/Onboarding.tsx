@@ -276,6 +276,8 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
       }, 500);
     };
     scene.onSwap = (a, b) => void play(a, b);
+    scene.onTap = (a) => void tap(a);
+    scene.onSpecialSelect = (k) => k && coach(k === "bomb" ? "Тисни на Бомбу ще раз, і вона вибухне!" : "Тисни на Ніж ще раз, і він розріже ряд. Або потягни його.", "alert");
     const game = host.current ? createBoardGame(host.current, scene) : null;
     return () => {
       window.clearTimeout(t);
@@ -335,7 +337,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
     const madeBlade = ev.type === "swap" && (ev.steps ?? []).some((x) => (x.created ?? []).length > 0);
     if (ev.type === "ability") coach("Оце удар! Так б'є повна шкала.", "joy");
     else if (lesson.skill && !st.used && st.charge >= COST) coach("Шкала повна! Тисни на картку суперудару над полем.", "alert");
-    else if (lesson.specials && madeBlade) coach("Є Ніж! Зістав його з фруктами, і він розріже весь ряд.", "alert");
+    else if (lesson.specials && madeBlade) coach("Є Ніж! Тисни на нього двічі, і він розріже весь ряд.", "alert");
     else if (ev.type === "swap" && ev.extra_move) coach("4 в ряд! Тримай додатковий хід.", "joy");
     else if (left > 0 && gained.points >= 30) coach(`${PRAISE[st.score % PRAISE.length]} Ще ${left} до мети.`, "joy");
     else if (left > 0) coach(lesson.skill && !st.used ? `Збирай фрукти свого кольору: шкала ${st.charge}/${COST}.` : `Ще ${left} очок до мети. Шукай довші ряди!`);
@@ -377,6 +379,18 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
       window.setTimeout(() => setToast(null), 1300);
     }
     await runEvent({ type: "swap", player: 0, a, b, steps: res.steps, points: res.points, extra_move: res.extraMove }, res);
+  }
+
+  async function tap(a: [number, number]) {
+    if (busy.current || !lb.canTap(a)) {
+      sceneRef.current!.interactive = !busy.current;
+      return;
+    }
+    busy.current = true;
+    setHint(null);
+    const res = lb.applyTap(a);
+    state.current.moves -= 1;
+    await runEvent({ type: "swap", player: 0, steps: res.steps, points: res.points, extra_move: false }, res);
   }
 
   async function activate() {

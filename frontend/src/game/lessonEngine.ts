@@ -261,7 +261,7 @@ export class LessonBoard {
     if (!this.inb(...a) || !this.inb(...b) || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return false;
     const pa = this.grid[a[0]][a[1]], pb = this.grid[b[0]][b[1]];
     if (!pa || !pb) return false;
-    if ((pa.sp && pb.sp) || pa.sp === PRISM || pb.sp === PRISM) return true;
+    if (pa.sp || pb.sp) return true; // as in the real rules: a special dragged onto a neighbour fires
     this.swapRaw(a, b);
     const ok = this.clusters().some((cl) => cl.cells.has(key(...a)) || cl.cells.has(key(...b)));
     this.swapRaw(a, b);
@@ -325,7 +325,25 @@ export class LessonBoard {
       return this.resolve(step, [b, a]);
     }
     this.swapRaw(a, b);
+    if (pa.sp || pb.sp) return this.blast(pa.sp ? b : a, [b, a]);
     return this.resolve(this.resolveClusters(this.clusters(), [b, a]), [b, a]);
+  }
+
+  canTap(a: Cell): boolean {
+    return this.inb(...a) && !!this.grid[a[0]][a[1]]?.sp;
+  }
+
+  /** Double tap: the special fires where it stands. */
+  applyTap(a: Cell): SwapResult {
+    return this.blast(a, [a]);
+  }
+
+  private blast(cell: Cell, prefer: Cell[]): SwapResult {
+    const step = this.emptyStep("blast");
+    const d = this.detonate([cell], []);
+    step.cleared = d.cleared;
+    step.triggered = d.triggered;
+    return this.resolve(step, prefer);
   }
 
   /** A skill in a lesson: the three starter skills, simplified, as one "ability" step. */

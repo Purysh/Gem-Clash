@@ -16,7 +16,7 @@ const SPECIALS: { pic: JSX.Element; name: string; how: string; what: string }[] 
   { pic: <Pic n="lance_0" />, name: "Ніж", how: "4 в ряд", what: "Розрізає весь ряд." },
   { pic: <Pic n="lance_4" v />, name: "Кинжал", how: "4 у стовпець", what: "Розрізає весь стовпець." },
   { pic: <Pic n="vortex_1" />, name: "Бомба", how: "Т або Г", what: "Вибухає і знищує квадрат 3×3 навколо себе." },
-  { pic: <Pic n="core" />, name: "Блискавка", how: "5 в ряд", what: "Поміняй з будь-яким фруктом: зникнуть усі фрукти цього кольору." },
+  { pic: <Pic n="core" />, name: "Блискавка", how: "5 в ряд", what: "Потягни на будь-який фрукт: зникнуть усі такі фрукти." },
   { pic: <Pic n="gem_2" gold />, name: "Золотий фрукт", how: "випадає сам", what: "Дає ×3 очок, коли його знищити." },
 ];
 
@@ -32,6 +32,7 @@ const COMBOS: { a: JSX.Element; b: JSX.Element; what: string }[] = [
 export function SpecialsList({ compact }: { compact?: boolean }) {
   return (
     <div className={`sp-help ${compact ? "compact" : ""}`}>
+      <p className="sp-use"><b>Як застосувати:</b> торкнись спецфрукта двічі, і він спрацює на місці. Або потягни його на сусідній фрукт: спрацює там, куди став. Це коштує один хід.</p>
       {SPECIALS.map((s) => (
         <div key={s.name} className="sp-row">
           {s.pic}
@@ -48,6 +49,7 @@ export function SpecialsList({ compact }: { compact?: boolean }) {
 export function CombosList() {
   return (
     <div className="sp-help">
+      <p className="sp-use">Потягни один спецфрукт на інший, і вони спрацюють разом, сильніше.</p>
       {COMBOS.map((c, i) => (
         <div key={i} className="sp-row combo">
           {c.a}<i className="plus">+</i>{c.b}

@@ -26,6 +26,9 @@ def _immediate_value(board: Board, a, b) -> float:
         cleared, trig = tmp.detonate(targets, consumed=[a if pa.special == "prism" else b])
         return len(cleared) + 3 * len(trig) + 6
     tmp.grid[a[0]][a[1]], tmp.grid[b[0]][b[1]] = pb, pa
+    if tmp.rules.special_tap and (pa.special or pb.special):
+        cleared, trig = tmp.detonate([b if pa.special else a])
+        return len(cleared) + 3 * len(trig)
     clusters = tmp.find_clusters()
     step: Step = tmp._resolve_clusters(clusters, [b, a])
     bonus = sum(4 for _, _, p in step.created) + sum(2 for c in step.clusters if c >= 4)

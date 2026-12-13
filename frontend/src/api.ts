@@ -18,7 +18,7 @@ export type Step = {
 };
 
 export type MatchEvent = {
-  type: "swap" | "ability" | "timeout" | "forfeit";
+  type: "swap" | "tap" | "ability" | "timeout" | "forfeit";
   player: number;
   a?: [number, number];
   b?: [number, number];

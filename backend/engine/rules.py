@@ -38,6 +38,9 @@ class Rules:
     cosmos_energy_num: int = 2  # Cosmos gains num energy per den plums
     cosmos_energy_den: int = 3
     bloom_count: int = 7  # fruits Forest repaints
+    # 1.4.0: a special fruit fires on demand: tap it twice (command "tap") or drag it onto any neighbour.
+    # Off by default so matches stored under older rules replay exactly.
+    special_tap: bool = False
 
     def cost_for(self, hero_id: str) -> int:
         if hero_id == "king" and self.king_ability_cost:
@@ -70,5 +73,6 @@ class Rules:
 
 
 # 1.3.0 (pairwise simulation, scripts/pairwise.py): Золотий дощ costs 9, Чорна діра charges 1 per plum, Листопад repaints 8. Turn timer 20 s (was 30).
-DEFAULT_RULES = Rules(version="1.3.0", turn_seconds=20, king_ability_cost=9, cosmos_energy_num=1, cosmos_energy_den=1, bloom_count=8)
+# 1.4.0: specials fire by double tap or by dragging onto any neighbour (special_tap).
+DEFAULT_RULES = Rules(version="1.4.0", special_tap=True, turn_seconds=20, king_ability_cost=9, cosmos_energy_num=1, cosmos_energy_den=1, bloom_count=8)
 DEFAULT_RULES.validate()

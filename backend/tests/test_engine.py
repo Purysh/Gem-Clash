@@ -404,11 +404,63 @@ def test_points_include_gilded_and_final_round_multiplier():
 
 def test_rules_130_strike_tuning_and_legacy_defaults():
     from engine.rules import DEFAULT_RULES, Rules
-    assert DEFAULT_RULES.version == "1.3.0"
+    assert DEFAULT_RULES.version == "1.4.0"
     assert DEFAULT_RULES.cost_for("king") == 9 and DEFAULT_RULES.cost_for("volt") == 6
     # a match stored before 1.3.0 has no per-strike fields: it must replay with the old numbers
     old = Rules(**{k: v for k, v in DEFAULT_RULES.to_dict().items()
-                   if k not in ("king_ability_cost", "cosmos_energy_num", "cosmos_energy_den", "bloom_count")})
+                   if k not in ("king_ability_cost", "cosmos_energy_num", "cosmos_energy_den", "bloom_count", "special_tap")})
+    assert old.special_tap is False
     assert old.cost_for("king") == 6 and (old.cosmos_energy_num, old.cosmos_energy_den) == (2, 3) and old.bloom_count == 7
     m = Match(DEFAULT_RULES, 5, ["king", "cosmos"])
     assert m.public_state()["ability_costs"] == [9, 6]
+
+
+def _plain_board(rules):
+    """7x7 board with no matches and no specials: colours follow (r * 2 + c) % 5."""
+    from engine.board import Board, Piece
+    return Board(rules, [[Piece((r * 2 + c) % 5) for c in range(7)] for r in range(7)])
+
+
+def test_special_fires_by_tap_and_by_drag():
+    from engine.board import BOMB, ROCKET_H, ROCKET_V, Piece
+    from engine.rules import DEFAULT_RULES, Rules
+    from engine.rng import Rng
+    b = _plain_board(DEFAULT_RULES)
+    assert not b.find_clusters()
+    b.grid[3][3] = Piece(0, ROCKET_H)
+    assert b.can_tap((3, 3)) and not b.can_tap((0, 0)) and not b.can_tap((9, 9))
+    res = b.copy().apply_tap((3, 3), Rng(1))
+    assert res.steps[0].kind == "blast" and {(r, c) for r, c, _ in res.steps[0].cleared} == {(3, c) for c in range(7)}
+    # dragged down: it fires along the row it lands on
+    assert b.is_valid_swap((3, 3), (4, 3))
+    res = b.copy().apply_swap((3, 3), (4, 3), Rng(1))
+    assert {(r, c) for r, c, _ in res.steps[0].cleared} == {(4, c) for c in range(7)}
+    # a vertical one dragged sideways clears the column it lands in; a bomb clears 3x3 and chains
+    b.grid[3][3] = Piece(0, ROCKET_V)
+    res = b.copy().apply_swap((3, 3), (3, 4), Rng(1))
+    assert {(r, c) for r, c, _ in res.steps[0].cleared} == {(r, 4) for r in range(7)}
+    b.grid[3][3] = Piece(0, BOMB)
+    b.grid[2][2] = Piece(1, ROCKET_H)
+    res = b.copy().apply_tap((3, 3), Rng(1))
+    cleared = {(r, c) for r, c, _ in res.steps[0].cleared}
+    assert {(2, c) for c in range(7)} <= cleared and (4, 4) in cleared and len(res.steps[0].triggered) == 2
+    # under older rules a special only moves when the swap makes a match
+    old = _plain_board(Rules())
+    old.grid[3][3] = Piece(0, ROCKET_H)
+    assert not old.can_tap((3, 3)) and not old.is_valid_swap((3, 3), (4, 3))
+
+
+def test_tap_command_costs_a_move_and_replays():
+    from engine.board import BOMB, Piece
+    from engine.rules import DEFAULT_RULES
+    m = Match(DEFAULT_RULES, 77, ["volt", "frost"])
+    p = m.turn_player
+    with pytest.raises(CommandError):
+        m.apply(Command("tap", p, (0, 0)))  # a plain fruit cannot be tapped
+    m.board.grid[3][3] = Piece(m.board.grid[3][3].color, BOMB)
+    moves = m.moves_left
+    ev = m.apply(Command("tap", p, (3, 3)))
+    assert ev["type"] == "tap" and ev["points"] >= 90 and ev["steps"][0]["kind"] == "blast"
+    assert m.moves_left == moves - 1 and m.commands[-1].to_json() == {"type": "tap", "player": p, "a": [3, 3]}
+    with pytest.raises(CommandError):
+        m.apply(Command("tap", 1 - p, (3, 3)))
