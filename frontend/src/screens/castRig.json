@@ -1,0 +1,14 @@
+{
+  "kesha": { "w": 620, "h": 640, "foot": 572, "parts": [
+    { "name": "tail",  "role": "tail",  "pivot": [123, 20],  "at": [292, 462], "rot": 34, "scale": 0.72 },
+    { "name": "wingL", "role": "limbL", "pivot": [240, 125], "at": [244, 424], "rot": 18, "scale": 0.92 },
+    { "name": "wingR", "role": "limbR", "pivot": [18, 122],  "at": [376, 424], "rot": -18, "scale": 0.92 },
+    { "name": "body",  "role": "body",  "pivot": [120, 0],   "at": [310, 340], "rot": 0, "scale": 1 },
+    { "name": "head",  "role": "head",  "pivot": [143, 300], "at": [310, 372], "rot": 0, "scale": 1 } ] },
+  "zharko": { "w": 620, "h": 640, "foot": 606, "parts": [
+    { "name": "tail",  "role": "tail",  "pivot": [200, 250], "at": [262, 590], "rot": 0, "scale": 0.9 },
+    { "name": "armL",  "role": "limbL", "pivot": [185, 195], "at": [236, 446], "rot": 0, "scale": 0.8 },
+    { "name": "armR",  "role": "limbR", "pivot": [45, 215],  "at": [384, 446], "rot": 0, "scale": 0.8 },
+    { "name": "body",  "role": "body",  "pivot": [128, 0],   "at": [310, 322], "rot": 0, "scale": 1 },
+    { "name": "head",  "role": "head",  "pivot": [160, 285], "at": [310, 372], "rot": 0, "scale": 0.92 } ] }
+}

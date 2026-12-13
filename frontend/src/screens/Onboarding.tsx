@@ -12,6 +12,9 @@ import { sfx } from "../sound";
 import { haptic } from "../telegram";
 import { BOSSES, HOST } from "./bosses";
 import { SkillDock } from "./Match";
+import { Puppet, type PuppetMood } from "./Puppet";
+
+const STAGE_W = Math.min(typeof window === "undefined" ? 390 : window.innerWidth, 440);
 
 const STARTERS = ["volt", "inferno", "frost"];
 const SKILL_COLOR: Record<string, number> = { inferno: 0, frost: 1, volt: 2, forest: 3, cosmos: 4 };
@@ -67,8 +70,14 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
         <div className={`ob-spot ${L.who}`} />
         {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
         <div className={`ob-duo ${phase.line === 0 ? "solo" : ""}`}>
-          <div className={`ob-actor host ${L.who === "host" ? "talk" : ""}`}><HostImg /></div>
-          {phase.line > 0 && <div className={`ob-actor rival ${L.who === "rival" ? "talk" : ""}`}><img src={boss.src} alt={boss.name} /></div>}
+          <div className={`ob-actor host ${L.who === "host" ? "talk" : ""}`}>
+            <Puppet who="kesha" size={phase.line === 0 ? STAGE_W * 0.86 : STAGE_W * 0.56} enter={phase.line === 0} mood={phase.line === 1 ? "wow" : "idle"} talkKey={L.who === "host" ? phase.line : undefined} />
+          </div>
+          {phase.line > 0 && (
+            <div className={`ob-actor rival ${L.who === "rival" ? "talk" : ""}`}>
+              <Puppet who="zharko" size={STAGE_W * 0.56} enter={phase.line === 1} talkKey={L.who === "rival" ? phase.line : undefined} />
+            </div>
+          )}
         </div>
         <div key={phase.line} className={`ob-bubble ${L.who}`}>
           <b>{L.who === "host" ? <>{HOST.name} <em>{HOST_ROLE}</em></> : <>{boss.name} <em>перший суперник</em></>}</b>
@@ -97,7 +106,7 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
     return (
       <div className="screen ob ob-pick">
         <div className="ob-path-host">
-          <HostImg className="ob-char host small" />
+          <Puppet who="kesha" size={120} talkKey="pick" />
           <div className="ob-bubble host static side">
             <b>{HOST.name}</b>
             <p>Обери свій перший суперудар. Усі три однаково сильні, а пізніше відкриєш ще три.</p>
@@ -131,10 +140,6 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
   );
 }
 
-function HostImg({ className }: { className?: string }) {
-  return <img className={className} src={HOST.src} alt={HOST.name} />;
-}
-
 function Confetti() {
   const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * 1.2, c: ["#ffd23a", "#ff5da2", "#45d4ff", "#4fe38a", "#c77dff"][i % 5], r: Math.random() * 360 })), []);
   return <div className="ob-confetti">{bits.map((b, i) => <i key={i} style={{ left: `${b.x}%`, animationDelay: `${b.d}s`, background: b.c, rotate: `${b.r}deg` }} />)}</div>;
@@ -147,7 +152,7 @@ function TrainingPath({ step, hero, onPlay, onSkip }: { step: number; hero: stri
     { label: "Перші кроки", icon: <span className="ob-num">1</span> },
     { label: "Твій суперудар", icon: step > 1 ? <SkillGlyph skill={hero} size={44} /> : <span className="ob-num">2</span> },
     { label: "Останні штрихи", icon: <span className="ob-num">3</span> },
-    { label: `Бос: ${boss.name}`, icon: <img className="ob-boss-full" src={boss.src} alt="" /> },
+    { label: `Бос: ${boss.name}`, icon: <span className="ob-boss-full"><Puppet who="zharko" size={150} mood={step === 3 ? "talk" : "idle"} /></span> },
   ];
   const lines = ["Почнемо з простого: збирай фрукти і набирай очки!", "Чудово! Тепер навчимося бити суперударом.", "Ти швидко вчишся! Лишились особливі фрукти.", `Готовий? ${boss.name} уже чекає на арені!`];
   return (
@@ -163,7 +168,7 @@ function TrainingPath({ step, hero, onPlay, onSkip }: { step: number; hero: stri
         )).reverse()}
       </div>
       <div className="ob-path-host">
-        <HostImg className="ob-char host small" />
+        <Puppet who="kesha" size={120} talkKey={step} />
         <div className="ob-bubble host static side" key={step}><b>{HOST.name}</b><p>{lines[step]}</p></div>
       </div>
       <button className="btn primary big ob-play" onClick={onPlay}>{step === 3 ? "У БІЙ!" : "ГРАТИ"}</button>
@@ -207,6 +212,15 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
   // the host coaches every move: `say` is his current line, `mood` makes his face hop
   const [say, setSay] = useState<{ text: string; mood: "tip" | "joy" | "alert"; n: number }>({ text: lesson.tip, mood: "tip", n: 0 });
   const coach = (text: string, mood: "tip" | "joy" | "alert" = "tip") => setSay((p) => ({ text, mood, n: p.n + 1 }));
+  // joy is a burst: he hops for a moment, then goes back to watching the board
+  const [joy, setJoy] = useState(false);
+  useEffect(() => {
+    if (say.mood !== "joy") return;
+    setJoy(true);
+    const t = window.setTimeout(() => setJoy(false), 1700);
+    return () => window.clearTimeout(t);
+  }, [say]);
+  const coachMood: PuppetMood = say.mood === "joy" && joy ? "cheer" : say.mood === "alert" ? "point" : "idle";
   const busy = useRef(false);
   const COST = 6;
   const skillColor = SKILL_COLOR[hero] ?? 2;
@@ -372,7 +386,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
         </div>
       </div>
       <div className={`ob-coach ${say.mood}`}>
-        <img key={`f${say.n}`} className="ob-coach-host" src={HOST.src} alt={HOST.name} />
+        <Puppet who="kesha" size={112} className="ob-coach-pp" mood={coachMood} talkKey={say.n} />
         <div key={`t${say.n}`} className="ob-coach-say"><b>Кеша</b>{say.text}</div>
       </div>
       <div className="board-wrap ob-wrap">
@@ -415,7 +429,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
           <b className="ob-done-t">Пройдено!</b>
           <div className="ob-stars">{[0, 1, 2].map((i) => <i key={i} style={{ animationDelay: `${0.3 + i * 0.2}s` }}>★</i>)}</div>
           <div className="ob-done-host">
-            <HostImg className="ob-char host small cheer" />
+            <Puppet who="kesha" size={128} mood="cheer" />
             <div className="ob-bubble host static side"><b>{HOST.name}</b><p>{lesson.id === 2 ? "Ти готовий до справжнього бою. Жарко вже чекає!" : lesson.id === 1 ? "Суперудар вирішує бої. Запам'ятай цей прийом!" : "Швидко вчишся! Далі покажу твій суперудар."}</p></div>
           </div>
           <button className="btn primary big">Далі</button>
@@ -426,7 +440,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
         <div className="ob-done lose">
           <b className="ob-done-t">Майже!</b>
           <div className="ob-done-host">
-            <HostImg className="ob-char host small" />
+            <Puppet who="kesha" size={128} mood="sad" />
             <div className="ob-bubble host static side"><b>{HOST.name}</b><p>Ходи скінчились, таке буває. Спробуймо ще раз, я підкажу!</p></div>
           </div>
           <button className="btn primary big" onClick={onRetry}>Ще раз</button>

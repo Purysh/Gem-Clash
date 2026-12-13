@@ -1132,3 +1132,79 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .ob-coach-say::before { top: auto; bottom: 14px; }
 .ob-actor { filter: brightness(.86) saturate(.9); scale: .88; }
 .ob-actor.talk { filter: none; scale: 1.04; }
+
+/* ================= puppet (Puppet.tsx, 2026-12-13): painted cast characters as cutout puppets =================
+   --r = a part's rest angle, --d = +1 left limb / -1 right limb, so "lift" is one number for both sides */
+.pp { position: relative; flex: none; pointer-events: none; }
+.pp-rig { position: absolute; top: 0; }
+.pp-all { position: absolute; inset: 0; animation: pp-bob 2.6s ease-in-out infinite; }
+.pp-part { position: absolute; width: 0; height: 0; rotate: var(--r); }
+.pp-part img { max-width: none; display: block; }
+.pp-shadow { position: absolute; left: 50%; border-radius: 50%; background: radial-gradient(closest-side, #0a0428aa, #0a042800); animation: pp-shadow 2.6s ease-in-out infinite; }
+@keyframes pp-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-5px) scale(.992, 1.016); } }
+@keyframes pp-shadow { 50% { transform: scale(.94); opacity: .85; } }
+/* calm */
+.pp-head { animation: pp-head-idle 3.6s ease-in-out infinite; }
+.pp-limbL, .pp-limbR { animation: pp-limb-idle 2.6s ease-in-out infinite; }
+.pp-limbR { animation-delay: -.5s; }
+.pp-tail { animation: pp-tail 2.2s ease-in-out infinite; }
+@keyframes pp-head-idle { 0%, 100% { rotate: -2.5deg; translate: 0 0; } 50% { rotate: 3deg; translate: 0 -3px; } }
+@keyframes pp-limb-idle { 0%, 100% { rotate: calc(var(--r) - var(--d) * 3deg); } 50% { rotate: calc(var(--r) + var(--d) * 6deg); } }
+@keyframes pp-tail { 0%, 100% { rotate: calc(var(--r) - 6deg); } 50% { rotate: calc(var(--r) + 7deg); } }
+/* talking: quick nods, one limb gestures after the other */
+.pp.m-talk .pp-all { animation: pp-talk-bob .56s ease-in-out infinite; }
+.pp.m-talk .pp-head { animation: pp-head-talk .74s ease-in-out infinite; }
+.pp.m-talk .pp-limbL { animation: pp-limb-talk 1.12s ease-in-out infinite; }
+.pp.m-talk .pp-limbR { animation: pp-limb-talk 1.12s -.56s ease-in-out infinite; }
+@keyframes pp-talk-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-7px) scale(.985, 1.025); } }
+@keyframes pp-head-talk { 0%, 100% { rotate: -5deg; translate: -2px 0; } 50% { rotate: 6deg; translate: 3px -5px; } }
+@keyframes pp-limb-talk { 0%, 100% { rotate: calc(var(--r) - var(--d) * 8deg); } 35% { rotate: calc(var(--r) + var(--d) * 20deg); } 55% { rotate: calc(var(--r) + var(--d) * 12deg); } 70% { rotate: calc(var(--r) + var(--d) * 22deg); } }
+/* joy: squash, jump, limbs flapping high */
+.pp.m-cheer .pp-all { animation: pp-hop .62s cubic-bezier(.3,0,.4,1) infinite; }
+.pp.m-cheer .pp-shadow { animation: pp-hop-shadow .62s ease-in-out infinite; }
+.pp.m-cheer .pp-head { animation: pp-head-cheer .62s ease-in-out infinite; }
+.pp.m-cheer .pp-limbL, .pp.m-cheer .pp-limbR { animation: pp-flap .2s ease-in-out infinite alternate; }
+.pp.m-cheer .pp-tail { animation-duration: .5s; }
+@keyframes pp-hop { 0%, 100% { transform: translateY(0) scale(1.07, .9); } 18% { transform: translateY(-12px) scale(.95, 1.08); } 50% { transform: translateY(-62px) scale(1, 1); } 86% { transform: translateY(-6px) scale(.97, 1.05); } }
+@keyframes pp-hop-shadow { 0%, 100% { transform: scale(1.05); opacity: 1; } 50% { transform: scale(.6); opacity: .45; } }
+@keyframes pp-head-cheer { 0%, 100% { rotate: 4deg; translate: 0 6px; } 50% { rotate: -5deg; translate: 0 -6px; } }
+@keyframes pp-flap { from { rotate: calc(var(--r) + var(--d) * 14deg); } to { rotate: calc(var(--r) + var(--d) * 44deg); } }
+/* sad: head down, limbs hang */
+.pp.m-sad .pp-all { animation: pp-sad-bob 3s ease-in-out infinite; }
+.pp.m-sad .pp-head { animation: pp-head-sad 3s ease-in-out infinite; }
+.pp.m-sad .pp-limbL, .pp.m-sad .pp-limbR { animation: pp-limb-sad 3s ease-in-out infinite; }
+.pp.m-sad .pp-tail { animation-duration: 4s; }
+@keyframes pp-sad-bob { 0%, 100% { transform: translateY(4px) scale(1.01, .985); } 50% { transform: translateY(7px) scale(1.02, .97); } }
+@keyframes pp-head-sad { 0%, 100% { rotate: 7deg; translate: 2px 12px; } 50% { rotate: 4deg; translate: 0 15px; } }
+@keyframes pp-limb-sad { 0%, 100% { rotate: calc(var(--r) - var(--d) * 34deg); } 50% { rotate: calc(var(--r) - var(--d) * 39deg); } }
+/* surprise: one start, limbs thrown up */
+.pp.m-wow .pp-all { animation: pp-wow .7s cubic-bezier(.3,1.6,.5,1) both, pp-bob 2.6s .7s ease-in-out infinite; }
+.pp.m-wow .pp-limbL, .pp.m-wow .pp-limbR { animation: pp-flap .16s ease-in-out 5 alternate both, pp-limb-idle 2.6s .9s ease-in-out infinite; }
+.pp.m-wow .pp-head { animation: pp-head-wow .7s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes pp-wow { 0% { transform: translateY(0) scale(1.1, .86); } 45% { transform: translateY(-40px) scale(.96, 1.06); } 100% { transform: none; } }
+@keyframes pp-head-wow { 0% { translate: 0 8px; } 45% { translate: 0 -12px; rotate: -4deg; } 100% { translate: 0 -2px; rotate: 0deg; } }
+/* pointing: the right limb stretches out and pokes, the head leans the same way */
+.pp.m-point .pp-limbR { animation: pp-point .7s ease-in-out infinite; }
+.pp.m-point .pp-limbL { animation: pp-limb-idle 2.6s ease-in-out infinite; }
+.pp.m-point .pp-head { animation: pp-head-point 1.4s ease-in-out infinite; }
+@keyframes pp-point { 0%, 100% { rotate: calc(var(--r) + 26deg); translate: 0 0; } 50% { rotate: calc(var(--r) + 34deg); translate: 10px 6px; } }
+@keyframes pp-head-point { 0%, 100% { rotate: 6deg; translate: 3px 0; } 50% { rotate: 9deg; translate: 6px 2px; } }
+/* entrance: drops in from above with a flurry of flaps, lands with a squash */
+.pp.pp-enter .pp-rig { animation: pp-enter .95s cubic-bezier(.3,.9,.4,1) both; }
+.pp.pp-enter .pp-limbL, .pp.pp-enter .pp-limbR { animation: pp-flap .13s ease-in-out 7 alternate both, pp-limb-idle 2.6s 1s ease-in-out infinite; }
+.pp.pp-enter .pp-shadow { animation: pp-shadow-in .95s ease-out both, pp-shadow 2.6s 1s ease-in-out infinite; }
+@keyframes pp-enter { 0% { translate: -30% -140%; rotate: -14deg; } 70% { translate: 0 -4%; rotate: 3deg; } 84% { translate: 0 3%; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes pp-shadow-in { 0% { transform: scale(.2); opacity: 0; } 70% { transform: scale(.7); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .pp * { animation: none !important; } }
+/* puppets on the onboarding screens */
+.ob-actor { width: auto; scale: .9; filter: none; }
+.ob-actor.talk { scale: 1; }
+.ob-actor.host { left: 0; animation: none; }
+.ob-actor.rival { right: 0; width: auto; animation: none; }
+.ob-duo.solo .ob-actor.host { left: 50%; translate: -50% 0; width: auto; }
+.ob-duo { height: min(92vw, 400px); }
+.ob-boss-full { position: absolute; left: 50%; bottom: 0; width: 150px; height: auto; translate: -50% 0; animation: none; filter: none; }
+.ob-node.boss.now .ob-boss-full, .ob-node.boss.locked .ob-boss-full { animation: none; filter: none; }
+.ob-coach-pp { margin: -22px -14px -14px -16px; }
+.ob-path-host .pp, .ob-done-host .pp { margin: -10px -12px -6px -12px; }
+.ob .pp .pp-part img, .ob-actor .pp .pp-part img, .ob-actor.talk .pp .pp-part img { width: auto; height: auto; animation: none; filter: none; }
