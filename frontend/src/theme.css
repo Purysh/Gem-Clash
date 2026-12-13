@@ -1381,3 +1381,24 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
   .ob-path-host .ob-bubble { font-size: 13px; padding: 8px 12px; }
   .ob-play { padding-top: 10px; padding-bottom: 10px; }
 }
+
+/* home in a short window (Telegram desktop 357x652, small phones): «БІЙ!» must never slide under the tab bar */
+@media (max-height: 720px) {
+  .screen.home3 { gap: 6px; padding-top: calc(var(--safe-top) + var(--content-top) + 4px); }
+  .stage3.me3 { min-height: 0; flex: 1 1 0; }
+  .stage3.me3 .me-ava .pava { width: 84px !important; height: 84px !important; }
+  .stage3 .h-name { font-size: 20px; } .stage3 .h-sub { display: none; }
+  .side3 { gap: 4px; top: 0; }
+  .side-btn .sq { width: 42px; height: 42px; } .side-btn .sq svg { width: 28px; height: 28px; }
+  .side-btn { font-size: 10px; }
+  .skill3 { margin-top: 0; padding: 4px; } .skill3 span { display: none; } .skill3 b { font-size: 15px; }
+  .skill3 .skill-ic { scale: .78; margin: -6px; }
+  .bonus3 { margin-top: 0; } .bonus3 .b3 { padding: 3px 8px; }
+  .modes3 button { padding: 5px 4px; }
+  .play3 .btn.go { padding: 4px 8px; } .play3 .btn.go .t { font-size: 30px; }
+  .play3 .btn.side { width: 62px; }
+}
+/* skills: a long skill name no longer runs off a narrow window */
+.hero-detail .hd-head > div { min-width: 0; }
+.hero-detail .hd-head h2 { font-size: clamp(19px, 6.2vw, 30px); line-height: 1.05; overflow-wrap: break-word; }
+@media (max-width: 380px) { .hero-detail .hd-skill { scale: .8; margin: -10px; } }
