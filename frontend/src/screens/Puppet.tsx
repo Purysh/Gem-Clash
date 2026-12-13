@@ -12,9 +12,9 @@ type Part = { name: string; role: string; pivot: number[]; at: number[]; rot: nu
 type Rig = { w: number; h: number; foot: number; parts: Part[] };
 export type PuppetWho = keyof typeof RIG;
 
-/** `talkKey` restarts a short burst of talking (a new line in the bubble); `enter` flies or jumps the character in. */
+/** `talkKey` restarts a short burst of talking (a new line in the bubble); `enter`: "fly" = a bird arrives on an arc flapping, "run" = a walker bounds in from the right edge. */
 export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, className }: {
-  who: PuppetWho; size: number; mood?: PuppetMood; talkKey?: string | number; enter?: boolean; flip?: boolean; className?: string;
+  who: PuppetWho; size: number; mood?: PuppetMood; talkKey?: string | number; enter?: "fly" | "run"; flip?: boolean; className?: string;
 }) {
   const rig = RIG[who] as Rig;
   const [face, setFace] = useState<Face>("head");
@@ -58,7 +58,7 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
 
   const k = size / rig.w;
   return (
-    <div className={`pp m-${act} ${enter ? "pp-enter" : ""} ${className ?? ""}`} style={{ width: size, height: rig.h * k }} aria-hidden="true">
+    <div className={`pp m-${act} ${enter ? `pp-enter-${enter}` : ""} ${className ?? ""}`} style={{ width: size, height: rig.h * k }} aria-hidden="true">
       <i className="pp-shadow" style={{ top: rig.foot * k - 9 * k, width: 230 * k, height: 34 * k, marginLeft: -115 * k }} />
       <div className="pp-rig" style={{ width: rig.w, height: rig.h, transform: `scale(${flip ? -k : k}, ${k})`, transformOrigin: flip ? "50% 0" : "0 0", left: flip ? (size - rig.w) / 2 : 0 }}>
         <div className="pp-all" style={{ transformOrigin: `50% ${rig.foot}px` }}>

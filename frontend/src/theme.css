@@ -1189,12 +1189,19 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .pp.m-point .pp-head { animation: pp-head-point 1.4s ease-in-out infinite; }
 @keyframes pp-point { 0%, 100% { rotate: calc(var(--r) + 26deg); translate: 0 0; } 50% { rotate: calc(var(--r) + 34deg); translate: 10px 6px; } }
 @keyframes pp-head-point { 0%, 100% { rotate: 6deg; translate: 3px 0; } 50% { rotate: 9deg; translate: 6px 2px; } }
-/* entrance: drops in from above with a flurry of flaps, lands with a squash */
-.pp.pp-enter .pp-rig { animation: pp-enter .95s cubic-bezier(.3,.9,.4,1) both; }
-.pp.pp-enter .pp-limbL, .pp.pp-enter .pp-limbR { animation: pp-flap .13s ease-in-out 7 alternate both, pp-limb-idle 2.6s 1s ease-in-out infinite; }
-.pp.pp-enter .pp-shadow { animation: pp-shadow-in .95s ease-out both, pp-shadow 2.6s 1s ease-in-out infinite; }
-@keyframes pp-enter { 0% { translate: -30% -140%; rotate: -14deg; } 70% { translate: 0 -4%; rotate: 3deg; } 84% { translate: 0 3%; } 100% { translate: 0 0; rotate: 0deg; } }
+/* entrances. fly: a bird glides in on an arc from the upper left, flapping, and lands with a squash.
+   run: a walker bounds in from the right edge in three hops along the ground (never from the sky). */
+.pp.pp-enter-fly .pp-rig { animation: pp-fly 1.15s cubic-bezier(.25,.7,.35,1) both; }
+.pp.pp-enter-fly .pp-limbL, .pp.pp-enter-fly .pp-limbR { animation: pp-flap .12s ease-in-out 9 alternate both, pp-limb-idle 2.6s 1.15s ease-in-out infinite; }
+.pp.pp-enter-fly .pp-shadow { animation: pp-shadow-in 1.15s ease-out both, pp-shadow 2.6s 1.2s ease-in-out infinite; }
+@keyframes pp-fly { 0% { translate: -95% -70%; rotate: 16deg; scale: .7; } 45% { translate: -30% -34%; rotate: 10deg; scale: .9; } 78% { translate: 0 -5%; rotate: -4deg; scale: 1; } 90% { translate: 0 2%; rotate: 0deg; } 100% { translate: 0 0; rotate: 0deg; scale: 1; } }
 @keyframes pp-shadow-in { 0% { transform: scale(.2); opacity: 0; } 70% { transform: scale(.7); opacity: .5; } }
+.pp.pp-enter-run .pp-rig { animation: pp-run-x .95s cubic-bezier(.2,.7,.3,1) both; }
+.pp.pp-enter-run .pp-all { animation: pp-run-y .95s linear both, pp-bob 2.6s .95s ease-in-out infinite; }
+.pp.pp-enter-run .pp-limbL, .pp.pp-enter-run .pp-limbR { animation: pp-flap .16s ease-in-out 6 alternate both, pp-limb-idle 2.6s 1s ease-in-out infinite; }
+.pp.pp-enter-run .pp-shadow { animation: pp-run-x .95s cubic-bezier(.2,.7,.3,1) both, pp-shadow 2.6s 1s ease-in-out infinite; }
+@keyframes pp-run-x { 0% { translate: 130% 0; } 100% { translate: 0 0; } }
+@keyframes pp-run-y { 0%, 30%, 60% { transform: translateY(0) scale(1.08, .9); } 15% { transform: translateY(-46px) scale(.96, 1.06); } 45% { transform: translateY(-34px) scale(.97, 1.05); } 78% { transform: translateY(-22px) scale(.98, 1.03); } 92% { transform: translateY(0) scale(1.1, .88); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pp * { animation: none !important; } }
 /* puppets on the onboarding screens */
 .ob-actor { width: auto; scale: .9; filter: none; }

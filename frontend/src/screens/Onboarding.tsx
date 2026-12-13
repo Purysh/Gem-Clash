@@ -71,11 +71,11 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
         {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
         <div className={`ob-duo ${phase.line === 0 ? "solo" : ""}`}>
           <div className={`ob-actor host ${L.who === "host" ? "talk" : ""}`}>
-            <Puppet who="kesha" size={phase.line === 0 ? STAGE_W * 0.86 : STAGE_W * 0.56} enter={phase.line === 0} mood={phase.line === 1 ? "wow" : "idle"} talkKey={L.who === "host" ? phase.line : undefined} />
+            <Puppet who="kesha" size={phase.line === 0 ? STAGE_W * 0.86 : STAGE_W * 0.56} enter={phase.line === 0 ? "fly" : undefined} mood={phase.line === 1 ? "wow" : "idle"} talkKey={L.who === "host" ? phase.line : undefined} />
           </div>
           {phase.line > 0 && (
             <div className={`ob-actor rival ${L.who === "rival" ? "talk" : ""}`}>
-              <Puppet who="zharko" size={STAGE_W * 0.56} enter={phase.line === 1} talkKey={L.who === "rival" ? phase.line : undefined} />
+              <Puppet who="zharko" size={STAGE_W * 0.56} enter={phase.line === 1 ? "run" : undefined} talkKey={L.who === "rival" ? phase.line : undefined} />
             </div>
           )}
         </div>
