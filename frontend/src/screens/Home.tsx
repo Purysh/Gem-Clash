@@ -88,6 +88,12 @@ export function Home(props: Props) {
             <button className="side-btn ol1" onClick={() => setPanel("duel")}><span className="sq"><UiIcon name="duel" size={38} /></span>Дуель</button>
             <button className="side-btn ol1" onClick={() => setPanel("support")}><span className="sq"><UiIcon name="chat" size={38} /></span>Підтримка</button>
           </div>
+          {/* five fruit circle the player: the board's cast, alive in the menu too */}
+          <div className="orbit4" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} style={{ ["--i" as string]: i }}><img src={`${import.meta.env.BASE_URL ?? "/"}fruits/gem_${i}.png`} alt="" draggable={false} /></span>
+            ))}
+          </div>
           <button className="me-ava" aria-label="Змінити аватарку" onClick={() => setPanel("avatar")}>
             <Avatar url={me.avatar} name={me.first_name} size={132} ring="linear-gradient(180deg,#6fd7ff,#1f86f0)" />
             <span className="me-edit">✎</span>
