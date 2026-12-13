@@ -213,7 +213,7 @@ export class BoardScene extends Phaser.Scene {
         if (v.kind === "core") {
           // heartbeat: lub-dub once every 1.2 s, the juice drops orbit around it
           const k = (t / 1.2 + ph) % 1;
-          br = 0.13 * Math.exp(-k * 14) + 0.08 * Math.exp(-Math.max(0, k - 0.18) * 14) * (k > 0.18 ? 1 : 0);
+          br = 0.06 * Math.exp(-k * 14) + 0.04 * Math.exp(-Math.max(0, k - 0.18) * 14) * (k > 0.18 ? 1 : 0);
           v.orbit?.forEach((d, i) => {
             const a = t * 1.6 + (i / 5) * Math.PI * 2;
             d.setPosition(Math.cos(a) * 36, Math.sin(a) * 15 + 2).setScale(1.15 + 0.4 * Math.sin(a));
@@ -222,7 +222,7 @@ export class BoardScene extends Phaser.Scene {
         } else if (v.kind === "vortex") {
           // a ticking bomb: quick double throb, a nervous wobble when selected
           const k = (t * 1.4 + ph) % 1;
-          br = 0.07 * Math.exp(-k * 10);
+          br = 0.04 * Math.exp(-k * 10);
           rot += (ex ? 0.12 : 0.05) * Math.sin(t * (ex ? 26 : 5) + ph);
         } else {
           const P = IDLE[v.fi ?? 0];
@@ -248,7 +248,7 @@ export class BoardScene extends Phaser.Scene {
           if (k >= 1) v.hopAt = undefined;
           else if (k > 0) {
             const s = Math.sin(Math.PI * k);
-            y -= 13 * s;
+            y -= (v.kind === "fruit" ? 8 : 4) * s; // a small hop: nothing leaves its own tile
             br += k < 0.15 ? -0.08 * (k / 0.15) : 0.05 * s;
             rot += 0.06 * Math.sin(2 * Math.PI * k);
           }
@@ -584,7 +584,7 @@ export class BoardScene extends Phaser.Scene {
     v.lift ??= 0;
     if (sp === "prism") {
       // the Core: a beating golden fruit stone with five juice drops in orbit
-      const rays = this.add.image(0, 0, "rays").setScale(0.78).setAlpha(0.5).setBlendMode("ADD");
+      const rays = this.add.image(0, 0, "rays").setScale(0.7).setAlpha(0.5).setBlendMode("ADD");
       rays.setData("spin", 0.9);
       this.spinners.add(rays);
       v.orbit = JUICE.map((tint, i) => this.add.image(Math.cos(i * 1.257) * 36, Math.sin(i * 1.257) * 15, "drop").setTint(tint));
@@ -592,7 +592,7 @@ export class BoardScene extends Phaser.Scene {
       const seed = this.add.image(0, 0, ck === "core" ? "coreseed" : ck);
       v.kind = "core";
       v.fruitImg = seed;
-      v.base = ck === "core" ? 1.12 : (ck === "core3_3d" ? 1.25 : 1.18) * cs;
+      v.base = ck === "core" ? 1.12 : (ck === "core3_3d" ? 0.98 : 1.18) * cs; // painted art must stay inside its tile
       v.oy = 0;
       v.add([rays, ...v.orbit, seed]);
     } else {
@@ -612,13 +612,13 @@ export class BoardScene extends Phaser.Scene {
       if (rocket) {
         v.kind = "lance";
         // the owner's painted blades: a knife lies along the row, a dagger points down the column
-        v.base = (sp === "rh" ? 1.42 : 1.36) * gs;
+        v.base = 0.96 * gs; // owner, 2026-12-13: nothing may stick out of its own tile
         v.oy = 0;
         v.baseRot = 0; // radians, kept by the idle animation
         body.setRotation(v.baseRot);
       } else if (bombArt) {
         v.kind = "vortex";
-        v.base = (bomb3 ? 1.15 : 1.3) * gs;
+        v.base = (bomb3 ? 0.96 : 1.3) * gs;
         v.oy = 0;
       } else {
         v.kind = lance ? "lance" : "fruit";
@@ -655,10 +655,10 @@ export class BoardScene extends Phaser.Scene {
       }
       if (rocket) {
         // two glints at both ends of the blade's axis show which way it cuts
-        const k = (TEX * 1.22) / 2;
+        const k = TEX / 2;
         for (const d of [-1, 1]) {
-          const fx = sp === "rh" ? d * 0.8 * k : 0, fy = sp === "rh" ? 0 : d * 0.8 * k;
-          const f = this.add.image(fx, fy, "flare").setBlendMode("ADD").setScale(1.1).setTint(JUICE[color] ?? 0xffffff);
+          const fx = sp === "rh" ? d * 0.74 * k : 0, fy = sp === "rh" ? 0 : d * 0.74 * k;
+          const f = this.add.image(fx, fy, "flare").setBlendMode("ADD").setScale(0.8).setTint(JUICE[color] ?? 0xffffff);
           f.setData("spin", d * 6);
           this.spinners.add(f);
           this.pulsers.add(f);
@@ -674,8 +674,8 @@ export class BoardScene extends Phaser.Scene {
       } else if (vortex && bombArt) {
         // the lit fuse: a spark that twinkles at the fuse tip
         const k = (TEX * (bomb3 ? 1.0 : 1.3)) / 192;
-        const [sx, sy] = bomb3 ? [0.35 * TEX, -0.37 * TEX] : [72 * k, -62 * k]; // the painted star on the fuse
-        const f = this.add.image(sx, sy, "flare").setBlendMode("ADD").setScale(1.6);
+        const [sx, sy] = bomb3 ? [0.29 * TEX, -0.31 * TEX] : [72 * k, -62 * k]; // the painted star on the fuse
+        const f = this.add.image(sx, sy, "flare").setBlendMode("ADD").setScale(1.1);
         f.setData("spin", 5);
         this.spinners.add(f);
         this.pulsers.add(f);
@@ -1368,7 +1368,7 @@ export class BoardScene extends Phaser.Scene {
         // a blade flies to each edge, leaving glints behind it
         const tip = rk
           ? this.add.image(x, y, rk).setDepth(8).setScale((TEX * 1.0) / this.textures.get(rk).getSourceImage().width)
-              .setAngle(vertical ? (d > 0 ? 0 : 180) : d > 0 ? 0 : 180)
+              .setAngle(vertical ? (d > 0 ? 0 : 180) : d > 0 ? 45 : 225) // the knife art points up-right
           : this.add.image(x, y, "lance").setDepth(8).setScale(0.6).setBlendMode("ADD").setAngle(vertical ? 90 : 0);
         const tx = vertical ? x : d > 0 ? len + 60 : -60, ty = vertical ? (d > 0 ? len + 60 : -60) : y;
         this.tweens.add({ targets: tip, x: tx, y: ty, duration: rk ? 380 : 260, ease: "Quad.easeIn", onComplete: () => tip.destroy() });
