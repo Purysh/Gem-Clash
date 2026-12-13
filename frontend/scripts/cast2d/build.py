@@ -28,6 +28,8 @@ def main():
         parts = faces(who)
         for p in rig["parts"]:
             if p["name"] != "head": parts[p["name"]] = Image.open(f"/tmp/art/{who}/{p['name']}.png")
+        for extra in rig.get("extras", []):
+            parts[extra] = Image.open(f"/tmp/art/{who}/{extra}.png")
         for n, im in parts.items():
             im.save(f"{OUT}/{who}/{n}.webp", quality=92, method=6)
         rest = Image.new("RGBA", (rig["w"], rig["h"]), (60, 30, 120, 255))

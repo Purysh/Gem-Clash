@@ -9,12 +9,12 @@ export type PuppetMood = "idle" | "talk" | "cheer" | "sad" | "wow" | "point";
 type Face = "head" | "blink" | "talk" | "laugh" | "wow" | "sad";
 const FACES: Face[] = ["head", "blink", "talk", "laugh", "wow", "sad"];
 type Part = { name: string; role: string; pivot: number[]; at: number[]; rot: number; scale: number };
-type Rig = { w: number; h: number; foot: number; parts: Part[] };
+type Rig = { w: number; h: number; foot: number; parts: Part[]; hold?: { part: string; name: string; at: number[]; w: number } };
 export type PuppetWho = keyof typeof RIG;
 
 /** `talkKey` restarts a short burst of talking (a new line in the bubble); `enter`: "fly" = a bird arrives on an arc flapping, "run" = a walker bounds in from the right edge. */
 export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, className }: {
-  who: PuppetWho; size: number; mood?: PuppetMood; talkKey?: string | number; enter?: "fly" | "run"; flip?: boolean; className?: string;
+  who: PuppetWho; size: number; mood?: PuppetMood; talkKey?: string | number; enter?: "fly" | "run" | "magic" | "fire"; flip?: boolean; className?: string;
 }) {
   const rig = RIG[who] as Rig;
   const [face, setFace] = useState<Face>("head");
@@ -60,6 +60,20 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
   return (
     <div className={`pp m-${act} ${enter ? `pp-enter-${enter}` : ""} ${className ?? ""}`} style={{ width: size, height: rig.h * k }} aria-hidden="true">
       <i className="pp-shadow" style={{ top: rig.foot * k - 9 * k, width: 230 * k, height: 34 * k, marginLeft: -115 * k }} />
+      {/* "magic" = appears out of a burst of sparkles, "fire" = leaps out of a pillar of flame */}
+      {enter === "fire" && (
+        <div className="pp-fx fire" style={{ top: rig.foot * k }}>
+          <i className="fx-glow" />
+          {Array.from({ length: 9 }, (_, i) => <img key={i} className="fx-flame" src={`${BASE}cast2d/zharko/flame.webp`} alt="" style={{ ["--i" as string]: i, ["--x" as string]: `${(i - 4) * 9 + (i % 2 ? 3 : -3)}%`, ["--s" as string]: 0.55 + ((i * 7) % 5) * 0.16 } as CSSProperties} />)}
+          {Array.from({ length: 14 }, (_, i) => <i key={i} className="fx-ember" style={{ ["--i" as string]: i, ["--x" as string]: `${((i * 37) % 100) - 50}px` } as CSSProperties} />)}
+        </div>
+      )}
+      {enter === "magic" && (
+        <div className="pp-fx magic" style={{ top: rig.h * k * 0.58 }}>
+          <i className="fx-glow" /><i className="fx-ring" /><i className="fx-ring r2" />
+          {Array.from({ length: 16 }, (_, i) => <i key={i} className="fx-star" style={{ ["--a" as string]: `${i * 22.5 + (i % 2) * 9}deg`, ["--i" as string]: i, ["--d" as string]: `${90 + ((i * 53) % 70)}px` } as CSSProperties} />)}
+        </div>
+      )}
       <div className="pp-rig" style={{ width: rig.w, height: rig.h, transform: `scale(${flip ? -k : k}, ${k})`, transformOrigin: flip ? "50% 0" : "0 0", left: flip ? (size - rig.w) / 2 : 0 }}>
         <div className="pp-all" style={{ transformOrigin: `50% ${rig.foot}px` }}>
           {rig.parts.map((p) => {
@@ -71,7 +85,12 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
             const src = (n: string) => `${BASE}cast2d/${who}/${n}.webp`;
             const sc: CSSProperties = { position: "absolute", left: 0, top: 0, transform: `scale(${p.scale})`, transformOrigin: "0 0" };
             if (p.role !== "head")
-              return <div key={p.name} className={`pp-part pp-${p.role}`} style={st}><img style={sc} src={src(p.name)} alt="" draggable={false} /></div>;
+              return (
+                <div key={p.name} className={`pp-part pp-${p.role}`} style={st}>
+                  <img style={sc} src={src(p.name)} alt="" draggable={false} />
+                  {rig.hold?.part === p.name && <img className="pp-hold" style={{ left: rig.hold.at[0], top: rig.hold.at[1], width: rig.hold.w }} src={src(rig.hold.name)} alt="" draggable={false} />}
+                </div>
+              );
             return (
               <div key="head" className="pp-part pp-head" style={st}>
                 {FACES.map((f) => <img key={f} src={src(f)} alt="" draggable={false} style={{ ...sc, opacity: f === face ? 1 : 0 }} />)}

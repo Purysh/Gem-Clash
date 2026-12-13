@@ -1202,6 +1202,37 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .pp.pp-enter-run .pp-shadow { animation: pp-run-x .95s cubic-bezier(.2,.7,.3,1) both, pp-shadow 2.6s 1s ease-in-out infinite; }
 @keyframes pp-run-x { 0% { translate: 130% 0; } 100% { translate: 0 0; } }
 @keyframes pp-run-y { 0%, 30%, 60% { transform: translateY(0) scale(1.08, .9); } 15% { transform: translateY(-46px) scale(.96, 1.06); } 45% { transform: translateY(-34px) scale(.97, 1.05); } 78% { transform: translateY(-22px) scale(.98, 1.03); } 92% { transform: translateY(0) scale(1.1, .88); } 100% { transform: none; } }
+/* the flame Zharko keeps over his open paw */
+.pp-hold { position: absolute; max-width: none; transform-origin: 50% 90%; animation: pp-flicker .5s ease-in-out infinite alternate; filter: drop-shadow(0 0 14px #ff8a1f); }
+@keyframes pp-flicker { 0% { transform: scale(.92, 1.04) rotate(-4deg); } 50% { transform: scale(1.06, .95) rotate(3deg); } 100% { transform: scale(.97, 1.1) rotate(-2deg); } }
+/* effect entrances: the character is hidden until the effect peaks, then pops out of it */
+.pp-fx { position: absolute; left: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.pp-fx i, .pp-fx img { position: absolute; }
+.pp.pp-enter-fire .pp-all { animation: pp-from-fire .75s .38s cubic-bezier(.3,1.5,.5,1) both, pp-bob 2.6s 1.2s ease-in-out infinite; }
+.pp.pp-enter-fire .pp-shadow { animation: pp-shadow-in .7s .38s ease-out both, pp-shadow 2.6s 1.1s ease-in-out infinite; }
+.pp.pp-enter-fire .pp-limbL, .pp.pp-enter-fire .pp-limbR { animation: pp-flap .16s .4s ease-in-out 6 alternate both, pp-limb-idle 2.6s 1.4s ease-in-out infinite; }
+@keyframes pp-from-fire { 0% { scale: .15; translate: 0 26%; opacity: 0; filter: brightness(3) sepia(1) saturate(6) hue-rotate(-18deg); } 35% { opacity: 1; filter: brightness(2.2) sepia(1) saturate(5) hue-rotate(-18deg); } 70% { scale: 1.08; translate: 0 -6%; filter: brightness(1.3); } 100% { scale: 1; translate: 0 0; opacity: 1; filter: none; } }
+.pp-fx.fire .fx-glow { left: -190px; top: -260px; width: 380px; height: 330px; border-radius: 50%; background: radial-gradient(closest-side, #ffcf5acc, #ff6a1f88 45%, #ff3b0000); animation: fx-glow 1.5s ease-out both; }
+.pp-fx.fire .fx-flame { left: var(--x); bottom: -14px; width: 110px; margin-left: -55px; transform-origin: 50% 100%; mix-blend-mode: screen; opacity: 0;
+  animation: fx-flame 1.15s calc(var(--i) * .045s) cubic-bezier(.2,.8,.3,1) both; }
+.pp-fx.fire .fx-flame:nth-child(odd) { mix-blend-mode: normal; }
+@keyframes fx-flame { 0% { transform: translateX(calc(var(--x) * 3)) scale(.2, .1); opacity: 0; } 22% { transform: translateX(calc(var(--x) * 3)) scale(calc(var(--s) * 1.5), calc(var(--s) * 3.4)); opacity: 1; } 55% { transform: translateX(calc(var(--x) * 3.4)) scale(calc(var(--s) * 1.3), calc(var(--s) * 2.6)); opacity: .95; } 100% { transform: translateX(calc(var(--x) * 4)) translateY(-40px) scale(calc(var(--s) * .5), calc(var(--s) * .4)); opacity: 0; } }
+.pp-fx.fire .fx-ember { left: var(--x); bottom: 0; width: 7px; height: 7px; margin-left: calc(var(--x) * 2.2); border-radius: 50%; background: #ffd34d; box-shadow: 0 0 8px #ff8a1f, 0 0 2px #fff; opacity: 0;
+  animation: fx-ember 1.5s calc(.15s + var(--i) * .05s) ease-out both; }
+@keyframes fx-ember { 0% { transform: translateY(0) scale(1); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(calc(var(--x) * .8), calc(-260px - var(--i) * 9px)) scale(.2); opacity: 0; } }
+@keyframes fx-glow { 0% { transform: scale(.2); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.pp.pp-enter-magic .pp-all { animation: pp-from-magic .7s .34s cubic-bezier(.3,1.6,.5,1) both, pp-bob 2.6s 1.1s ease-in-out infinite; }
+.pp.pp-enter-magic .pp-shadow { animation: pp-shadow-in .7s .34s ease-out both, pp-shadow 2.6s 1.1s ease-in-out infinite; }
+.pp.pp-enter-magic .pp-limbL, .pp.pp-enter-magic .pp-limbR { animation: pp-flap .13s .4s ease-in-out 7 alternate both, pp-limb-idle 2.6s 1.4s ease-in-out infinite; }
+@keyframes pp-from-magic { 0% { scale: 0; rotate: -14deg; translate: 0 -18%; opacity: 0; filter: brightness(4) saturate(0); } 40% { opacity: 1; filter: brightness(2.4) saturate(.6); } 75% { scale: 1.1; rotate: 4deg; translate: 0 -3%; filter: brightness(1.2); } 100% { scale: 1; rotate: 0deg; translate: 0 0; opacity: 1; filter: none; } }
+.pp-fx.magic .fx-glow { left: -170px; top: -170px; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(closest-side, #ffffffee, #ffe27acc 30%, #b07bff66 60%, #b07bff00); animation: fx-glow 1.2s ease-out both; }
+.pp-fx.magic .fx-ring { left: -110px; top: -110px; width: 220px; height: 220px; border-radius: 50%; border: 5px solid #ffe9a0; box-shadow: 0 0 22px #ffd34d, inset 0 0 22px #b07bff; animation: fx-ring 1s .08s cubic-bezier(.2,.7,.3,1) both; }
+.pp-fx.magic .fx-ring.r2 { border-color: #d6b8ff; animation-delay: .24s; }
+@keyframes fx-ring { 0% { transform: scale(.1); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(2.1); opacity: 0; border-width: 1px; } }
+.pp-fx.magic .fx-star { left: -11px; top: -11px; width: 22px; height: 22px; background: #fff; filter: drop-shadow(0 0 6px #ffe27a); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: fx-star 1.25s calc(.12s + var(--i) * .025s) cubic-bezier(.15,.7,.3,1) both; }
+.pp-fx.magic .fx-star:nth-child(3n) { background: #ffe27a; width: 16px; height: 16px; } .pp-fx.magic .fx-star:nth-child(4n) { background: #d6b8ff; }
+@keyframes fx-star { 0% { transform: rotate(var(--a)) translateY(0) scale(0); opacity: 0; } 20% { opacity: 1; transform: rotate(var(--a)) translateY(calc(var(--d) * -.5)) scale(1.3) rotate(90deg); } 100% { transform: rotate(var(--a)) translateY(calc(var(--d) * -2.1)) scale(.2) rotate(260deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pp * { animation: none !important; } }
 /* puppets on the onboarding screens */
 .ob-actor { width: auto; scale: .9; filter: none; }

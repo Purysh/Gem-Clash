@@ -57,12 +57,18 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
   };
   const [tries, setTries] = useState(0);
   const skip = () => finish(hero, false);
+  const soundLine = useRef(-1);
 
   if (phase.k === "stage") {
     const L = STAGE_LINES[phase.line];
     const boss = BOSSES[0];
     // line 0 = hello, then straight onto the board; lines 1-2 = the rival's challenge after the lessons
     const last = phase.line === 0 || phase.line + 1 >= STAGE_LINES.length;
+    if (phase.line !== soundLine.current) {
+      soundLine.current = phase.line;
+      if (phase.line === 0) sfx.reward();
+      if (phase.line === 1) sfx.ability("inferno");
+    }
     const next = () => (phase.line === 0 ? setPhase({ k: "lesson", n: 0 }) : last ? finish(hero, true) : setPhase({ k: "stage", line: phase.line + 1 }));
     return (
       <div className="screen ob ob-stage" onClick={next}>
@@ -71,11 +77,11 @@ export function Onboarding({ heroes, onDone }: { heroes: HeroInfo[]; onDone: (he
         {/* both stay on stage: the one who speaks steps forward, the other waits in the shade */}
         <div className={`ob-duo ${phase.line === 0 ? "solo" : ""}`}>
           <div className={`ob-actor host ${L.who === "host" ? "talk" : ""}`}>
-            <Puppet who="kesha" size={phase.line === 0 ? STAGE_W * 0.86 : STAGE_W * 0.56} enter={phase.line === 0 ? "fly" : undefined} mood={phase.line === 1 ? "wow" : "idle"} talkKey={L.who === "host" ? phase.line : undefined} />
+            <Puppet who="kesha" size={phase.line === 0 ? STAGE_W * 0.86 : STAGE_W * 0.56} enter={phase.line === 0 ? "magic" : undefined} mood={phase.line === 1 ? "wow" : "idle"} talkKey={L.who === "host" ? phase.line : undefined} />
           </div>
           {phase.line > 0 && (
             <div className={`ob-actor rival ${L.who === "rival" ? "talk" : ""}`}>
-              <Puppet who="zharko" size={STAGE_W * 0.56} enter={phase.line === 1 ? "run" : undefined} talkKey={L.who === "rival" ? phase.line : undefined} />
+              <Puppet who="zharko" size={STAGE_W * 0.56} enter={phase.line === 1 ? "fire" : undefined} talkKey={L.who === "rival" ? phase.line : undefined} />
             </div>
           )}
         </div>
