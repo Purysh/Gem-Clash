@@ -340,8 +340,9 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       {/* Compact header (2026-12-13): three thin rows, so the board gets the whole width even in a small Telegram window. */}
       <div className="m5-head">
         <div className="m5-duel">
-          <button className="m5-btn" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={16} /></button>
+          <button className="m5-btn m5-back" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
           <Side p={meP} active={myTurn} label="ви" mood={moods[me]} />
+          <button className="m5-vs" aria-label="Особливі фрукти" onClick={() => setHelp(true)}><UiIcon name="duel" size={26} /></button>
           <Side
             p={opP}
             active={st.turn_player === 1 - me && !st.finished}
@@ -350,7 +351,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             face={boss?.face}
             right
           />
-          <button className="m5-btn ol1" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
         </div>
         <Tug me={meP.score} op={opP.score} />
         <div className={`m5-turn ${myTurn ? "mine" : ""}`}>

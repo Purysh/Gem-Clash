@@ -1402,3 +1402,77 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 .hero-detail .hd-head > div { min-width: 0; }
 .hero-detail .hd-head h2 { font-size: clamp(19px, 6.2vw, 30px); line-height: 1.05; overflow-wrap: break-word; }
 @media (max-width: 380px) { .hero-detail .hd-skill { scale: .8; margin: -10px; } }
+
+/* ---- match v5.1: the owner's GPT mockup of this layout (polish/gpt-mockup-match-v5.png), matched piece by piece ---- */
+.screen.match { background: radial-gradient(120% 50% at 50% 0, #6a2fd6 0, #3a1796 38%, #1d0b5a 70%, #170848 100%); }
+.m5-duel { grid-template-columns: 30px minmax(0, 1fr) 24px minmax(0, 1fr); gap: 4px; }
+.m5-back { width: 30px; height: 30px; border-radius: 10px; border: 1.5px solid #b79cff; background: linear-gradient(180deg, #7b55e8, #4a2bb0); box-shadow: inset 0 1px 0 #ffffff60, 0 2px 0 #1b0a52; }
+.m5-vs { width: 24px; height: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; filter: drop-shadow(0 2px 0 #1b0a52); }
+.m5-vs svg { width: 24px; height: 24px; }
+.m5-side { height: 48px; border-radius: 18px; border: 2px solid #8fd0ff; background: linear-gradient(180deg, #3f8dff 0, #1c50e6 55%, #1638b8 100%);
+  box-shadow: inset 0 2px 0 #ffffff70, inset 0 -3px 0 #0b2a8a, 0 0 12px #3f9bffaa, 0 3px 0 #120a36; filter: none; padding: 3px 10px 3px 4px; }
+.m5-side.right { border-color: #ffa6d6; background: linear-gradient(180deg, #ff5fb0 0, #ec1f86 55%, #b9126a 100%); box-shadow: inset 0 2px 0 #ffffff70, inset 0 -3px 0 #8a0a4c, 0 0 12px #ff4fa0aa, 0 3px 0 #120a36; padding: 3px 4px 3px 10px; }
+.m5-side.active { box-shadow: inset 0 2px 0 #ffffff80, inset 0 -3px 0 #0006, 0 0 0 2px #ffe14d, 0 0 16px #ffd34dcc, 0 3px 0 #120a36; }
+.m5-side .who-ava, .m5-face { width: 40px; height: 40px; }
+.screen.match .m5-side .who-ava .pava { width: 40px !important; height: 40px !important; }
+.m5-face { border-radius: 13px; border: 2px solid #fff; }
+.m5-side .nm b { font-size: 14px; text-shadow: 0 2px 0 #0005; }
+.m5-side .nm em { color: #cfe6ff; font-size: 10px; } .m5-side.right .nm em { color: #ffd3ea; }
+
+.m5-tug { grid-template-columns: auto 1fr auto; gap: 6px; margin-top: 1px; }
+.screen.match .m5-tug .tug-num { min-width: 50px; padding: 3px 9px 4px; border-radius: 13px; background: linear-gradient(180deg, #1a1466, #120a42); text-align: center; box-shadow: inset 0 1px 0 #ffffff25, 0 2px 0 #120a36; }
+.screen.match .m5-tug .tug-num.me { border: 2px solid #4aa8ff; color: #bfe6ff; } .screen.match .m5-tug .tug-num.op { border: 2px solid #ff5fb0; color: #ffc0e0; }
+.screen.match .m5-tug .tug-num, .screen.match .m5-tug .tug-num * { font-size: 20px !important; }
+.screen.match .m5-tug .tug-bar { height: 16px; border-radius: 10px; border: 2px solid #2a1a8a; background: #120a42; box-shadow: 0 0 0 1px #8f7bff66; }
+.screen.match .m5-tug .tug-bar .tb.me { background: linear-gradient(180deg, #7fe0ff, #1f8dff 60%, #1a6ae0); }
+.screen.match .m5-tug .tug-bar .tb.op { background: linear-gradient(180deg, #fbf3ff, #cdb8f2); }
+.screen.match .m5-tug .tug-bar .knot { width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 2px solid #b36b00; background: radial-gradient(circle at 35% 28%, #fff7b0, #ffcf2e 45%, #f29a00); box-shadow: 0 0 12px #ffd34dcc, 0 2px 0 #7a4a00; }
+.screen.match .m5-tug .tug-gain { top: -12px; font-size: 15px; color: #ffe14d; text-shadow: 0 2px 0 #7a3d00; } .m5-tug .tug-gain.me { left: 58px; } .m5-tug .tug-gain.op { right: 58px; }
+
+.screen.match .m5-turn .rtabs { gap: 3px; }
+.screen.match .m5-turn .rtabs i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #8f7bff; background: #2a1a7a; color: #d9ccff; font: 900 11px/17px Rubik; }
+.screen.match .m5-turn .rtabs i.now { border-color: #fff1a8; background: radial-gradient(circle at 35% 28%, #fff7b0, #ffcf2e 50%, #f29a00); color: #7a3d00; transform: scale(1.12); box-shadow: 0 0 10px #ffd34dcc; }
+.screen.match .m5-turn .rtabs i.done { background: #5a35c8; color: #fff; }
+.m5-timer { height: 28px; border-radius: 14px; border: 2px solid #ff9fd0; background: #3a0f5a; box-shadow: 0 0 10px #ff4fa066, inset 0 1px 0 #ffffff30; }
+.m5-timer .turn-fill { border-radius: 12px; background: linear-gradient(180deg, #ff6fba, #ee1f8a 60%, #c4126e); box-shadow: inset 0 2px 0 #ffffff60; }
+.m5-turn.mine .m5-timer { border-color: #9fd8ff; background: #10205a; box-shadow: 0 0 10px #3f9bff66, inset 0 1px 0 #ffffff30; }
+.m5-turn.mine .m5-timer .turn-fill { background: linear-gradient(180deg, #6fc8ff, #1f7dff 60%, #1a5ad0); }
+.m5-timer .turn { font-size: 14px; text-shadow: 0 2px 0 #0006; }
+.m5-opskill { height: 28px; border-radius: 14px; border: 1.5px solid #8f7bff; background: linear-gradient(180deg, #2a1a7a, #1a0e52); padding: 0 9px 0 3px; }
+.m5-opskill em { color: #fff; font-size: 12px; }
+
+/* the board sits in a glowing violet frame */
+.screen.match .board-box { padding: 7px; border-radius: 24px; border: 2px solid #b48cff; background: linear-gradient(180deg, #2a1470, #1c0d55);
+  box-shadow: inset 0 0 0 2px #5a2fc0, inset 0 2px 10px #0008, 0 0 18px #9b5cffcc, 0 0 46px #7a3cff66, 0 4px 0 #120a36; box-sizing: border-box; }
+.screen.match .board { border-radius: 17px; background: #170a45; }
+.screen.match .board-wrap.my-turn .board { box-shadow: none; }
+
+/* dock: a gold-framed card and a big violet button */
+.screen.match .sk-card { border: 2px solid #ffcf5a; background: linear-gradient(180deg, #2c1a80, #1a0e55); box-shadow: inset 0 1px 0 #ffffff30, 0 0 14px #ffb80088, 0 3px 0 #120a36; }
+.screen.match .sk-card .sk-art { background: linear-gradient(180deg, #1f6dff, #0f3fc0); border: 1.5px solid #9fd8ff; box-shadow: inset 0 1px 0 #ffffff60; overflow: hidden; }
+.screen.match .sk-card .sk-info b { font-size: 12.5px; }
+.screen.match .sk-card .sk-count { padding: 1px 8px 1px 3px; border-radius: 10px; background: #120a42; box-shadow: inset 0 1px 2px #000a; }
+.screen.match .sk-card .sk-bar { display: none; }
+.screen.match .btn-activate { border: 2px solid #b79cff; background: linear-gradient(180deg, #8e74e0, #5d43b8 60%, #4a3399); color: #e6dcff; box-shadow: inset 0 2px 0 #ffffff50, inset 0 -3px 0 #2c1a80, 0 3px 0 #120a36; text-shadow: 0 2px 0 #2c1a80; }
+.screen.match .btn-activate.ready { border-color: #d6ffc0; background: linear-gradient(180deg, #8dff5a, #2fc414 55%, #169107); color: #fff; box-shadow: inset 0 2px 0 #ffffff80, 0 0 16px #5dff3a99, 0 3px 0 #0c5a05; text-shadow: 0 2px 0 #0c5a05; }
+@media (min-height: 740px) {
+  .m5-duel { grid-template-columns: 36px minmax(0, 1fr) 30px minmax(0, 1fr); }
+  .m5-back { width: 36px; height: 36px; border-radius: 12px; } .m5-vs { width: 30px; } .m5-vs svg { width: 30px; height: 30px; }
+  .m5-side { height: 62px; border-radius: 22px; }
+  .m5-side .who-ava, .m5-face { width: 52px; height: 52px; } .screen.match .m5-side .who-ava .pava { width: 52px !important; height: 52px !important; }
+  .m5-side .nm b { font-size: 16px; } .m5-side .nm em { font-size: 11px; }
+  .screen.match .m5-tug .tug-num, .screen.match .m5-tug .tug-num * { font-size: 26px !important; } .screen.match .m5-tug .tug-num { min-width: 64px; }
+  .screen.match .m5-tug .tug-bar { height: 20px; } .screen.match .m5-tug .tug-bar .knot { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+  .m5-tug .tug-gain.me { left: 72px; } .m5-tug .tug-gain.op { right: 72px; }
+  .screen.match .m5-turn .rtabs i { width: 24px; height: 24px; font: 900 13px/21px Rubik; }
+  .m5-timer, .m5-opskill { height: 32px; border-radius: 16px; } .m5-timer .turn { font-size: 16px; }
+  .screen.match .sk-card .sk-info b { font-size: 14px; }
+}
+.screen.match .board-wrap { align-items: flex-start; }
+.screen.match .sk-card .sk-art { position: relative; }
+.screen.match .sk-card .sk-art > * { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; }
+.m5-vs svg { width: 28px; height: 28px; } .m5-duel { grid-template-columns: 30px minmax(0, 1fr) 26px minmax(0, 1fr); }
+.m5-timer .turn { padding-right: 30px; }
+.screen.match .btn-activate { padding: 0 11px; }
+.screen.match .sk-card .sk-info b { font-size: clamp(10.5px, 3.3vw, 14px); }
+.screen.match .m5-tug .tug-gain { top: -3px; } .screen.match .m5-tug .tug-gain.me { left: 30%; } .screen.match .m5-tug .tug-gain.op { right: 30%; }
