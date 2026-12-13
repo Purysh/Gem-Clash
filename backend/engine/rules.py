@@ -32,13 +32,25 @@ class Rules:
     gilded_multiplier: int = 3
     # "Tempering" (Гарт): the last regular round and any extra round score x N.
     final_round_multiplier: int = 2
+    # Per-strike tuning (1.3.0). The defaults here are the 1.2.0 values, so matches stored
+    # without these fields replay exactly as they were played; DEFAULT_RULES sets the new ones.
+    king_ability_cost: int = 0  # 0: same as ability_cost
+    cosmos_energy_num: int = 2  # Cosmos gains num energy per den plums
+    cosmos_energy_den: int = 3
+    bloom_count: int = 7  # fruits Forest repaints
+
+    def cost_for(self, hero_id: str) -> int:
+        if hero_id == "king" and self.king_ability_cost:
+            return self.king_ability_cost
+        return self.ability_cost
 
     def validate(self) -> None:
         assert 5 <= self.board_size <= 10, "board_size out of range"
         assert 3 <= self.num_colors <= 7, "num_colors out of range"
         assert self.rounds >= 1 and self.moves_per_turn >= 1
         assert self.turn_seconds >= 5
-        assert self.ability_cost >= 1
+        assert self.ability_cost >= 1 and self.king_ability_cost >= 0
+        assert self.cosmos_energy_num >= 1 and self.cosmos_energy_den >= 1 and 1 <= self.bloom_count <= 12
         assert 0 <= self.max_extra_moves_per_turn <= 5
         assert self.max_cascade_steps >= 5
         assert self.extra_move_min_cluster >= 4
@@ -57,5 +69,6 @@ class Rules:
         return r
 
 
-DEFAULT_RULES = Rules()
+# 1.3.0 (pairwise simulation, scripts/pairwise.py): Золотий дощ costs 9, Чорна діра charges 1 per plum, Листопад repaints 8. Turn timer 20 s (was 30).
+DEFAULT_RULES = Rules(version="1.3.0", turn_seconds=20, king_ability_cost=9, cosmos_energy_num=1, cosmos_energy_den=1, bloom_count=8)
 DEFAULT_RULES.validate()

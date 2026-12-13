@@ -11,6 +11,7 @@ import { SpecialsHelp } from "./SpecialsHelp";
 import { RewardChips } from "./RewardChips";
 import { BOSSES, BOSS_LINES, HOST } from "./bosses";
 import { fruitUrl } from "../game/fruitSprites";
+import { flyCharge, flyScore } from "../game/fly";
 import { ui } from "./MenuChrome";
 import { Puppet } from "./Puppet";
 
@@ -51,12 +52,12 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [presence, setPresence] = useState<Record<number, boolean>>({});
   const [rematchSent, setRematchSent] = useState(false);
-  const [popups, setPopups] = useState<{ id: number; text: string; x: number; y: number; gold: boolean }[]>([]);
   const [turnBanner, setTurnBanner] = useState<{ id: number; mine: boolean } | null>(null);
   const offset = useRef(initial.server_time_ms - Date.now());
   const [vs, setVs] = useState(initial.state.round === 1 && initial.state.turn_number <= 1 && !initial.state.finished);
   const [help, setHelp] = useState(false);
   const [cut, setCut] = useState<{ id: number; seat: number } | null>(null);
+  const energyRef = useRef<number[]>(initial.players.map((p) => p.energy));
   const [moods, setMoods] = useState<Record<number, { m: "joy" | "hit" | "power"; k: number }>>({});
   const react = (seat: number, m: "joy" | "hit" | "power", delay = 0) =>
     window.setTimeout(() => setMoods((x) => ({ ...x, [seat]: { m, k: Date.now() + seat } })), delay);
@@ -94,7 +95,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
 
   // ------------------------------------------------------------ socket
   useEffect(() => {
-    let pid = 0;
     const off = sock.on((msg) => {
       if (msg.match_id && msg.match_id !== initial.match_id) return;
       const scene = sceneRef.current;
@@ -103,6 +103,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         setView(msg);
         const ev = msg.event;
         const mine = ev.player === msg.you;
+        let charged = ev.type === "swap" ? Math.max(0, (msg.players[ev.player]?.energy ?? 0) - (energyRef.current[ev.player] ?? 0)) : 0;
+        energyRef.current = msg.players.map((q: PlayerView) => q.energy);
         if (scene) {
           scene.interactive = false;
           if (ev.type === "ability") {
@@ -120,9 +122,17 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
               ev,
               mine,
               (n, x, y, gold) => {
-                const id = ++pid;
-                setPopups((p) => [...p, { id, text: `+${n}`, x, y, gold }]);
-                window.setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 1000);
+                // GPT's table: the number flies to the scorer's pill, charge flies into the strike card, in parallel
+                const box = host.current?.getBoundingClientRect();
+                if (!box) return;
+                const px = box.left + (x / 700) * box.width, py = box.top + (y / 700) * box.height;
+                const root = host.current?.closest(".match");
+                flyScore(`+${n}`, px, py, root?.querySelector(mine ? ".m8-score .s.me" : ".m8-score .s.op") ?? null, gold);
+                if (charged > 0) {
+                  const fi = SKILL_FRUIT[msg.players[ev.player]?.hero];
+                  flyCharge(fi !== undefined ? fruitUrl(`gem_${fi}`) : null, px, py, root?.querySelector(mine ? ".m8-sr .sk6.mine" : ".m8-sr .sk6.op") ?? null, charged);
+                  charged = 0;
+                }
               },
               msg.state.gilded_multiplier ?? 3,
             )
@@ -239,7 +249,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!boss]);
   const abilityReady =
-    myTurn && !view.state.ability_used && view.players[me].energy >= view.state.ability_cost;
+    myTurn && !view.state.ability_used && view.players[me].energy >= (view.state.ability_costs?.[me] ?? view.state.ability_cost);
   const heroInfo = (id: string) => heroes.find((h) => h.id === id);
 
   let result = null;
@@ -387,7 +397,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <SkillCard
           mine
           p={meP}
-          cost={st.ability_cost}
+          cost={st.ability_costs?.[me] ?? st.ability_cost}
           ready={abilityReady && !sceneRef.current?.isBusy}
           name={heroInfo(meP.hero)?.ability_name ?? "Суперудар"}
           onUse={() => {
@@ -402,7 +412,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             {Array.from({ length: Math.max(st.moves_per_turn, !myTurn ? view.state.moves_left : 0) }, (_, i) => <i key={`o${i}`} className={`op ${!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""}`} />)}
           </div>
         </div>
-        <SkillCard p={opP} cost={st.ability_cost} ready={false} name={heroInfo(opP.hero)?.ability_name ?? "Суперудар"} />
+        <SkillCard p={opP} cost={st.ability_costs?.[1 - me] ?? st.ability_cost} ready={false} name={heroInfo(opP.hero)?.ability_name ?? "Суперудар"} />
       </div>
       <div className={`m8-timer ${myTurn ? "mine" : ""}`}>
         <i className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
@@ -411,9 +421,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
           <div ref={host} className="board" />
-          {popups.map((p) => (
-            <div key={p.id} className={`popup ${p.gold ? "gold" : ""}`} style={{ left: `${(p.x / 700) * 100}%`, top: `${(p.y / 700) * 100}%` }}>{p.text}</div>
-          ))}
           {roundBanner && (
             <div key={roundBanner.id} className={`round-banner ${roundBanner.final ? "final" : ""}`}>
               <b>{roundBanner.text}</b>

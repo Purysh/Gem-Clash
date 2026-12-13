@@ -10,6 +10,7 @@ import { fruitUrl } from "../game/fruitSprites";
 
 /** Energy a strike needs (Rules 1.2.0: the same for every strike). */
 const STRIKE_COST = 6;
+const COSTS: Record<string, number> = { king: 9 }; // rules 1.3.0: Золотий дощ charges longer
 /** Card order of the owner's picture. */
 const ORDER = ["volt", "inferno", "frost", "forest", "cosmos", "king"];
 
@@ -65,7 +66,7 @@ export function Heroes({ me, heroes, progress, onChanged }: {
             {!h.owned && <span className="lock8"><img src={ui("r_lock")} alt="" /><em className="ts">Рівень {h.unlock?.level}</em></span>}
             <b className="nm ts">{heroes.find((x) => x.id === h.id)?.ability_name}</b>
             <small>{fruit(h.id) >= 0 ? <>Заряджає: <img src={fruitUrl(`gem_${fruit(h.id)}`)} alt={FRUIT_NAMES[fruit(h.id)]} draggable={false} /></> : "Заряджають каскади"}</small>
-            <span className="cost ts"><img src={ui("sk_bolt")} alt="" />{STRIKE_COST}</span>
+            <span className="cost ts"><img src={ui("sk_bolt")} alt="" />{COSTS[h.id] ?? STRIKE_COST}</span>
           </button>
         ))}
       </div>

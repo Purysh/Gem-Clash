@@ -328,7 +328,7 @@ def test_every_ability(hero):
     m = Match(R, 21, [hero, "frost"])
     p = m.turn_player
     m.players[p].hero = hero
-    m.players[p].energy = R.ability_cost
+    m.players[p].energy = R.cost_for(hero)
     moves_before = m.moves_left
     ev = m.apply(Command("ability", p))
     assert ev["type"] == "ability"
@@ -400,3 +400,15 @@ def test_points_include_gilded_and_final_round_multiplier():
     m2 = Match(no_extras, 9, ["volt", "frost"])
     m2.round = no_extras.rounds
     assert m2.points_for(res) == 70
+
+
+def test_rules_130_strike_tuning_and_legacy_defaults():
+    from engine.rules import DEFAULT_RULES, Rules
+    assert DEFAULT_RULES.version == "1.3.0"
+    assert DEFAULT_RULES.cost_for("king") == 9 and DEFAULT_RULES.cost_for("volt") == 6
+    # a match stored before 1.3.0 has no per-strike fields: it must replay with the old numbers
+    old = Rules(**{k: v for k, v in DEFAULT_RULES.to_dict().items()
+                   if k not in ("king_ability_cost", "cosmos_energy_num", "cosmos_energy_den", "bloom_count")})
+    assert old.cost_for("king") == 6 and (old.cosmos_energy_num, old.cosmos_energy_den) == (2, 3) and old.bloom_count == 7
+    m = Match(DEFAULT_RULES, 5, ["king", "cosmos"])
+    assert m.public_state()["ability_costs"] == [9, 6]

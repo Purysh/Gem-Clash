@@ -33,7 +33,7 @@ HEROES: dict[str, Hero] = {
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Розряд",
              "Запускає 2 Ножі або Кинжали з випадкових фруктів."),
         Hero("forest", "Forest", GREEN, "bloom", "Листопад",
-             "Перетворює 7 випадкових фруктів на кавуни."),
+             "Перетворює 8 випадкових фруктів на кавуни."),
         Hero("cosmos", "Cosmos", PURPLE, "singularity", "Чорна діра",
              "Ставить на поле Блискавку: поміняй її з фруктом, щоб знищити всі такі фрукти."),
         Hero("king", "King", -1, "royal_decree", "Золотий дощ",
@@ -42,13 +42,11 @@ HEROES: dict[str, Hero] = {
 }
 
 
-# Cosmos' prism is strong, so it charges more slowly (about 2 energy per 3 purple gems).
-ENERGY_RATE = {"cosmos": (2, 3)}
-
-
-def energy_gain(hero: Hero, res: Resolution) -> int:
+def energy_gain(hero: Hero, res: Resolution, rules=None) -> int:
     if hero.color >= 0:
-        num, den = ENERGY_RATE.get(hero.id, (1, 1))
+        # Cosmos' charge rate is a rule (rules 1.2.0: 2 energy per 3 plums)
+        num, den = (rules.cosmos_energy_num, rules.cosmos_energy_den) if hero.id == "cosmos" and rules else \
+            ((2, 3) if hero.id == "cosmos" else (1, 1))
         return (res.destroyed_by_color.get(hero.color, 0) * num + den - 1) // den
     # King: cascades after the first step + every special triggered
     cascades = max(0, len([s for s in res.steps if s.kind != "shuffle"]) - 1)
@@ -59,7 +57,7 @@ def _normal_cells(board: Board) -> list:
     return [x for x in board.all_cells() if (p := board.at(x)) and not p.special and p.color >= 0]
 
 
-def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
+def apply_ability(hero: Hero, board: Board, rng: Rng, rules=None) -> tuple[Resolution, int]:
     """Resolve an ability. Returns (resolution, extra_moves_granted)."""
     if hero.ability == "royal_decree":
         cell = rng.sample(_normal_cells(board), 1)[0]
@@ -96,7 +94,7 @@ def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
         step.cleared, step.triggered = board.detonate(cells)
     elif hero.ability == "bloom":
         candidates = [x for x in _normal_cells(board) if board.at(x).color != GREEN]
-        for r, c in rng.sample(candidates, 7):
+        for r, c in rng.sample(candidates, rules.bloom_count if rules else 7):
             p = Piece(GREEN)
             board.grid[r][c] = p
             step.converted.append((r, c, p))

@@ -411,3 +411,13 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, #root::-webkit-scrollbar, .tab
 .r8 .r8-row .btn.go { border-color: #e4ffa8; background: linear-gradient(180deg, #8ff03e 0%, #34c01c 50%, #1c9414 100%); box-shadow: inset 0 calc(4 * var(--r)) 0 #ffffff70, 0 calc(5 * var(--r)) 0 #0c5a12, 0 0 calc(16 * var(--r)) #6fe03a99; text-shadow: 0 calc(2 * var(--r)) 0 #0c5a12; font-size: calc(25 * var(--r)); }
 .r8 .r8-row .btn:disabled { filter: grayscale(.6) brightness(.85); font-size: calc(15 * var(--r)); white-space: normal; }
 @media (max-height: 600px) { .result-overlay.r8 { gap: calc(6 * var(--r)); } .r8-logo { width: calc(96 * var(--r)); } .r8-duo { margin-top: calc(6 * var(--r)); } .r8-rew { margin-top: calc(12 * var(--r)); } }
+
+/* ---------- battle feedback (timings agreed with GPT): flying score and charge ---------- */
+.fly-score { position: fixed; z-index: 55; pointer-events: none; font: 900 30px/1 Nunito, Rubik, sans-serif; color: #fff; -webkit-text-stroke: 5px #2a0f6e; paint-order: stroke fill; text-shadow: 0 3px 0 #2a0f6e; white-space: nowrap; will-change: transform; }
+.fly-score.gold { color: #ffd83a; font-size: 36px; -webkit-text-stroke-color: #7a2a00; text-shadow: 0 3px 0 #7a2a00, 0 0 14px #ffc21a; }
+.fly-charge { position: fixed; z-index: 55; pointer-events: none; width: 22px; height: 22px; font: 900 20px/22px Nunito; text-align: center; color: #ffd83a; font-style: normal; filter: drop-shadow(0 0 6px #fff8); will-change: transform; }
+.fly-hit { animation: flyhit .26s cubic-bezier(.3,1.8,.5,1); }
+@keyframes flyhit { 40% { transform: scale(1.14); filter: brightness(1.35); } }
+.m8-sr .sk6.mine.ready { animation: skready .45s ease-out, sk6pulse 1.2s .45s ease-in-out infinite; }
+@keyframes skready { 0% { box-shadow: 0 0 0 0 #ffe14dff; filter: brightness(1.9); transform: scale(1.12); } 100% { box-shadow: 0 0 0 16px #ffe14d00; filter: none; transform: scale(1); } }
+@keyframes sk6pulse { 50% { transform: scale(1.04); filter: brightness(1.15); } }

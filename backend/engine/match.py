@@ -16,7 +16,7 @@ from .heroes import HEROES, apply_ability, energy_gain
 from .rng import Rng
 from .rules import Rules
 
-ENGINE_VERSION = "1.2.0"  # 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round
+ENGINE_VERSION = "1.3.0"  # 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round; 1.3: per-strike cost and charge rules
 
 
 class CommandError(Exception):
@@ -125,6 +125,7 @@ class Match:
             "multiplier": self.multiplier,
             "gilded_multiplier": self.rules.gilded_multiplier,
             "ability_cost": self.rules.ability_cost,
+            "ability_costs": [self.rules.cost_for(h) for h in self.heroes],
             "ability_used": self.ability_used,
             "finished": self.finished,
             "winner": self.winner,
@@ -178,7 +179,7 @@ class Match:
         p.record(res)
         gained = self.points_for(res)
         p.score += gained
-        p.energy = min(self.rules.ability_cost, p.energy + energy_gain(HEROES[p.hero], res))
+        p.energy = min(self.rules.cost_for(p.hero), p.energy + energy_gain(HEROES[p.hero], res, self.rules))
         self.moves_left -= 1
         cluster = res.any_max_cluster if self.rules.extra_move_on_cascade else res.initial_max_cluster
         extra = False
@@ -197,13 +198,13 @@ class Match:
         p = self.players[cmd.player]
         if self.ability_used:
             raise CommandError("ability_already_used")
-        if p.energy < self.rules.ability_cost:
+        if p.energy < self.rules.cost_for(p.hero):
             raise CommandError("not_enough_energy")
         self.commands.append(Command("ability", cmd.player))
         hero = HEROES[p.hero]
         p.energy = 0
         self.ability_used = True
-        res, extra_moves = apply_ability(hero, self.board, self.rng)
+        res, extra_moves = apply_ability(hero, self.board, self.rng, self.rules)
         p.record(res)
         p.abilities += 1
         gained = self.points_for(res)

@@ -58,6 +58,7 @@ export type MatchView = {
     moves_per_turn: number;
     turn_seconds: number;
     ability_cost: number;
+    ability_costs?: number[];
     ability_used: boolean;
     finished: boolean;
     winner: number | null;

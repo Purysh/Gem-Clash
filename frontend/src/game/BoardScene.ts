@@ -22,6 +22,7 @@ const TEX = 96; // gem texture size
 const R = 40; // piece radius inside the texture
 
 type Cell = [number, number];
+const CASCADE_SPEED = [1, 1.25, 1.5, 2, 3];
 type PointsCb = (pts: number, x: number, y: number, gold: boolean) => void;
 type Jelly = { sx: number; sy: number };
 type PieceView = Phaser.GameObjects.Container & {
@@ -950,8 +951,14 @@ export class BoardScene extends Phaser.Scene {
           given += pts;
         }
         if (steps[i].cleared.length) combo++;
+        // long cascades speed up so one move never drags: x1, x1.25, x1.5, x2, then x3
+        const k = CASCADE_SPEED[Math.min(Math.max(combo, 1), CASCADE_SPEED.length) - 1];
+        this.tweens.timeScale = k;
+        this.time.timeScale = k;
         await this.playStep(steps[i], combo, pts, onPoints);
       }
+      this.tweens.timeScale = 1;
+      this.time.timeScale = 1;
     });
   }
 

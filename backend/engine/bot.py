@@ -35,7 +35,7 @@ def _immediate_value(board: Board, a, b) -> float:
 def choose_command(match: Match, player: int, difficulty: str, bot_rng: Rng) -> Command:
     """bot_rng is separate from the match RNG so bot choices never shift spawns."""
     p = match.players[player]
-    if not match.ability_used and p.energy >= match.rules.ability_cost and difficulty != "easy":
+    if not match.ability_used and p.energy >= match.rules.cost_for(p.hero) and difficulty != "easy":
         return Command("ability", player)
     moves = match.board.valid_moves()
     if not moves:  # cannot happen: the engine shuffles dead boards
