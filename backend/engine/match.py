@@ -11,12 +11,12 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from .board import Board
+from .board import Board, Step
 from .heroes import HEROES, apply_ability, energy_gain
 from .rng import Rng
 from .rules import Rules
 
-ENGINE_VERSION = "1.4.0"  # 1.4: specials fire by tap or drag; 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round; 1.3: per-strike cost and charge rules
+ENGINE_VERSION = "1.5.0"  # 1.5: free perks shuffle and hammer; 1.4: specials fire by tap or drag; 1.1: Inferno rebalance, stats; 1.2: gilded gems, Tempering round; 1.3: per-strike cost and charge rules
 
 
 class CommandError(Exception):
@@ -25,9 +25,12 @@ class CommandError(Exception):
         self.code = code
 
 
+PERKS = ("shuffle", "hammer")
+
+
 @dataclass
 class Command:
-    type: str  # "swap" | "tap" | "ability" | "timeout" | "forfeit"
+    type: str  # "swap" | "tap" | "ability" | "shuffle" | "hammer" | "timeout" | "forfeit"
     player: int
     a: Optional[tuple] = None
     b: Optional[tuple] = None
@@ -59,6 +62,7 @@ class PlayerState:
     specials_made: int = 0
     abilities: int = 0
     best_cascade: int = 0
+    perks_used: list = field(default_factory=list)  # "shuffle" / "hammer", once per match each
 
     def record(self, res) -> None:
         self.destroyed += res.destroyed
@@ -103,7 +107,8 @@ class Match:
     def state_hash(self) -> str:
         blob = json.dumps(
             {"b": self.board.snapshot(), "p": [[p.score, p.energy] for p in self.players],
-             "t": [self.round, self.turn_player, self.moves_left, self.turn_number], "r": self.rng.state},
+             "t": [self.round, self.turn_player, self.moves_left, self.turn_number], "r": self.rng.state,
+             **({"k": [sorted(p.perks_used) for p in self.players]} if self.rules.perks else {})},
             sort_keys=True,
         )
         return hashlib.sha256(blob.encode()).hexdigest()[:16]
@@ -113,7 +118,9 @@ class Match:
             "engine_version": ENGINE_VERSION,
             "rules_version": self.rules.version,
             "board": self.board.snapshot(),
-            "players": [{"hero": p.hero, "score": p.score, "energy": p.energy} for p in self.players],
+            "players": [{"hero": p.hero, "score": p.score, "energy": p.energy,
+                         **({"perks": [k for k in PERKS if k not in p.perks_used]} if self.rules.perks else {})}
+                        for p in self.players],
             "round": self.round,
             "rounds": self.rules.rounds,
             "extra_round": self.round > self.rules.rounds,
@@ -161,6 +168,8 @@ class Match:
             return self._tap(cmd)
         if cmd.type == "ability":
             return self._ability(cmd)
+        if cmd.type in PERKS:
+            return self._perk(cmd)
         if cmd.type == "timeout":
             self.commands.append(cmd)
             self._end_turn()
@@ -191,12 +200,42 @@ class Match:
         res = self.board.apply_tap(a, self.rng)
         return self._after_move(cmd.player, res, {"type": "tap", "player": cmd.player, "a": list(a)})
 
-    def _after_move(self, player: int, res, event: dict) -> dict:
+    def _perk(self, cmd: Command) -> dict:
+        """A free perk: once per match each, on your own turn, without spending a move."""
+        p = self.players[cmd.player]
+        if not self.rules.perks:
+            raise CommandError("bad_command")
+        if cmd.type in p.perks_used:
+            raise CommandError("perk_used")
+        if cmd.type == "shuffle":
+            self.commands.append(Command("shuffle", cmd.player))
+            p.perks_used.append("shuffle")
+            self.board.shuffle(self.rng)
+            return {"type": "shuffle", "player": cmd.player, "points": 0, "extra_move": False, "shuffled": True,
+                    "steps": [Step("shuffle", board=self.board.snapshot()).to_json()]}
+        try:
+            a = (int(cmd.a[0]), int(cmd.a[1]))
+        except (TypeError, ValueError, IndexError):
+            raise CommandError("bad_cells")
+        if not self.board.inb(*a) or self.board.at(a) is None:
+            raise CommandError("bad_cells")
+        self.commands.append(Command("hammer", cmd.player, a))
+        p.perks_used.append("hammer")
+        step = Step("hammer")
+        step.cleared, step.triggered = self.board.detonate([a])
+        res = self.board.resolve(self.rng, step, [a])
+        return self._after_move(cmd.player, res, {"type": "hammer", "player": cmd.player, "a": list(a)}, free=True)
+
+    def _after_move(self, player: int, res, event: dict, free: bool = False) -> dict:
         p = self.players[player]
         p.record(res)
         gained = self.points_for(res)
         p.score += gained
         p.energy = min(self.rules.cost_for(p.hero), p.energy + energy_gain(HEROES[p.hero], res, self.rules))
+        if free:  # a perk: no move spent, no extra move earned
+            event.update({"steps": [s.to_json() for s in res.steps], "points": gained,
+                          "extra_move": False, "shuffled": res.shuffled})
+            return event
         self.moves_left -= 1
         cluster = res.any_max_cluster if self.rules.extra_move_on_cascade else res.initial_max_cluster
         extra = False

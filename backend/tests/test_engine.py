@@ -404,15 +404,16 @@ def test_points_include_gilded_and_final_round_multiplier():
 
 def test_rules_130_strike_tuning_and_legacy_defaults():
     from engine.rules import DEFAULT_RULES, Rules
-    assert DEFAULT_RULES.version == "1.4.0"
-    assert DEFAULT_RULES.cost_for("king") == 9 and DEFAULT_RULES.cost_for("volt") == 6
+    assert DEFAULT_RULES.version == "1.5.0"
+    assert DEFAULT_RULES.cost_for("king") == 8 and DEFAULT_RULES.cost_for("volt") == 6
     # a match stored before 1.3.0 has no per-strike fields: it must replay with the old numbers
     old = Rules(**{k: v for k, v in DEFAULT_RULES.to_dict().items()
-                   if k not in ("king_ability_cost", "cosmos_energy_num", "cosmos_energy_den", "bloom_count", "special_tap")})
+                   if k not in ("king_ability_cost", "cosmos_energy_num", "cosmos_energy_den", "bloom_count", "special_tap", "perks", "king_special_energy", "firestorm_detonate")})
+    assert old.perks is False
     assert old.special_tap is False
     assert old.cost_for("king") == 6 and (old.cosmos_energy_num, old.cosmos_energy_den) == (2, 3) and old.bloom_count == 7
     m = Match(DEFAULT_RULES, 5, ["king", "cosmos"])
-    assert m.public_state()["ability_costs"] == [9, 6]
+    assert m.public_state()["ability_costs"] == [8, 6]
 
 
 def _plain_board(rules):
@@ -464,3 +465,30 @@ def test_tap_command_costs_a_move_and_replays():
     assert m.moves_left == moves - 1 and m.commands[-1].to_json() == {"type": "tap", "player": p, "a": [3, 3]}
     with pytest.raises(CommandError):
         m.apply(Command("tap", 1 - p, (3, 3)))
+
+
+def test_perks_are_free_and_once_per_match():
+    from engine.rules import DEFAULT_RULES, Rules
+    m = Match(DEFAULT_RULES, 31, ["volt", "frost"])
+    p = m.turn_player
+    assert m.public_state()["players"][p]["perks"] == ["shuffle", "hammer"]
+    moves, before = m.moves_left, m.board.snapshot()
+    ev = m.apply(Command("shuffle", p))
+    assert ev["type"] == "shuffle" and ev["steps"][0]["kind"] == "shuffle" and m.moves_left == moves
+    assert m.board.snapshot() != before and not m.board.find_clusters() and m.board.has_valid_move()
+    with pytest.raises(CommandError) as e:
+        m.apply(Command("shuffle", p))
+    assert e.value.code == "perk_used"
+    with pytest.raises(CommandError):
+        m.apply(Command("hammer", 1 - p, (0, 0)))  # not your turn
+    with pytest.raises(CommandError):
+        m.apply(Command("hammer", p, (9, 9)))
+    ev = m.apply(Command("hammer", p, (3, 3)))
+    assert ev["type"] == "hammer" and ev["points"] >= 10 and m.moves_left == moves and ev["extra_move"] is False
+    assert m.public_state()["players"][p]["perks"] == [] and m.public_state()["players"][1 - p]["perks"] == ["shuffle", "hammer"]
+    again = replay(DEFAULT_RULES, 31, ["volt", "frost"], [c.to_json() for c in m.commands])
+    assert again.state_hash() == m.state_hash()
+    old = Match(Rules(), 31, ["volt", "frost"])
+    with pytest.raises(CommandError):
+        old.apply(Command("shuffle", old.turn_player))
+    assert "perks" not in old.public_state()["players"][0]

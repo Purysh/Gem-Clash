@@ -111,6 +111,8 @@ export class BoardScene extends Phaser.Scene {
   public onSwap: (a: Cell, b: Cell) => void = () => undefined;
   /** Second tap on a selected special: fire it where it stands. */
   public onTap: (a: Cell) => void = () => undefined;
+  /** While set, the next tap on the board picks a cell for it (the rolling pin) instead of selecting. */
+  public pick: ((a: Cell) => void) | null = null;
   /** A special was selected (its kind) or the selection is gone (null): the screen shows how to use it. */
   public onSpecialSelect: (kind: string | null) => void = () => undefined;
   private areaFx: Phaser.GameObjects.Graphics | null = null;
@@ -833,6 +835,15 @@ export class BoardScene extends Phaser.Scene {
     if (!this.interactive || this.busy) return;
     const cell = this.cellAt(p.x, p.y);
     if (!cell) return;
+    if (this.pick) {
+      const fn = this.pick;
+      this.pick = null;
+      this.clearSelection();
+      this.interactive = false;
+      haptic("tap");
+      fn(cell);
+      return;
+    }
     if (this.selected) {
       const [r0, c0] = this.selected;
       if (Math.abs(r0 - cell[0]) + Math.abs(c0 - cell[1]) === 1) {

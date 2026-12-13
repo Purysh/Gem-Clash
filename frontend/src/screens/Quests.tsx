@@ -78,6 +78,22 @@ export function Quests({ me, progress, onChanged }: { me: Me; progress: Progress
               row(q.id, q.text, q.progress, q.target, q.claimed, q.reward, q.pvp_only, () => api.claimQuest(q.period, q.id)))}
           </section>
         ))}
+      {tab === "quests" && progress.chest && (() => {
+        const c = progress.chest;
+        const ready = c.progress >= c.target && !c.claimed;
+        return (
+          <section className={`chest8 pan8 ${ready ? "ready" : ""} ${c.claimed ? "claimed" : ""}`}>
+            <img className="box" src={ui("chest")} alt="" draggable={false} />
+            <div className="main">
+              <b className="gold8">Тижнева скриня</b>
+              <span className={`bar8 ${c.progress >= c.target ? "green" : ""}`}><i style={{ width: `${Math.min(100, (100 * c.progress) / c.target)}%` }} /><em>{c.progress}/{c.target}</em></span>
+              <small className="ts">{c.claimed ? "Забрано. Нова скриня з понеділка." : `Виконай ${c.target} завдань за тиждень`}</small>
+            </div>
+            {ready ? <button className="btn8" disabled={busy !== null} onClick={() => claim("chest", () => api.claimChest())}>Забрати</button>
+              : <div className="rew"><Reward8 r={c.reward} /></div>}
+          </section>
+        );
+      })()}
       {tab === "achievements" && (
         <section className="qg8">
           {progress.achievements.map((a) => row(a.id, a.text, a.progress, a.target, a.claimed, a.reward, false, () => api.claimAchievement(a.id)))}

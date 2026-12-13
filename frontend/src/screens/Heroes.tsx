@@ -10,7 +10,7 @@ import { fruitUrl } from "../game/fruitSprites";
 
 /** Energy a strike needs (Rules 1.2.0: the same for every strike). */
 const STRIKE_COST = 6;
-const COSTS: Record<string, number> = { king: 9 }; // rules 1.3.0: Золотий дощ charges longer
+const COSTS: Record<string, number> = { king: 8 }; // rules 1.5.0: Золотий дощ charges longer
 /** Card order of the owner's picture. */
 const ORDER = ["volt", "inferno", "frost", "forest", "cosmos", "king"];
 

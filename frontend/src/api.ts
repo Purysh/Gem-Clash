@@ -18,7 +18,7 @@ export type Step = {
 };
 
 export type MatchEvent = {
-  type: "swap" | "tap" | "ability" | "timeout" | "forfeit";
+  type: "swap" | "tap" | "ability" | "shuffle" | "hammer" | "timeout" | "forfeit";
   player: number;
   a?: [number, number];
   b?: [number, number];
@@ -33,6 +33,8 @@ export type PlayerView = {
   hero: string;
   score: number;
   energy: number;
+  /** Free perks still unused ("shuffle", "hammer"); absent under rules without perks. */
+  perks?: string[];
   name: string;
   is_bot: boolean;
   hero_color: number;
@@ -130,6 +132,7 @@ export type Progress = {
     pvp_only: boolean;
   }[];
   achievements: { id: string; text: string; progress: number; target: number; claimed: boolean; reward: Reward }[];
+  chest?: { progress: number; target: number; reward: Reward; claimed: boolean };
   inventory: { id: string; kind: string; name: string }[];
   selected_title: string | null;
   stats: Record<string, number | string>;
@@ -274,6 +277,7 @@ export const api = {
   shop: () => req<Shop>("/api/shop"),
   shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
   shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
+  claimChest: () => req<{ granted: Reward }>("/api/chest/claim", { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
 

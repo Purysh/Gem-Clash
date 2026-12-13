@@ -271,6 +271,7 @@ export function App() {
           initial={screen.initial}
           sock={sock}
           heroes={heroes}
+          me={me}
           onExit={async () => {
             await refreshMe();
             if (firstFight.current) {

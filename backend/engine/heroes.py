@@ -27,7 +27,7 @@ HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
         Hero("inferno", "Inferno", RED, "firestorm", "Полум'я",
-             "Підриває Бомбу у випадковому місці й залишає на полі ще одну."),
+             "Підриває дві Бомби у випадкових місцях."),
         Hero("frost", "Frost", BLUE, "ice_cross", "Мороз",
              "Очищає рядок і стовпець, де найбільше ананасів."),
         Hero("volt", "Volt", YELLOW, "chain_lightning", "Розряд",
@@ -50,7 +50,7 @@ def energy_gain(hero: Hero, res: Resolution, rules=None) -> int:
         return (res.destroyed_by_color.get(hero.color, 0) * num + den - 1) // den
     # King: cascades after the first step + every special triggered
     cascades = max(0, len([s for s in res.steps if s.kind != "shuffle"]) - 1)
-    return 3 * cascades + 2 * res.specials_triggered
+    return 3 * cascades + (rules.king_special_energy if rules else 2) * res.specials_triggered
 
 
 def _normal_cells(board: Board) -> list:
@@ -75,7 +75,7 @@ def apply_ability(hero: Hero, board: Board, rng: Rng, rules=None) -> tuple[Resol
             p = Piece(board.grid[r][c].color, BOMB)
             board.grid[r][c] = p
             step.converted.append((r, c, p))
-        step.cleared, step.triggered = board.detonate(cells[:1])
+        step.cleared, step.triggered = board.detonate(cells[:rules.firestorm_detonate if rules else 1])
     elif hero.ability == "ice_cross":
         n = board.n
         rows = [sum(1 for c in range(n) if (p := board.grid[r][c]) and p.color == BLUE) for r in range(n)]

@@ -244,6 +244,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def claim_quest(body: QuestClaim, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_quest(s, u, body.period, body.quest_id))
 
+    @app.post("/api/chest/claim")
+    async def claim_chest(user: User = Depends(current_user)):
+        return await mutate(user.id, lambda s, u: prog.claim_chest(s, u))
+
     @app.post("/api/achievements/{ach_id}/claim")
     async def claim_achievement(ach_id: str, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_achievement(s, u, ach_id))
@@ -468,7 +472,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         await send(service.snapshot_for(user.id, lm.id))
                     elif t == "match.resync":
                         await send(service.snapshot_for(user.id, str(msg.get("match_id", ""))))
-                    elif t in ("match.swap", "match.tap", "match.ability", "match.forfeit"):
+                    elif t in ("match.swap", "match.tap", "match.hammer", "match.shuffle", "match.ability", "match.forfeit"):
                         await send(await service.client_command(user.id, msg))
                     else:
                         await send({"t": "error", "code": "unknown_type", "ref": ref})

@@ -439,3 +439,42 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, #root::-webkit-scrollbar, .tab
 /* ---------- how to use a selected special ---------- */
 .sp-hint8 { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 94%; padding: 6px 14px 7px; border-radius: 16px; background: linear-gradient(180deg, #ffe66a, #ffb21a); border: 2.5px solid #fff3b0; box-shadow: 0 3px 0 #7a3a00, 0 0 16px #ffc21a99; color: #4a1f00; font: 900 13px/1.2 Nunito, sans-serif; text-align: center; text-shadow: none; -webkit-text-stroke: 0; pointer-events: none; animation: toast-pop .25s cubic-bezier(.3,1.6,.5,1) both; }
 .sp-use { margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: #fff3c4; color: #4a1f00; font-size: 14px; line-height: 1.25; text-align: left; }
+
+/* result: trophy strip (as on GPT's victory picture) */
+.r8-tro { width: calc(364 * var(--r)); min-height: calc(62 * var(--r)); padding: calc(6 * var(--r)) calc(18 * var(--r)) calc(8 * var(--r)) calc(12 * var(--r)); display: flex; align-items: center; gap: calc(12 * var(--r)); border-radius: calc(22 * var(--r)); background: linear-gradient(180deg, #5b2bc2, #36168c); border: calc(3 * var(--r)) solid #d9a8ff; box-shadow: inset 0 calc(3 * var(--r)) 0 #ffffff35, 0 calc(4 * var(--r)) 0 #1d0a55; }
+.r8-tro > img { height: calc(46 * var(--r)); flex: none; }
+.r8-tro > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--r)); }
+.r8-tro b { font-size: calc(19 * var(--r)); line-height: 1; }
+.r8-tro em { font-style: normal; color: #ffd83a; }
+.r8-tro em.minus { color: #ff9db0; }
+.r8-tro .bar { position: relative; width: 100%; height: calc(20 * var(--r)); border-radius: 99em; background: #1d0a55; border: calc(2 * var(--r)) solid #8a5ce6; overflow: hidden; }
+.r8-tro .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99em; background: linear-gradient(180deg, #5fd0ff, #1a7ae0); transition: width .8s .6s cubic-bezier(.2,.8,.3,1); }
+.r8-tro .bar u { position: absolute; inset: 0; display: grid; place-items: center; text-decoration: none; font-size: calc(13 * var(--r)); line-height: 1; }
+
+/* ---------- perks row under the board (buttons cut from the picture, 941 px grid) ---------- */
+.m8-perks { flex: none; display: flex; justify-content: center; gap: calc(12 * var(--a)); padding: calc(12 * var(--a)) calc(18 * var(--a)) 0; }
+.pk8 { flex: 1; min-width: 0; padding: 0; border: 0; background: none; display: block; line-height: 0; transition: transform .12s; }
+.pk8 img { width: 100%; height: auto; display: block; }
+button.pk8:active { transform: translateY(calc(4 * var(--a))) scale(.97); }
+.pk8.used { filter: grayscale(1) brightness(.55); }
+button.pk8:disabled:not(.used) { filter: brightness(.8) saturate(.8); }
+.pk8.armed { animation: pkarm .5s ease-in-out infinite alternate; filter: drop-shadow(0 0 calc(14 * var(--a)) #ffe14d); }
+@keyframes pkarm { to { transform: scale(1.06); } }
+@media (max-aspect-ratio: 941/1730) { .m8-perks { padding-top: calc(20 * var(--a)); } }
+button.pk8:disabled:not(.used) { opacity: 1; filter: saturate(.7) brightness(.8); }
+
+/* ---------- weekly chest (quests screen, 1024 px grid) ---------- */
+.chest8 { position: relative; margin: calc(26 * var(--u)) calc(28 * var(--u)) calc(20 * var(--u)); min-height: calc(200 * var(--u)); padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(14 * var(--u)) calc(250 * var(--u)); display: flex; align-items: center; gap: calc(16 * var(--u)); border-radius: calc(40 * var(--u)); border-color: #ffd86a; box-shadow: inset 0 calc(4 * var(--u)) 0 #ffffff35, 0 calc(6 * var(--u)) 0 #1d0a55, 0 0 calc(22 * var(--u)) #ffc21a66; }
+.chest8 .box { position: absolute; left: calc(14 * var(--u)); top: 50%; transform: translateY(-52%); width: calc(226 * var(--u)); }
+.chest8 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(8 * var(--u)); }
+.chest8 .main > b { font-size: calc(44 * var(--u)); line-height: 1; }
+.chest8 .bar8 { height: calc(46 * var(--u)); }
+.chest8 .bar8 em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: calc(28 * var(--u)); line-height: 1; }
+.chest8 small { font-size: calc(26 * var(--u)); line-height: 1.1; }
+.chest8 .rew { flex: none; display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); }
+.chest8 .rew .rw { display: flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(32 * var(--u)); }
+.chest8 .rew .rw img { height: calc(50 * var(--u)); }
+.chest8 .btn8 { flex: none; }
+.chest8.ready .box { animation: chestHop .7s ease-in-out infinite alternate; }
+.chest8.claimed { filter: saturate(.6); }
+@keyframes chestHop { to { transform: translateY(-58%) rotate(-3deg) scale(1.05); } }

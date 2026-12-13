@@ -433,6 +433,13 @@ class MatchService:
                 if not (isinstance(a, list) and len(a) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in a)):
                     raise CommandError("bad_cells")
                 cmd = Command("tap", seat, tuple(a))
+            elif t == "match.hammer":
+                a = msg.get("a")
+                if not (isinstance(a, list) and len(a) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in a)):
+                    raise CommandError("bad_cells")
+                cmd = Command("hammer", seat, tuple(a))
+            elif t == "match.shuffle":
+                cmd = Command("shuffle", seat)
             elif t == "match.ability":
                 cmd = Command("ability", seat)
             elif t == "match.forfeit":

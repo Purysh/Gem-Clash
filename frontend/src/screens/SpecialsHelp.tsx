@@ -33,6 +33,7 @@ export function SpecialsList({ compact }: { compact?: boolean }) {
   return (
     <div className={`sp-help ${compact ? "compact" : ""}`}>
       <p className="sp-use"><b>Як застосувати:</b> торкнись спецфрукта двічі, і він спрацює на місці. Або потягни його на сусідній фрукт: спрацює там, куди став. Це коштує один хід.</p>
+      <p className="sp-use"><b>Перки під полем:</b> «Перемішати» перемішує все поле, «Качалка» розбиває один фрукт на вибір. Кожен раз за бій, хід не забирають.</p>
       {SPECIALS.map((s) => (
         <div key={s.name} className="sp-row">
           {s.pic}

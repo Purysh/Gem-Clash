@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UiIcon } from "../icons";
 import { cssToInt } from "../game/color";
 import type Phaser from "phaser";
-import { api, type GameSocket, type HeroInfo, type MatchView, type PlayerView } from "../api";
+import { api, type GameSocket, type HeroInfo, type MatchView, type Me, type PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
 import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
 import { haptic, setClosingConfirmation } from "../telegram";
@@ -27,6 +27,8 @@ const ERR_TEXT: Record<string, string> = {
 };
 
 type Props = {
+  /** The account as it was when the match started: the result screen shows trophy progress from it. */
+  me?: Me;
   initial: MatchView;
   sock: GameSocket;
   heroes: HeroInfo[];
@@ -49,7 +51,7 @@ const FLAG_TEXT: Record<string, string> = {
   no_moves: "У матчі не було жодного ходу: нагороди не нараховано.",
 };
 
-export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }: Props) {
+export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRematchTraining }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene | null>(null);
   const [view, setView] = useState<MatchView>(initial);
@@ -66,6 +68,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
   const [help, setHelp] = useState(false);
   const [cut, setCut] = useState<{ id: number; seat: number } | null>(null);
   const [spHint, setSpHint] = useState<string | null>(null);
+  const [hammer, setHammer] = useState(false); // the rolling pin is waiting for a fruit
   const energyRef = useRef<number[]>(initial.players.map((p) => p.energy));
   const [moods, setMoods] = useState<Record<number, { m: "joy" | "hit" | "power"; k: number }>>({});
   const react = (seat: number, m: "joy" | "hit" | "power", delay = 0) =>
@@ -119,7 +122,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         setView(msg);
         const ev = msg.event;
         const mine = ev.player === msg.you;
-        let charged = ev.type === "swap" || ev.type === "tap" ? Math.max(0, (msg.players[ev.player]?.energy ?? 0) - (energyRef.current[ev.player] ?? 0)) : 0;
+        let charged = ev.type === "swap" || ev.type === "tap" || ev.type === "hammer" ? Math.max(0, (msg.players[ev.player]?.energy ?? 0) - (energyRef.current[ev.player] ?? 0)) : 0;
         energyRef.current = msg.players.map((q: PlayerView) => q.energy);
         if (scene) {
           scene.interactive = false;
@@ -164,6 +167,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           if ((ev.points ?? 0) >= 150) react(1 - ev.player, "hit", 500);
         }
         if (ev.extra_move) showToast("Додатковий хід!");
+        if (ev.type === "shuffle") showToast(mine ? "Поле перемішано!" : "Суперник перемішав поле");
+        if (ev.type === "hammer" && !mine) showToast("Суперник ударив качалкою");
         if (ev.type === "timeout" && mine) showToast("Час вичерпано");
       } else if (msg.t === "match.state") {
         // resync after reconnect: authoritative snapshot replaces everything
@@ -307,11 +312,28 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           </div>
         ) : null}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
-        {r && Object.keys(r.granted).length > 0 && (
+        {r && account && r.granted.trophies !== undefined && (() => {
+          // trophy strip from the picture: what this fight gave and how far the next league is
+          const now = Math.max(0, account.trophies + r.granted.trophies);
+          const lp = account.league_progress;
+          const next = lp?.next != null && now < lp.next ? lp.next : null;
+          const floor = lp?.floor ?? 0;
+          const pct = next ? Math.max(4, Math.min(100, (100 * (now - floor)) / Math.max(1, next - floor))) : 100;
+          return (
+            <div className="r8-tro">
+              <img src={ui("s_troph2")} alt="" draggable={false} />
+              <div>
+                <b className="ts">Трофеї: <em className={r.granted.trophies < 0 ? "minus" : ""}>{r.granted.trophies > 0 ? "+" : ""}{r.granted.trophies}</em></b>
+                <span className="bar"><i style={{ width: `${pct}%` }} /><u className="ts">{next ? `${now}/${next}` : now}</u></span>
+              </div>
+            </div>
+          );
+        })()}
+        {r && Object.keys(r.granted).filter((k) => !(account && k === "trophies")).length > 0 && (
           <div className="r8-rew">
             <b className="cap"><img src={ui("gift")} alt="" /><span>Нагороди</span></b>
             <div className="rewards">
-              {Object.entries(r.granted).map(([k, v], i) => (
+              {Object.entries(r.granted).filter(([k]) => !(account && k === "trophies")).map(([k, v], i) => (
                 <span key={k} style={{ animationDelay: `${0.5 + i * 0.15}s` }} className="tile">
                   <img src={ui(k === "xp" ? "s_star" : k === "coins" ? "coins" : k === "crystals" ? "gem" : "s_trophy")} alt="" draggable={false} />
                   <b className="ts">{v > 0 ? "+" : ""}{v}{k === "xp" ? " XP" : ""}</b>
@@ -437,7 +459,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
           <div ref={host} className="board" />
-          {spHint && myTurn && SP_HINT[spHint] && <div className="sp-hint8" role="status">{SP_HINT[spHint]}</div>}
+          {hammer ? <div className="sp-hint8" role="status">Торкнись фрукта, який розбити качалкою. Це не забирає хід.</div>
+            : spHint && myTurn && SP_HINT[spHint] && <div className="sp-hint8" role="status">{SP_HINT[spHint]}</div>}
           {roundBanner && (
             <div key={roundBanner.id} className={`round-banner ${roundBanner.final ? "final" : ""}`}>
               <b>{roundBanner.text}</b>
@@ -456,6 +479,38 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           )}
         </div>
       </div>
+      {meP.perks && (
+        <div className="m8-perks">
+          {(["shuffle", "hammer"] as const).map((k) => {
+            const left = meP.perks!.includes(k);
+            const can = left && myTurn && !st.finished && (sceneRef.current?.interactive ?? false);
+            return (
+              <button key={k} className={`pk8 ${left ? "" : "used"} ${k === "hammer" && hammer ? "armed" : ""}`} disabled={!can && !(k === "hammer" && hammer)}
+                aria-label={k === "shuffle" ? "Перемішати поле" : "Качалка: розбити один фрукт"}
+                onClick={() => {
+                  const scene = sceneRef.current;
+                  if (!scene) return;
+                  if (k === "shuffle") {
+                    scene.interactive = false;
+                    if (!sock.command({ t: "match.shuffle", match_id: initial.match_id })) { scene.interactive = true; showToast("Немає з'єднання"); }
+                    return;
+                  }
+                  if (hammer) { scene.pick = null; setHammer(false); return; }
+                  setHammer(true);
+                  scene.pick = (a) => {
+                    setHammer(false);
+                    if (!sock.command({ t: "match.hammer", match_id: initial.match_id, a })) { scene.interactive = true; showToast("Немає з'єднання"); }
+                  };
+                }}>
+                <img src={ui(`perk_${k}_me`)} alt="" draggable={false} />
+              </button>
+            );
+          })}
+          {(["shuffle", "hammer"] as const).map((k) => (
+            <span key={k} className={`pk8 ${opP.perks?.includes(k) ? "" : "used"}`} title="Перк суперника"><img src={ui(`perk_${k}_op`)} alt="" draggable={false} /></span>
+          ))}
+        </div>
+      )}
       {help && <SpecialsHelp onClose={() => setHelp(false)} />}
       {confirmQuit && (
         <div className="modal-bg">

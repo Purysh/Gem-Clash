@@ -40,6 +40,11 @@ def choose_command(match: Match, player: int, difficulty: str, bot_rng: Rng) -> 
     p = match.players[player]
     if not match.ability_used and p.energy >= match.rules.cost_for(p.hero) and difficulty != "easy":
         return Command("ability", player)
+    if match.rules.perks and difficulty != "easy" and "hammer" not in p.perks_used:
+        # the rolling pin is free: the bot spends it on the first special fruit it sees
+        for cell in match.board.all_cells():
+            if match.board.at(cell).special:
+                return Command("hammer", player, cell)
     moves = match.board.valid_moves()
     if not moves:  # cannot happen: the engine shuffles dead boards
         return Command("timeout", player)

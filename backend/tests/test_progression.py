@@ -229,3 +229,43 @@ def test_trophy_road_api(client):
     assert client.get("/api/me", headers=H(tok)).json()["trophy_road_claimable"] == 0
     r = client.post("/api/trophy-road/20/claim", headers=H(tok))
     assert r.status_code == 400 and r.json()["detail"] == "milestone_not_reached"
+
+
+def test_weekly_chest_fills_with_claimed_quests_and_pays_once():
+    import asyncio
+    from datetime import datetime, timezone
+    from app import progression as prog
+    from app.db import Database, QuestProgress, User
+    from app.ledger import LedgerError
+
+    async def run():
+        db = Database("sqlite+aiosqlite:///:memory:")
+        await db.create_all()
+        now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)  # a Wednesday
+        async with db.sessions() as s:
+            async with s.begin():
+                u = User(telegram_id=5, coins=0, crystals=0, xp=0, trophies=0)
+                s.add(u)
+                await s.flush()
+                assert (await prog.chest_view(s, u, now))["progress"] == 0
+                with pytest.raises(LedgerError):
+                    await prog.claim_chest(s, u, now)
+                # 11 claimed quests this week, one last week, one unclaimed: only 11 count
+                for i in range(11):
+                    s.add(QuestProgress(user_id=u.id, period=f"d:2026-12-{14 + i % 7}", quest_id=f"q{i}", progress=1, claimed=True))
+                s.add(QuestProgress(user_id=u.id, period="d:2026-12-13", quest_id="old", progress=1, claimed=True))
+                s.add(QuestProgress(user_id=u.id, period="d:2026-12-16", quest_id="open", progress=1, claimed=False))
+                await s.flush()
+                assert (await prog.chest_view(s, u, now))["progress"] == 11
+                with pytest.raises(LedgerError):
+                    await prog.claim_chest(s, u, now)
+                s.add(QuestProgress(user_id=u.id, period="w:2026-W51", quest_id="w_win10", progress=10, claimed=True))
+                await s.flush()
+                out = await prog.claim_chest(s, u, now)
+                assert out["granted"]["coins"] == 400 and out["granted"]["crystals"] == 30 and u.coins >= 400
+                v = await prog.chest_view(s, u, now)
+                assert v["claimed"] and v["progress"] == 12
+                with pytest.raises(LedgerError):
+                    await prog.claim_chest(s, u, now)
+        await db.dispose()
+    asyncio.run(run())
