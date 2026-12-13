@@ -3,7 +3,7 @@ import type { BoardJ, MatchEvent, PieceJ, Step } from "../api";
 import { localSwapValid } from "./rules";
 import { getPrefs, haptic } from "../telegram";
 import { sfx, warmSounds } from "../sound";
-import { JUICE, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
+import { BIT_SIZE, JUICE, drawBits, drawChunk, drawCoreSeed, drawDrop, drawFruit, drawHalf, drawPit, drawSeed, drawSplat, drawStreak, makeCanvas } from "./fruitArt";
 import { FRUIT_SPRITES } from "./fruitSprites";
 
 /*
@@ -66,7 +66,8 @@ const BODY_OY = 0.32 * TEX * 0.92 * FRUIT_K; // fruit is anchored near its botto
 /** Frame of lit_N / shd_N for the art's own light (up-left, 225 degrees in image space). */
 const LIGHT_FRAME = 15;
 const LEAF_PIVOT: Record<number, [number, number]> = { 0: [0.43, 0.25], 1: [0.5, 0.34], 4: [0.484, 0.152] };
-const FLESH = [0xfff0c4, 0xfff0a0, 0xfff3c8, 0xff3550, 0xffb048];
+// juice as it stains the tile: brighter and more saturated than the flesh
+const STAIN = [0xff4d5e, 0xffb020, 0xffe04a, 0xff3b6a, 0xb04dff];
 const SEEDS = [0x4a2a12, -1, -1, 0x161010, -1];
 
 const isGilded = (p: PieceJ) => (p as unknown[])[2] === 1;
@@ -90,6 +91,7 @@ export class BoardScene extends Phaser.Scene {
   private coins!: Phaser.GameObjects.Particles.ParticleEmitter;
   private embers!: Phaser.GameObjects.Particles.ParticleEmitter;
   private ice!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private bits: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private cinders!: Phaser.GameObjects.Particles.ParticleEmitter;
   private ash!: Phaser.GameObjects.Particles.ParticleEmitter;
   /** the skill whose blow is being shown: each one destroys fruit its own way */
@@ -346,6 +348,11 @@ export class BoardScene extends Phaser.Scene {
       if (!this.textures.exists(`splat_${k}`)) this.textures.addCanvas(`splat_${k}`, makeCanvas(128, 128, (c) => drawSplat(c, 128, 31 + k * 17)));
     if (!this.textures.exists("coreseed")) this.textures.addCanvas("coreseed", makeCanvas(TEX, TEX, (c) => drawCoreSeed(c, TEX)));
     if (!this.textures.exists("seed")) this.textures.addCanvas("seed", makeCanvas(9, 13, (c) => drawSeed(c, 9, 13)));
+    COLORS.forEach((_, i) => {
+      if (this.textures.exists(`bits_${i}`)) return;
+      const t = this.textures.addCanvas(`bits_${i}`, makeCanvas(BIT_SIZE * 3, BIT_SIZE, (c) => drawBits(c, i)))!;
+      for (let k = 0; k < 3; k++) t.add(String(k), 0, k * BIT_SIZE, 0, BIT_SIZE, BIT_SIZE);
+    });
     if (!this.textures.exists("chunk")) this.textures.addCanvas("chunk", makeCanvas(16, 16, (c) => drawChunk(c, 16)));
     if (!this.textures.exists("pit")) this.textures.addCanvas("pit", makeCanvas(18, 24, (c) => drawPit(c, 18, 24)));
     if (!this.textures.exists("streak")) this.textures.addCanvas("streak", makeCanvas(256, 24, (c) => drawStreak(c, 256, 24)));
@@ -504,6 +511,21 @@ export class BoardScene extends Phaser.Scene {
       alpha: { start: 1, end: 0, ease: "Quad.easeIn" },
       maxAliveParticles: 80,
     }).setDepth(10);
+    // juicy pieces of each fruit: wedges with skin, glistening lumps of flesh, scraps of peel
+    this.bits = COLORS.map((_, i) =>
+      this.add.particles(0, 0, `bits_${i}`, {
+        frame: ["0", "1", "1", "2"],
+        emitting: false,
+        speed: { min: 120, max: 360 },
+        angle: { min: 200, max: 340 },
+        gravityY: 1300,
+        lifespan: { min: 520, max: 880 },
+        scale: { min: 0.8, max: 1.45 },
+        rotate: { start: 0, end: 420 },
+        alpha: { start: 1, end: 0, ease: "Cubic.easeIn" },
+        maxAliveParticles: 120,
+      }).setDepth(8),
+    );
     // ice cubes scatter far across the board, bounce-less, tumbling
     this.ice = this.add.particles(0, 0, "cube", {
       emitting: false,
@@ -1213,10 +1235,10 @@ export class BoardScene extends Phaser.Scene {
       });
     }
     if (this.full) {
-      const sp = this.add.image(x, y, `splat_${Math.floor(Math.random() * 3)}`).setDepth(1).setTint(JUICE[i]);
+      const sp = this.add.image(x, y, `splat_${Math.floor(Math.random() * 3)}`).setDepth(1).setTint(STAIN[i]);
       sp.setRotation(Math.random() * Math.PI * 2).setScale(0.35).setAlpha(0);
-      this.tweens.add({ targets: sp, scale: 0.75 + Math.random() * 0.2, alpha: 0.55, duration: 120, delay: delay + 60, ease: "Quad.easeOut" });
-      this.tweens.add({ targets: sp, alpha: 0, duration: 700, delay: delay + 650, onComplete: () => sp.destroy() });
+      this.tweens.add({ targets: sp, scale: 0.62 + Math.random() * 0.12, alpha: 0.6, duration: 120, delay: delay + 60, ease: "Back.easeOut" });
+      this.tweens.add({ targets: sp, alpha: 0, duration: 700, delay: delay + 1000, onComplete: () => sp.destroy() });
     }
   }
 
@@ -1289,29 +1311,42 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
+  /** A burst of juice: a crown of stretched drops, a wet flash, and a stain that runs down the tile. */
+  private juiceSplash(i: number, x: number, y: number, k = 1) {
+    const col = STAIN[i] ?? 0xffffff;
+    const n = this.full ? Math.max(3, Math.round(7 * k)) : 2;
+    const a0 = Math.random() * Math.PI * 2;
+    for (let j = 0; j < n; j++) {
+      const a = a0 + (j / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.5, d = 20 + Math.random() * 16;
+      const dr = this.add.image(x, y, "drop").setDepth(7).setTint(col).setRotation(a + Math.PI / 2).setScale(0.5, 0.9);
+      this.tweens.add({ targets: dr, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, scaleX: 0.9, scaleY: 2.2, duration: 150, ease: "Quad.easeOut",
+        onComplete: () => this.tweens.add({ targets: dr, scaleX: 0.3, scaleY: 0.3, alpha: 0, y: dr.y + 10, duration: 220, ease: "Quad.easeIn", onComplete: () => dr.destroy() }) });
+    }
+    if (!this.full) return;
+    const shine = this.add.image(x, y, "dot").setDepth(7).setBlendMode("ADD").setTint(col).setScale(1.2).setAlpha(0.9);
+    this.tweens.add({ targets: shine, scale: 2.6, alpha: 0, duration: 240, ease: "Quad.easeOut", onComplete: () => shine.destroy() });
+    // the stain trickles: two thin runs of juice slide down from the splat and dry up
+    for (let j = 0; j < 2; j++) {
+      const rx = x + (Math.random() - 0.5) * 34, ry = y + 6 + Math.random() * 10;
+      const run = this.add.image(rx, ry, "drop").setDepth(1).setTint(col).setScale(0.55, 0.7).setAlpha(0.75).setOrigin(0.5, 0);
+      this.tweens.add({ targets: run, scaleY: 2.4 + Math.random(), duration: 500, delay: 120, ease: "Sine.easeOut" });
+      this.tweens.add({ targets: run, alpha: 0, duration: 500, delay: 900, onComplete: () => run.destroy() });
+    }
+  }
+
   /** What makes each fruit's destruction its own: pineapple crown leaves, banana peel, watermelon rind and seeds, the plum stone. */
   private fruitBurst(i: number, x: number, y: number, delay: number, crowd: number) {
     const k = crowd > 12 ? 0.35 : crowd > 6 ? 0.65 : 1;
     const n = (m: number) => Math.max(1, Math.round(m * k * (this.full ? 1 : 0.35)));
     this.time.delayedCall(delay, () => {
-      this.chunks.setParticleTint(FLESH[i]);
-      this.chunks.explode(n([4, 4, 3, 6, 3][i]), x, y);
-      if (i === 2) {
-        this.chunks.setParticleTint(0xffd83a); // strips of peel
-        this.chunks.explode(n(3), x, y);
-      }
-      if (i === 3) {
-        this.chunks.setParticleTint(0x2f9a3a); // bits of rind
-        this.chunks.explode(n(2), x, y);
-      }
+      this.bits[i]?.explode(n([5, 5, 5, 7, 5][i]), x, y);
+      this.juiceSplash(i, x, y, k);
       if (SEEDS[i] >= 0) {
         this.seeds.setParticleTint(SEEDS[i]);
         this.seeds.explode(n(i === 3 ? 6 : 3), x, y);
       }
       if (!this.full) return;
       if (i === 1) {
-        this.chunks.setParticleTint(0x3fbf3f); // the pineapple's crown leaves fly off
-        this.chunks.explode(n(3), x, y - 10);
         this.shards[1]?.explode(n(8), x, y); // and it is very juicy
         const pop = this.add.image(x, y, "ring").setDepth(7).setTint(JUICE[1]).setScale(0.1).setBlendMode("ADD");
         this.tweens.add({ targets: pop, scale: 0.55, alpha: { from: 0.9, to: 0 }, duration: 260, ease: "Quad.easeOut", onComplete: () => pop.destroy() });

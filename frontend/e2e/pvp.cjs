@@ -88,7 +88,7 @@ async function playToEnd(a, b, limitMs = 300000) {
   await A.waitForFunction(() => !document.querySelector(".result-overlay"), null, { timeout: 10000 });
   await A.waitForTimeout(500);
   res.rematchTag = await A.locator(".scorebox .round").innerText();
-  await A.locator(".quit3").click();
+  await A.getByRole("button", { name: "Здатися" }).first().click();
   await A.locator(".modal .btn.danger").click();
   await B.locator(".result-overlay").waitFor({ timeout: 10000 });
   res.forfeitResultB = await B.locator(".result-title").innerText();

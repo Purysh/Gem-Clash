@@ -340,13 +340,14 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         </div>
       )}
       <div className="stage">
-        <div className="awning" />
-        <div className="spot l" /><div className="spot r" />
-        <div className="floor" />
+        <div className="m4-bar">
+          <button className="m4-btn" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={20} /></button>
+          <div className="m4-mode ol1">{MODE_NAMES[view.mode] ?? view.mode}</div>
+          <button className="m4-btn ol1" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
+        </div>
         <div className="top">
           <Who p={meP} active={myTurn} label="ВИ" grad="var(--me)" mood={moods[me]} />
           <div className="scorebox">
-            <div className="round ol1">{MODE_NAMES[view.mode] ?? view.mode}</div>
             <div className="rtabs" aria-label={st.extra_round ? "Додатковий раунд" : `Раунд ${st.round} з ${st.rounds}`}>
               {Array.from({ length: st.rounds }, (_, i) => (
                 <i key={i} className={`${i + 1 < st.round || st.extra_round ? "done" : i + 1 === st.round ? "now" : ""} ${i + 1 === st.rounds ? "fin" : ""}`}>{i + 1}</i>
@@ -373,19 +374,22 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             <div className="hi-bubble"><b>{HOST.name}</b>Хто більше набере, той і переміг. Успіху, {meP.name}!</div>
           </div>
         )}
-        <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={18} /></button>
       </div>
-      <div className="cards3">
+      <div className="opp-strip" title={`${heroInfo(opP.hero)?.ability_name ?? ""}: ${opP.energy}/${st.ability_cost}`}>
         <div className="mdots" aria-label="Ходи в черзі">
           <div className="me">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={myTurn && i < view.state.moves_left ? "on" : ""} />)}</div>
           <div className="op">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""} />)}</div>
         </div>
-        <HeroCard p={opP} cost={st.ability_cost} right title={heroInfo(opP.hero)?.ability_name ?? ""} />
+        <span className="os-sep" />
+        <SkillIcon skill={opP.hero} size={40} className="os-ic" />
+        <div className="os-main">
+          <div className="os-row"><b>{heroInfo(opP.hero)?.ability_name ?? ""}</b><em>{Math.min(opP.energy, st.ability_cost)}/{st.ability_cost}</em></div>
+          <span className="os-bar"><i style={{ width: `${Math.min(100, (100 * opP.energy) / Math.max(1, st.ability_cost))}%` }} /></span>
+        </div>
       </div>
       <div className={`turn-strip ${myTurn ? "mine" : ""}`}>
         <div className="turn-fill" style={{ width: `${(remaining / Math.max(1, view.state.turn_seconds)) * 100}%` }} />
-        <span className="turn">{myTurn ? `ВАШ ХІД · ${remaining}` : `Хід суперника · ${remaining}`}</span>
-        <button className="sp-q ol1" aria-label="Особливі фрукти" onClick={() => setHelp(true)}>?</button>
+        <span className="turn">{myTurn ? `Ваш хід • ${remaining}` : `Хід суперника • ${remaining}`}</span>
       </div>
       <div className={`board-wrap ${myTurn || st.finished ? "my-turn" : "op-turn"}`}>
         <div className="board-box">
@@ -473,20 +477,6 @@ function BossOnStage({ src, name, mood, active }: { src: string; name: string; m
       <img key={`f${mood?.k ?? 0}`} className={`boss-fig mood-${mood?.m ?? "idle"}`} src={src} alt="" draggable={false} />
       {line && <div key={`s${line.k}`} className="boss-say">{line.text}</div>}
     </div>
-  );
-}
-
-function HeroCard({ p, cost, ready, onUse, title, right }: { p: PlayerView; cost: number; ready?: boolean; onUse?: () => void; title: string; right?: boolean }) {
-  const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
-  const Tag = onUse ? "button" : "div";
-  return (
-    <Tag
-      className={`card3 ${right ? "right" : ""} ${ready ? "ready" : ""}`}
-      {...(onUse ? { onClick: () => ready && onUse(), disabled: !ready, "aria-label": `${title}: ${p.energy}/${cost}` } : { title: `${title}: ${p.energy}/${cost}` })}
-    >
-      <SkillIcon skill={p.hero} size={46} className="face" />
-      <div className="c-main"><b className="ol1">{p.energy}/{cost}</b><span className="c-bar"><i style={{ width: `${pct}%` }} /></span></div>
-    </Tag>
   );
 }
 

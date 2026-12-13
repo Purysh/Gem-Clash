@@ -40,7 +40,7 @@ fs.mkdirSync(out, { recursive: true });
         busy: s ? s.isBusy : true, inter: s ? s.interactive : false, energy: v.players[v.you].energy, cost: v.state.ability_cost, used: v.state.ability_used };
     });
     if (!st || st.fin || st.turn !== st.me || st.busy || !st.inter) { await page.waitForTimeout(150); continue; }
-    const abilityBtn = page.locator(".card3.ready:not([disabled])");
+    const abilityBtn = page.locator(".btn-activate.ready:not([disabled])");
     if (await abilityBtn.count()) {
       await abilityBtn.click({ force: true }); abilities++;
       await page.waitForTimeout(1200);
@@ -73,7 +73,7 @@ fs.mkdirSync(out, { recursive: true });
   await page.reload();
   await page.locator(".board canvas").waitFor({ timeout: 15000 }); // back in the same match after reload
   await page.screenshot({ path: `${out}/08_reconnected.png` });
-  await page.locator(".quit3").click();
+  await page.getByRole("button", { name: "Здатися" }).first().click();
   await page.screenshot({ path: `${out}/09_forfeit_confirm.png` });
   await page.locator(".modal .btn.danger").click();
   await page.locator(".result-overlay").waitFor({ timeout: 10000 });
