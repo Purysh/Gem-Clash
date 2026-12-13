@@ -64,8 +64,8 @@ export function Puppet({ who, size, mood = "idle", talkKey, enter, flip, classNa
       {enter === "fire" && (
         <div className="pp-fx fire" style={{ top: rig.foot * k }}>
           <i className="fx-glow" />
-          {Array.from({ length: 9 }, (_, i) => <img key={i} className="fx-flame" src={`${BASE}cast2d/zharko/flame.webp`} alt="" style={{ ["--i" as string]: i, ["--x" as string]: `${(i - 4) * 9 + (i % 2 ? 3 : -3)}%`, ["--s" as string]: 0.55 + ((i * 7) % 5) * 0.16 } as CSSProperties} />)}
-          {Array.from({ length: 14 }, (_, i) => <i key={i} className="fx-ember" style={{ ["--i" as string]: i, ["--x" as string]: `${((i * 37) % 100) - 50}px` } as CSSProperties} />)}
+          {Array.from({ length: 5 }, (_, i) => <img key={i} className="fx-flame" src={`${BASE}cast2d/zharko/flame.webp`} alt="" style={{ ["--i" as string]: i, ["--x" as string]: `${(i - 2) * 9}%`, ["--s" as string]: i === 2 ? 0.8 : 0.5 + (i % 2) * 0.12 } as CSSProperties} />)}
+          {Array.from({ length: 8 }, (_, i) => <i key={i} className="fx-ember" style={{ ["--i" as string]: i, ["--x" as string]: `${((i * 37) % 100) - 50}px` } as CSSProperties} />)}
         </div>
       )}
       {enter === "magic" && (
