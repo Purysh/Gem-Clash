@@ -36,9 +36,9 @@ type PieceView = Phaser.GameObjects.Container & {
   lift?: number; // px the fruit floats up while selected
   leaf?: Phaser.GameObjects.Image; // separate leaf / crown layer that flutters on its own
   leafOff?: [number, number]; // leaf pivot relative to the body origin, in texture px
+  shadow?: Phaser.GameObjects.Image; // soft contact shadow on the tile: shrinks and fades as the fruit rises
   lit?: Phaser.GameObjects.Image; // live highlight (ADD), frame = light direction, see make-fruit-light.py
   shd?: Phaser.GameObjects.Image; // matching shadow on the side away from the light
-  spin3d?: boolean; // body is a 24-frame 3D turntable: the idle turn is a real 360 spin
   kind?: "fruit" | "lance" | "vortex" | "core";
   oy?: number; // rest y of the fruit image inside the cell
   baseRot?: number; // a vertical Lance is the horizontal one turned 90 degrees
@@ -118,9 +118,11 @@ export class BoardScene extends Phaser.Scene {
     // 3D-rendered fruit sprites; any that fail to load fall back to the Canvas drawing.
     const base = `${import.meta.env.BASE_URL}fruits/`;
     for (const key of FRUIT_SPRITES) if (!this.textures.exists(`${key}_3d`)) this.load.image(`${key}_3d`, `${base}${key}.png`);
-    // 3D fruit: 24-frame turntable per fruit (scripts/fruit3d/build.py); frame 0 is the fruit at rest
-    for (let i = 0; i < 5; i++)
-      if (!this.textures.exists(`f3d_${i}_3d`)) this.load.spritesheet(`f3d_${i}_3d`, `${base}f3d_${i}.webp`, { frameWidth: 256, frameHeight: 256 });
+    // live light: 24 highlight / shadow frames, one per light direction
+    for (let i = 0; i < 5; i++) {
+      for (const k of ["lit", "shd"])
+        if (!this.textures.exists(`${k}_${i}_3d`)) this.load.spritesheet(`${k}_${i}_3d`, `${base}${k}_${i}.png`, { frameWidth: 256, frameHeight: 256 });
+    }
   }
 
   /** Texture key for a fruit piece and the scale that maps it to the TEX-sized layout. */
@@ -224,20 +226,17 @@ export class BoardScene extends Phaser.Scene {
           br = P.br * Math.sin(t * P.brF * 2 + ph);
           y -= P.bob * Math.abs(Math.sin(t * P.brF + ph));
         }
-        let turn = 1, yaw = 0;
+        const turn = 1, yaw = 0;
+        let puff = 0, puffK = -1;
         if (v.turnAt !== undefined) {
-          // "look around": the fruit turns a little to one side and back, never edge-on (a full spin showed it is a flat picture);
-          // the stem / leaf shift across the body and the highlight slides, which reads as a round fruit turning
-          const k = (this.clock - v.turnAt) / 1100;
-          if (k >= 1) { v.turnAt = undefined; if (v.spin3d) b.setFrame(0); }
-          else if (k > 0 && v.spin3d) {
-            // a real turn: step through the turntable frames (one full revolution), with a little hop
-            b.setFrame(Math.floor(k * 24) % 24);
-            y -= 6 * Math.sin(Math.PI * k);
-          } else if (k > 0) {
-            yaw = 0.55 * Math.sin(2 * Math.PI * k) * Math.exp(-1.2 * k) * ((v.ph ?? 0) > Math.PI ? 1 : -1);
-            turn = Math.cos(yaw);
-            y -= 5 * Math.sin(Math.PI * k);
+          // "puff" (owner, 2026-12-13: no spinning, it shows the fruit is flat): the fruit swells towards the viewer,
+          // rises a little and settles with a soft wobble while its highlight slides over it, so it reads as round
+          const k = (this.clock - v.turnAt) / 950;
+          if (k >= 1) v.turnAt = undefined;
+          else if (k > 0) {
+            puffK = k;
+            puff = k < 0.3 ? Math.sin((k / 0.3) * (Math.PI / 2)) : Math.cos(((k - 0.3) / 0.7) * Math.PI * 2.5) * Math.exp(-3.2 * (k - 0.3));
+            y -= 7 * Math.max(0, puff);
           }
         }
         if (v.hopAt !== undefined) {
@@ -251,23 +250,28 @@ export class BoardScene extends Phaser.Scene {
           }
         }
         y -= v.lift ?? 0;
-        const sx = base * j.sx * (1 - br * 0.6) * turn, sy = base * j.sy * (1 + br);
+        const sx = base * j.sx * (1 - br * 0.6) * turn * (1 + 0.1 * puff), sy = base * j.sy * (1 + br) * (1 + 0.13 * puff);
         b.setScale(sx, sy);
         b.rotation = rot;
         b.y = y;
+        if (v.shadow) {
+          const h = Math.max(0, (v.oy ?? 0) - y);
+          v.shadow.setScale(0.95 * (1 - h * 0.012) * (1 + 0.05 * puff), 0.95 * (1 - h * 0.012)).setAlpha(0.5 * Math.max(0.25, 1 - h * 0.03));
+        }
         if (v.lit && v.shd) {
           // the light stays put in the world: when the fruit tilts or turns, its highlight slides the other way;
           // a slow per-fruit drift keeps the board shimmering, a picked fruit rolls under the light
           let az = 225 - (rot * 180) / Math.PI + 14 * Math.sin(t * 0.7 + ph * 1.7);
           if (ex) az += 40 * Math.sin(t * 2.2);
           az -= (yaw * 180) / Math.PI * 1.6;
+          if (puffK >= 0) az += 75 * Math.sin(Math.PI * puffK); // the highlight rolls over the swelling fruit
           const f = ((Math.round(az / 15) % 24) + 24) % 24;
           const a = Math.min(0.6, 0.22 + (v.lift ?? 0) * 0.02 + Math.max(0, (v.oy ?? 0) - y) * 0.012);
           for (const o of [v.lit, v.shd]) {
             if (o.frame.name !== String(f)) o.setFrame(f);
             o.setScale(sx, sy).setRotation(rot).setPosition(b.x, y);
           }
-          v.lit.setAlpha(a);
+          v.lit.setAlpha(Math.min(0.85, a + 0.4 * Math.max(0, puff)));
         }
         if (v.leaf && v.leafOff) {
           // the leaf rides on the body and flutters around its own stalk (faster when the fruit is picked)
@@ -552,12 +556,10 @@ export class BoardScene extends Phaser.Scene {
       const rocket = lance && this.textures.exists(`rocket_${color}_3d`);
       const bomb3 = vortex && this.textures.exists(`bomb3_${color}_3d`);
       const bombArt = vortex && (bomb3 || this.textures.exists(`vortex_${color}_3d`));
-      const f3d = !lance && !vortex && this.textures.exists(`f3d_${color}_3d`);
-      const layered = !f3d && !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
-      const lit = !f3d && !lance && !vortex && this.textures.exists(`lit_${color}_3d`);
+      const layered = !lance && !vortex && this.textures.exists(`leaf_${color}_3d`) && this.textures.exists(`body_${color}_3d`);
+      const lit = !lance && !vortex && this.textures.exists(`lit_${color}_3d`);
       const [gk, gs] = this.fruitTex(rocket ? `rocket_${color}` : bomb3 ? `bomb3_${color}` : bombArt ? `vortex_${color}` : layered ? `body_${color}` : `gem_${color}`);
-      const body = (f3d ? this.add.image(0, 0, `f3d_${color}_3d`, 0) : this.add.image(0, 0, gk)).setScale(0.92 * gs * FRUIT_K);
-      v.spin3d = f3d;
+      const body = this.add.image(0, 0, gk).setScale(0.92 * gs * FRUIT_K);
       v.fruitImg = body;
       v.fi = color;
       if (rocket) {
@@ -577,6 +579,11 @@ export class BoardScene extends Phaser.Scene {
         v.oy = BODY_OY;
       }
       body.y = v.oy;
+      v.shadow = undefined;
+      if (v.kind === "fruit") {
+        v.shadow = this.add.image(0, CELL * 0.37, "selshadow").setAlpha(0.5).setScale(0.95);
+        v.add(v.shadow);
+      }
       v.add(body);
       v.leaf = undefined;
       v.lit = v.shd = undefined;
