@@ -3,6 +3,7 @@ import { api, type Me, type Progress } from "../api";
 import { haptic } from "../telegram";
 import { UiIcon } from "../icons";
 import { Ava8, PageTitle, PlayerBar, ui, type PanelId } from "./MenuChrome";
+import { Shop } from "./Shop";
 
 const STATS: [string, string, string][] = [
   ["matches_played", "Бої", "q_swords"],
@@ -68,6 +69,7 @@ export function Profile({ me, progress, onChanged, onPanel }: {
           ))}
         </div>
       </section>
+      <Shop onChanged={onChanged} />
       <div className="row8">
         <button className="btn8 blue" onClick={() => onPanel("duel")}><UiIcon name="duel" size={20} />Запросити друга</button>
         <button className="btn8 violet" onClick={() => onPanel("settings")}><UiIcon name="gear" size={20} />Налаштування</button>

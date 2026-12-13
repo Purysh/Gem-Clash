@@ -86,6 +86,15 @@ TITLES = {
     "road_master": "Майстер арени",
     "road_legend": "Легенда арени",
     "road_champion": "Чемпіон арени",
+    # title shop: coins
+    "shop_regular": "Завсідник ярмарку",
+    "shop_gourmet": "Фруктовий гурман",
+    "shop_blade": "Майстер ножа",
+    "shop_king": "Король ярмарку",
+    # title shop: Telegram Stars (supporters)
+    "star_founder": "Засновник",
+    "star_gold_founder": "Золотий засновник",
+    "star_legend": "Легенда ярмарку",
 }
 
 

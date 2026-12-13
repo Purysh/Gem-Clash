@@ -84,6 +84,19 @@ class UserItem(Base):
     acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class StarPayment(Base):
+    """One Telegram Stars payment. Kept forever: the charge id is what a refund needs."""
+
+    __tablename__ = "star_payments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    item_id: Mapped[str] = mapped_column(String(64))
+    stars: Mapped[int] = mapped_column(Integer)
+    charge_id: Mapped[str] = mapped_column(String(255), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="paid")  # paid | refunded
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class QuestProgress(Base):
     __tablename__ = "quest_progress"
     __table_args__ = (UniqueConstraint("user_id", "period", "quest_id"),)

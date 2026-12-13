@@ -23,12 +23,18 @@ class Settings(BaseSettings):
     ws_rate_per_second: float = 15.0
     ws_rate_burst: int = 30
     bot_think_ms: int = 900
+    # Telegram Stars shop. Off by default: real payments need the owner's separate decision.
+    stars_enabled: bool = False
+    # Shared secret for the bot process to report payments (/internal/stars/*). Empty disables those routes.
+    internal_secret: str = ""
 
     def check(self) -> None:
         if self.env == "production":
             assert not self.dev_auth, "DEV_AUTH must be off in production"
             assert self.session_secret != "change-me-in-env" and len(self.session_secret) >= 32
             assert self.bot_token, "BOT_TOKEN required"
+        if self.stars_enabled:
+            assert self.bot_token and len(self.internal_secret) >= 24, "Stars need BOT_TOKEN and INTERNAL_SECRET"
 
 
 @lru_cache

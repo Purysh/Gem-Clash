@@ -249,3 +249,54 @@ def test_first_boss_win_bonus_paid_once(client, monkeypatch):
     assert second["outcome"] == "win" and "coins" not in second["granted"]
     plain = beat_boss(None)
     assert "coins" not in plain["granted"]
+
+
+def test_shop_coin_title(client):
+    tok = login(client)
+    view = client.get("/api/shop", headers=H(tok)).json()
+    assert view["stars_enabled"] is False
+    assert [i["currency"] for i in view["items"]] == ["coins"] * 4  # Stars items are not listed when off
+    assert client.post("/api/shop/coins/shop_regular", headers=H(tok)).json()["detail"] == "insufficient_funds"
+    assert client.post("/api/shop/coins/star_founder", headers=H(tok)).json()["detail"] == "bad_item"
+    assert client.post("/api/shop/stars/star_founder/invoice", headers=H(tok)).status_code == 404
+    assert client.post("/internal/stars/paid", json={"telegram_id": 1001, "payload": "x", "currency": "XTR",
+                                                     "amount": 49, "charge_id": "c"}).status_code == 404
+
+    async def gift():
+        db = client.app.state.db
+        async with db.sessions() as s:
+            async with s.begin():
+                from sqlalchemy import select
+                from app.db import User
+                from app.ledger import apply_delta
+                u = await s.scalar(select(User).where(User.telegram_id == 1001))
+                await apply_delta(s, u, "coins", 1400, "test", "", "test:gift")
+    client.portal.call(gift)
+    r = client.post("/api/shop/coins/shop_regular", headers=H(tok)).json()
+    assert r["ok"] and r["coins"] == 100 and r["title"] == "Завсідник ярмарку"
+    assert client.post("/api/shop/coins/shop_regular", headers=H(tok)).json()["detail"] == "already_owned"
+    assert client.get("/api/me", headers=H(tok)).json()["coins"] == 100
+    assert client.post("/api/me/prefs", json={"selected_title": "shop_regular"}, headers=H(tok)).status_code == 200
+    assert client.get("/api/me", headers=H(tok)).json()["title_name"] == "Завсідник ярмарку"
+
+
+def test_stars_payment_flow(tmp_path):
+    secret = "s" * 32
+    s = Settings(env="test", bot_token=BOT, database_url=_db_url(tmp_path), session_secret="t" * 40, dev_auth=True,
+                 bot_think_ms=0, stars_enabled=True, internal_secret=secret)
+    with TestClient(create_app(s)) as c:
+        tok = login(c)
+        assert [i["id"] for i in c.get("/api/shop", headers=H(tok)).json()["items"]][-3:] == \
+            ["star_founder", "star_gold_founder", "star_legend"]
+        hs = {"X-Internal-Secret": secret}
+        ev = {"telegram_id": 1001, "payload": "shop:1001:star_founder:abcd1234", "currency": "XTR", "amount": 49}
+        assert c.post("/internal/stars/precheck", json=ev).status_code == 404  # no secret
+        assert c.post("/internal/stars/precheck", json=ev, headers=hs).json() == {"ok": True}
+        assert c.post("/internal/stars/precheck", json={**ev, "amount": 1}, headers=hs).json()["ok"] is False
+        assert c.post("/internal/stars/precheck", json={**ev, "telegram_id": 7}, headers=hs).json()["ok"] is False
+        paid = {**ev, "charge_id": "tg-charge-1"}
+        assert c.post("/internal/stars/paid", json=paid, headers=hs).json()["title"] == "Засновник"
+        assert c.post("/internal/stars/paid", json=paid, headers=hs).json().get("duplicate") is True
+        inv = c.get("/api/progress", headers=H(tok)).json()["inventory"]
+        assert sum(1 for i in inv if i["id"] == "star_founder") == 1
+        assert c.post("/internal/stars/precheck", json=ev, headers=hs).json() == {"ok": False, "error": "already_owned"}

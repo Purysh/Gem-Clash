@@ -23,6 +23,7 @@ type WebApp = {
   HapticFeedback?: Haptic;
   onEvent(name: string, cb: () => void): void;
   openTelegramLink?: (url: string) => void;
+  openInvoice?: (url: string, cb?: (status: "paid" | "cancelled" | "failed" | "pending") => void) => void;
   initDataUnsafe?: { start_param?: string };
 };
 

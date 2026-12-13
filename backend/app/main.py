@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -23,6 +24,7 @@ from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, ECONOMY_VE
                       STARTING_BALANCE, level_from_xp)
 from .ledger import LedgerError, apply_delta
 from . import progression as prog
+from . import shop
 from .kv import make_kv
 from .matches import MatchService
 from .rating import league_for, league_progress
@@ -57,6 +59,14 @@ class Prefs(BaseModel):
     selected_hero: str | None = None
     selected_title: str | None = Field(default=None, max_length=64)
     tutorial_done: bool | None = None
+
+
+class StarsEvent(BaseModel):
+    telegram_id: int
+    payload: str = Field(max_length=128)
+    currency: str = Field(max_length=8)
+    amount: int
+    charge_id: str = Field(default="", max_length=255)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -289,6 +299,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/trophy-road/{trophies}/claim")
     async def claim_road(trophies: int, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_road(s, u, trophies))
+
+    # ----------------------------------------------------------------- shop
+    @app.get("/api/shop")
+    async def get_shop(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            return await shop.shop_view(s, await s.get(User, user.id), settings.stars_enabled)
+
+    @app.post("/api/shop/coins/{item_id}")
+    async def shop_buy_coins(item_id: str, user: User = Depends(current_user)):
+        return await mutate(user.id, lambda s, u: shop.buy_with_coins(s, u, item_id))
+
+    @app.post("/api/shop/stars/{item_id}/invoice")
+    async def shop_invoice(item_id: str, user: User = Depends(current_user)):
+        if not settings.stars_enabled:
+            raise HTTPException(404, "stars_disabled")
+
+        async def fn(s, u):
+            item = shop.star_item(item_id)
+            if await s.scalar(select(UserItem).where(UserItem.user_id == u.id, UserItem.item_id == item.id)):
+                raise LedgerError("already_owned")
+            return {"link": await shop.create_invoice_link(settings.bot_token, u, item)}
+        return await mutate(user.id, fn)
+
+    def internal(secret: str | None) -> None:
+        if not settings.stars_enabled or not settings.internal_secret \
+                or not hmac.compare_digest(secret or "", settings.internal_secret):
+            raise HTTPException(404, "not_found")
+
+    @app.post("/internal/stars/precheck")
+    async def stars_precheck(body: StarsEvent, x_internal_secret: str | None = Header(default=None)):
+        internal(x_internal_secret)
+        async with db.sessions() as s:
+            try:
+                await shop.precheck(s, body.telegram_id, body.payload, body.currency, body.amount)
+            except LedgerError as e:
+                return {"ok": False, "error": str(e)}
+        return {"ok": True}
+
+    @app.post("/internal/stars/paid")
+    async def stars_paid(body: StarsEvent, x_internal_secret: str | None = Header(default=None)):
+        internal(x_internal_secret)
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    return await shop.record_paid(s, body.telegram_id, body.payload, body.currency, body.amount,
+                                                  body.charge_id)
+        except LedgerError as e:
+            raise HTTPException(400, str(e))
 
     @app.get("/api/config")
     async def public_config():

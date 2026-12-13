@@ -193,6 +193,9 @@ export class ApiError extends Error {
   }
 }
 
+export interface ShopItem { id: string; name: string; price: number; currency: "coins" | "stars"; owned: boolean }
+export interface Shop { stars_enabled: boolean; coins: number; items: ShopItem[] }
+
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -268,6 +271,9 @@ export const api = {
   reportAvatar: (userId: number) => req<{ ok: boolean; removed: boolean }>(`/api/avatars/${userId}/report`, { method: "POST" }),
   trophyRoad: () => req<TrophyRoad>("/api/trophy-road"),
   claimRoad: (n: number) => req<{ granted: RoadReward }>(`/api/trophy-road/${n}/claim`, { method: "POST" }),
+  shop: () => req<Shop>("/api/shop"),
+  shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
+  shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
 
