@@ -68,7 +68,6 @@ const LIGHT_FRAME = 15;
 const LEAF_PIVOT: Record<number, [number, number]> = { 0: [0.43, 0.25], 1: [0.5, 0.34], 4: [0.484, 0.152] };
 const FLESH = [0xfff0c4, 0xfff0a0, 0xfff3c8, 0xff3550, 0xffb048];
 const SEEDS = [0x4a2a12, -1, -1, 0x161010, -1];
-const HALF_FLY = [38, 30, 40, 54, 36];
 
 const isGilded = (p: PieceJ) => (p as unknown[])[2] === 1;
 const pieceKey = (p: PieceJ) => `${p[0]}:${p[1]}:${isGilded(p) ? 1 : 0}`;
@@ -90,6 +89,11 @@ export class BoardScene extends Phaser.Scene {
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private coins!: Phaser.GameObjects.Particles.ParticleEmitter;
   private embers!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private ice!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private cinders!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private ash!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** the skill whose blow is being shown: each one destroys fruit its own way */
+  private skillNow: string | null = null;
   private heatGlow!: Phaser.GameObjects.Graphics;
   private heat = 1;
   private lowFpsFrames = 0;
@@ -410,6 +414,12 @@ export class BoardScene extends Phaser.Scene {
     gen("select", CELL);
     for (let k = 8; k > 0; k--) g.fillStyle(0x000000, 0.07).fillEllipse(40, 12, k * 9, k * 2.6);
     gen("selshadow", 80, 24);
+    // an ice cube: pale block, bright top face, a glint
+    g.fillStyle(0x6fc9f0, 0.95).fillRoundedRect(1, 3, 18, 17, 4);
+    g.fillStyle(0xbfeeff, 1).fillRoundedRect(1, 1, 18, 9, 4);
+    g.fillStyle(0xffffff, 0.95).fillRect(4, 3, 6, 2);
+    g.lineStyle(1.5, 0xe8fbff, 0.9).strokeRoundedRect(1, 1, 18, 19, 4);
+    gen("cube", 20, 21);
     g.destroy();
   }
 
@@ -494,6 +504,42 @@ export class BoardScene extends Phaser.Scene {
       alpha: { start: 1, end: 0, ease: "Quad.easeIn" },
       maxAliveParticles: 80,
     }).setDepth(10);
+    // ice cubes scatter far across the board, bounce-less, tumbling
+    this.ice = this.add.particles(0, 0, "cube", {
+      emitting: false,
+      speed: { min: 220, max: 820 },
+      angle: { min: 0, max: 360 },
+      gravityY: 1500,
+      lifespan: { min: 700, max: 1200 },
+      scale: { min: 0.55, max: 1.25 },
+      rotate: { start: 0, end: 540 },
+      alpha: { start: 1, end: 0, ease: "Quad.easeIn" },
+      maxAliveParticles: 260,
+    }).setDepth(10);
+    // burning fruit crumbles into cinders that drift up and dark ash that falls
+    this.cinders = this.add.particles(0, 0, "dot", {
+      emitting: false,
+      speed: { min: 30, max: 140 },
+      angle: { min: 240, max: 300 },
+      gravityY: -260,
+      lifespan: { min: 600, max: 1200 },
+      scale: { start: 0.6, end: 0 },
+      tint: [0xffd36b, 0xff8a2a, 0xff4a1a],
+      blendMode: "ADD",
+      maxAliveParticles: 260,
+    }).setDepth(9);
+    this.ash = this.add.particles(0, 0, "chunk", {
+      emitting: false,
+      speed: { min: 40, max: 160 },
+      angle: { min: 0, max: 360 },
+      gravityY: 700,
+      lifespan: { min: 500, max: 900 },
+      scale: { min: 0.35, max: 0.8 },
+      rotate: { min: 0, max: 360 },
+      tint: 0x2a1a14,
+      alpha: { start: 0.9, end: 0 },
+      maxAliveParticles: 160,
+    }).setDepth(8);
     this.embers = this.add.particles(0, CELL * 7 + 10, "dot", {
       x: { min: 0, max: CELL * 7 },
       speedY: { min: -60, max: -140 },
@@ -602,6 +648,9 @@ export class BoardScene extends Phaser.Scene {
         const w = body.width, h = body.height;
         v.leaf = this.add.image(0, v.oy, lk).setOrigin(px, py);
         v.leafOff = [(px - 0.5) * w, (py - 0.82) * h];
+        // placed and sized like the body from the start: in eco mode the idle loop never moves it
+        const bs = body.scaleX;
+        v.leaf.setScale(bs).setPosition(v.leafOff[0] * bs, v.oy + v.leafOff[1] * bs);
         v.add(v.leaf);
       }
       if (rocket) {
@@ -891,6 +940,7 @@ export class BoardScene extends Phaser.Scene {
     }
     if (step.converted.length) await this.wait(step.kind === "convert" ? 300 : 180);
     if (step.kind === "convert") {
+      this.skillNow = null;
       this.reconcile(step.board);
       return;
     }
@@ -928,6 +978,23 @@ export class BoardScene extends Phaser.Scene {
       if (row && col) return "x";
       return row ? "h" : "v";
     };
+    // each blow destroys fruit its own way: skills first, then the specials that went off, else a plain cut
+    const trig = step.triggered.map((t) => String(t[2]));
+    const skill = step.kind === "ability" ? this.skillNow : null;
+    if (step.kind === "ability") this.skillNow = null;
+    const style = skill === "inferno" ? "burn" : skill === "frost" ? "ice"
+      : step.kind === "prism" || trig.some((k) => k.includes("prism")) ? "zap"
+      : trig.some((k) => k.includes("bomb")) ? "tear"
+      : skill === "volt" || trig.some((k) => k.includes("rh") || k.includes("rv")) ? "blade" : "cut";
+    const src0 = step.triggered[0] ? this.pos(step.triggered[0][0], step.triggered[0][1]) : null;
+    const bladeCut = (r: number, c: number): "v" | "h" | "x" => {
+      for (const [tr, tc, k] of step.triggered) {
+        const kk = String(k);
+        if (tr === r && (kk.includes("rh") || kk.includes("+"))) return "h";
+        if (tc === c && (kk.includes("rv") || kk.includes("+"))) return "v";
+      }
+      return "h";
+    };
     step.cleared.forEach(([r, c, p], k) => {
       const v = this.views[r][c];
       this.views[r][c] = null;
@@ -943,8 +1010,21 @@ export class BoardScene extends Phaser.Scene {
         this.shards[fruit]?.explode(3, x, y);
       } else if (v && fruit >= 0) {
         v.setVisible(false);
-        this.sliceFruit(fruit, x, y, k * 14, cutOf(r, c, p));
-        this.fruitBurst(fruit, x, y, k * 14, step.cleared.length);
+        const far = src0 ? Math.hypot(x - src0.x, y - src0.y) : 0;
+        if (style === "burn") this.burnFruit(fruit, x, y, k * 18);
+        else if (style === "ice") this.freezeFruit(fruit, x, y, k * 16);
+        else if (style === "zap") this.zapFruit(fruit, x, y, k * 22, src0 ?? { x, y: -40 });
+        else if (style === "tear") {
+          this.sliceFruit(fruit, x, y, far * 0.6, "x", src0 ?? undefined);
+          this.fruitBurst(fruit, x, y, far * 0.6, step.cleared.length);
+        } else if (style === "blade") {
+          // the blade sweeps outwards from the special, cutting along its line
+          this.sliceFruit(fruit, x, y, far * 0.45, bladeCut(r, c));
+          this.fruitBurst(fruit, x, y, far * 0.45, step.cleared.length);
+        } else {
+          this.sliceFruit(fruit, x, y, k * 14, cutOf(r, c, p));
+          this.fruitBurst(fruit, x, y, k * 14, step.cleared.length);
+        }
       } else if (v) {
         this.tweens.add({ targets: v, scale: 0, alpha: 0, duration: 200, ease: "Back.easeIn" });
       }
@@ -1090,50 +1170,46 @@ export class BoardScene extends Phaser.Scene {
    * a row match cuts it across (the top half pops up and spins, the bottom drops), sometimes a slanted cut,
    * and blasts from specials chop it into four quarters that scatter. Juice splats on the board.
    */
-  private sliceFruit(i: number, x: number, y: number, delay: number, mode: "v" | "h" | "x" = "v") {
+  private sliceFruit(i: number, x: number, y: number, delay: number, mode: "v" | "h" | "x" = "v", away?: { x: number; y: number }) {
+    // owner, 2026-12-13: pieces must not slide over the neighbours. They stay in their own cell, under the
+    // living fruit (depth 1.5 < 2): part along the cut, sag, shrink into the tile and melt into a juice splat.
     const sc = 0.92 * FRUIT_K;
     const img = (key: string) => {
       const [k, s] = this.fruitTex(this.textures.exists(key) || this.textures.exists(`${key}_3d`) ? key : `half_l_${i}`);
-      return this.add.image(x, y, k).setScale(sc * s).setDepth(6);
+      return this.add.image(x, y, k).setScale(sc * s).setDepth(1.5);
     };
-    const fly = this.full ? 1 : 0.55;
-    // the blade goes through first: the pieces hold together for a beat and slide a little along the cut
-    if (this.full && mode !== "x") delay += 70;
+    const T = this.full ? 1 : 0.6;
+    const melt = (o: Phaser.GameObjects.Image, dx: number, dy: number, rot: number, d0: number, dur = 380) => {
+      this.tweens.add({ targets: o, x: o.x + dx, y: o.y + dy, angle: o.angle + rot, scale: o.scale * 0.5, alpha: 0,
+        duration: dur * T, delay: d0, ease: "Quad.easeIn", onComplete: () => o.destroy() });
+    };
+    if (this.full && mode !== "x") delay += 60;
     if (mode === "x") {
+      // quarters: burst a little away from the blast centre (or outwards), never past the tile
+      const ax = away ? x - away.x : 0, ay = away ? y - away.y : 0, al = Math.hypot(ax, ay) || 1;
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy], k) => {
         const q = img(`q${k}_${i}`);
-        const sp = (30 + Math.random() * 22) * fly;
-        this.tweens.add({ targets: q, x: x + dx * sp, duration: 560, delay, ease: "Cubic.easeOut" });
-        this.tweens.add({ targets: q, y: y + dy * sp * 0.8 - 16, duration: 200, delay, ease: "Quad.easeOut",
-          onComplete: () => this.tweens.add({ targets: q, y: y + 80, duration: 360, ease: "Quad.easeIn" }) });
-        this.tweens.add({ targets: q, angle: dx * (120 + Math.random() * 160), alpha: { from: 1, to: 0 }, scale: q.scale * 0.8, duration: 560, delay, ease: "Sine.easeIn", onComplete: () => q.destroy() });
+        const px = dx * 8 + (away ? (ax / al) * 10 : 0), py = dy * 7 + (away ? (ay / al) * 10 : 0);
+        this.tweens.add({ targets: q, x: x + px, y: y + py, duration: 90, delay, ease: "Quad.easeOut" });
+        melt(q, px * 0.6, 16, dx * (20 + Math.random() * 30), delay + 90, 320);
       });
     } else if (mode === "h") {
       const top = img(`half_t_${i}`), bot = img(`half_b_${i}`);
       const side = Math.random() < 0.5 ? -1 : 1;
-      if (this.full) this.tweens.add({ targets: top, x: x + side * 5, duration: 70, delay: delay - 70, ease: "Quad.easeOut" });
-      // the top half pops up off the blade and tumbles away
-      this.tweens.add({ targets: top, x: x + side * 26 * fly, duration: 620, delay, ease: "Linear" });
-      this.tweens.add({ targets: top, y: y - 34 * fly, duration: 220, delay, ease: "Quad.easeOut",
-        onComplete: () => this.tweens.add({ targets: top, y: y + 70, duration: 400, ease: "Quad.easeIn" }) });
-      this.tweens.add({ targets: top, angle: side * (this.full ? 200 : 90), alpha: { from: 1, to: 0 }, duration: 620, delay, ease: "Sine.easeIn", onComplete: () => top.destroy() });
-      // the bottom half slumps, wobbles and drops
-      this.tweens.add({ targets: bot, scaleY: bot.scaleY * 0.8, scaleX: bot.scaleX * 1.1, duration: 110, delay, yoyo: true, ease: "Quad.easeOut" });
-      this.tweens.add({ targets: bot, y: y + 60, x: x - side * 8, angle: -side * 25, alpha: { from: 1, to: 0 }, duration: 480, delay: delay + 120, ease: "Back.easeIn", onComplete: () => bot.destroy() });
+      // the blade passes through: the top half lifts off it and slips sideways a touch
+      this.tweens.add({ targets: top, y: y - 7, x: x + side * 7, angle: side * 8, duration: 110, delay, ease: "Quad.easeOut" });
+      melt(top, side * 4, 24, side * 18, delay + 110);
+      this.tweens.add({ targets: bot, scaleY: bot.scaleY * 0.86, scaleX: bot.scaleX * 1.06, duration: 100, delay, yoyo: true });
+      melt(bot, -side * 3, 14, -side * 8, delay + 140, 340);
     } else {
-      // top-to-bottom, now and then a slanted cut
-      const ang = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.35) : (Math.random() - 0.5) * 0.3;
+      // top-to-bottom, now and then slanted: the halves fall open like a book
+      const ang = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.3) : (Math.random() - 0.5) * 0.2;
       [img(`half_l_${i}`), img(`half_r_${i}`)].forEach((hv, k) => {
         const dir = k ? 1 : -1;
         hv.setRotation(ang);
-        if (this.full) this.tweens.add({ targets: hv, y: y + (k ? 4 : -4), duration: 70, delay: delay - 70, ease: "Quad.easeOut" });
-        const dx = Math.cos(ang) * dir * (this.full ? HALF_FLY[i] : 24);
-        const dy = Math.sin(ang) * dir * 20;
-        this.tweens.add({ targets: hv, x: x + dx, duration: 520, delay, ease: "Cubic.easeOut" });
-        this.tweens.add({
-          targets: hv, y: y + dy + 70, angle: hv.angle + dir * (this.full ? 55 : 30), alpha: { from: 1, to: 0 },
-          duration: 520, delay, ease: "Back.easeIn", onComplete: () => hv.destroy(),
-        });
+        const ox = Math.cos(ang) * dir * 9, oy = Math.sin(ang) * dir * 9;
+        this.tweens.add({ targets: hv, x: x + ox, y: y + oy, angle: hv.angle + dir * 10, duration: 110, delay, ease: "Quad.easeOut" });
+        melt(hv, dir * 4, 22, dir * 22, delay + 110);
       });
     }
     if (this.full) {
@@ -1142,6 +1218,75 @@ export class BoardScene extends Phaser.Scene {
       this.tweens.add({ targets: sp, scale: 0.75 + Math.random() * 0.2, alpha: 0.55, duration: 120, delay: delay + 60, ease: "Quad.easeOut" });
       this.tweens.add({ targets: sp, alpha: 0, duration: 700, delay: delay + 650, onComplete: () => sp.destroy() });
     }
+  }
+
+  /** A stand-in for a dying fruit: the same art, free from the board's bookkeeping. */
+  private ghost(i: number, x: number, y: number) {
+    const [k, s] = this.fruitTex(`gem_${i}`);
+    return this.add.image(x, y, k).setScale(0.92 * FRUIT_K * s).setDepth(3);
+  }
+
+  /** Lightning: a jagged bolt from the source, the fruit flashes white and bursts into sparks. */
+  private zapFruit(i: number, x: number, y: number, delay: number, from: { x: number; y: number }) {
+    this.time.delayedCall(delay, () => {
+      const g = this.add.graphics().setDepth(9).setBlendMode("ADD");
+      for (const [w, col, a] of [[9, JUICE[i] ?? 0xfff27a, 0.5], [3, 0xffffff, 1]] as const) {
+        g.lineStyle(w, col, a).beginPath().moveTo(from.x, from.y);
+        const n = 5;
+        for (let k = 1; k < n; k++) {
+          const t = k / n;
+          g.lineTo(from.x + (x - from.x) * t + (Math.random() - 0.5) * 34, from.y + (y - from.y) * t + (Math.random() - 0.5) * 34);
+        }
+        g.lineTo(x, y).strokePath();
+      }
+      this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+      // the struck fruit glows from within and pops: a bright core over it, the fruit shrinking away
+      const o = this.ghost(i, x, y);
+      const core = this.add.image(x, y, "dot").setDepth(4).setBlendMode("ADD").setTint(0xfff6c0).setScale(1.2);
+      this.tweens.add({ targets: core, scale: 3.2, alpha: 0, duration: 260, ease: "Quad.easeOut", onComplete: () => core.destroy() });
+      this.tweens.add({ targets: o, scale: 0, alpha: 0, angle: (Math.random() - 0.5) * 90, duration: 220, delay: 40, ease: "Back.easeIn", onComplete: () => o.destroy() });
+      this.sparks.setParticleTint(JUICE[i] ?? 0xffffff);
+      this.sparks.explode(this.full ? 14 : 5, x, y);
+      this.sparks.setParticleTint(0xffffff);
+    });
+  }
+
+  /** Fire: the fruit chars and trembles, then crumbles into rising cinders and falling ash. */
+  private burnFruit(i: number, x: number, y: number, delay: number) {
+    const o = this.ghost(i, x, y).setVisible(false);
+    this.time.delayedCall(delay, () => {
+      o.setVisible(true).setTint(0xffa060);
+      const glow = this.add.image(x, y, "dot").setDepth(2.5).setBlendMode("ADD").setTint(0xff6a1a).setScale(2.6).setAlpha(0.8);
+      this.tweens.addCounter({ from: 0, to: 1, duration: 240, onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        o.setTint(Phaser.Display.Color.GetColor(255 - 200 * t, 160 - 125 * t, 96 - 70 * t));
+        o.x = x + (Math.random() - 0.5) * 4 * t;
+      }, onComplete: () => {
+        this.cinders.explode(this.full ? 16 : 6, x, y);
+        this.ash.explode(this.full ? 7 : 3, x, y + 8);
+        this.tweens.add({ targets: o, scaleY: 0, y: y + 30, alpha: 0, duration: 260, ease: "Quad.easeIn", onComplete: () => o.destroy() });
+        this.tweens.add({ targets: glow, alpha: 0, scale: 3.4, duration: 320, onComplete: () => glow.destroy() });
+      } });
+    });
+  }
+
+  /** Ice: the fruit freezes into a block, then shatters into cubes that scatter over the whole board. */
+  private freezeFruit(i: number, x: number, y: number, delay: number) {
+    const o = this.ghost(i, x, y).setVisible(false);
+    this.time.delayedCall(delay, () => {
+      o.setVisible(true).setTint(0x9fe6ff);
+      const frost = this.add.image(x, y, "cube").setDepth(3.5).setScale(CELL / 22).setAlpha(0).setBlendMode("ADD");
+      this.tweens.add({ targets: frost, alpha: 0.55, duration: 140 });
+      this.tweens.add({ targets: o, scale: o.scale * 1.06, duration: 140, yoyo: true });
+      this.time.delayedCall(230, () => {
+        o.destroy();
+        frost.destroy();
+        this.ice.explode(this.full ? 12 : 4, x, y);
+        this.sparks.setParticleTint(0xcff4ff);
+        this.sparks.explode(this.full ? 6 : 2, x, y);
+        this.sparks.setParticleTint(0xffffff);
+      });
+    });
   }
 
   /** What makes each fruit's destruction its own: pineapple crown leaves, banana peel, watermelon rind and seeds, the plum stone. */
@@ -1392,6 +1537,50 @@ export class BoardScene extends Phaser.Scene {
       this.heatGlow.setAlpha(0);
     }
     this.applyAmbient();
+  }
+
+  /** A skill fires: remember it (its blow destroys fruit its own way) and play its own opening. */
+  skillBlow(skill: string, color: number) {
+    this.skillNow = skill;
+    this.abilitySurge(color);
+    if (!this.full) return;
+    const W = CELL * this.n, mid = W / 2;
+    const cam = this.cameras.main;
+    if (skill === "frost") {
+      // a cold snap: the board flashes icy and frost crystals fall from the top
+      cam.flash(140, 120, 190, 255);
+      for (let k = 0; k < 14; k++) this.time.delayedCall(k * 25, () => this.ice.explode(2, Math.random() * W, -10));
+    } else if (skill === "inferno") {
+      cam.flash(140, 200, 90, 30);
+      for (let k = 0; k < 16; k++) this.time.delayedCall(k * 20, () => this.cinders.explode(4, Math.random() * W, W - Math.random() * 40));
+    } else if (skill === "cosmos") {
+      // a black hole opens in the middle: every fruit leans towards it, then springs back
+      const hole = this.add.image(mid, mid, "vortex").setDepth(9).setTint(0x3a1466).setScale(0.2);
+      const rim = this.add.image(mid, mid, "rays").setDepth(9).setBlendMode("ADD").setTint(0xb07aff).setScale(0.3);
+      this.tweens.add({ targets: [hole, rim], scale: 2.2, angle: 360, duration: 520, ease: "Cubic.easeOut", yoyo: true, hold: 120,
+        onComplete: () => { hole.destroy(); rim.destroy(); } });
+      (this.views.flat().filter(Boolean) as PieceView[]).forEach((v) => {
+        const dx = mid - v.x, dy = mid - v.y;
+        this.tweens.add({ targets: v, x: v.x + dx * 0.12, y: v.y + dy * 0.12, angle: 25, duration: 420, yoyo: true, ease: "Sine.easeInOut" });
+      });
+    } else if (skill === "forest") {
+      // leaves and petals swirl over the board
+      for (let k = 0; k < 12; k++) this.time.delayedCall(k * 30, () => {
+        this.chunks.setParticleTint(k % 3 ? 0x3fbf3f : 0xff8fc8);
+        this.chunks.explode(3, Math.random() * W, Math.random() * W);
+      });
+    } else if (skill === "king") {
+      // the royal decree: a shower of gold coins from the top
+      for (let k = 0; k < 10; k++) this.time.delayedCall(k * 35, () => this.coins.explode(3, Math.random() * W, 20));
+      cam.flash(120, 200, 160, 60);
+    } else if (skill === "volt") {
+      // crackling: sparks run across the board before the blades fly
+      for (let k = 0; k < 10; k++) this.time.delayedCall(k * 30, () => {
+        this.sparks.setParticleTint(0xfff27a);
+        this.sparks.explode(6, Math.random() * W, Math.random() * W);
+        this.sparks.setParticleTint(0xffffff);
+      });
+    }
   }
 
   /** Board-wide wave in the hero's colour when an ability fires. */

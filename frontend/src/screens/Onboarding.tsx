@@ -339,7 +339,7 @@ function LessonScreen({ lesson, hero, onWin, onRetry, onSkip }: { lesson: Lesson
     await new Promise((r) => window.setTimeout(r, 1300));
     setCast(false);
     const res = lb.applySkill(hero);
-    await sceneRef.current!.enqueue(async () => sceneRef.current!.abilitySurge(parseInt((HERO_THEME[hero]?.color ?? "#ffffff").slice(1), 16)));
+    await sceneRef.current!.enqueue(async () => sceneRef.current!.skillBlow(hero, parseInt((HERO_THEME[hero]?.color ?? "#ffffff").slice(1), 16)));
     await runEvent({ type: "ability", player: 0, steps: res.steps, points: res.points, ability: hero }, res);
   }
 

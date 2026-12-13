@@ -113,7 +113,7 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
             react(1 - ev.player, "hit", 900);
             const hero = msg.players[ev.player]?.hero;
             sfx.ability(hero);
-            scene.enqueue(async () => scene.abilitySurge(cssToInt(HERO_THEME[hero]?.color ?? "#ffffff")));
+            scene.enqueue(async () => scene.skillBlow(hero, cssToInt(HERO_THEME[hero]?.color ?? "#ffffff")));
           }
           void scene
             .playEvent(
@@ -376,16 +376,6 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
         <button className="quit3" aria-label="Здатися" onClick={() => setConfirmQuit(true)}><UiIcon name="flag" size={18} /></button>
       </div>
       <div className="cards3">
-        <HeroCard
-          p={meP}
-          cost={st.ability_cost}
-          ready={abilityReady && !sceneRef.current?.isBusy}
-          onUse={() => {
-            haptic("big");
-            sock.command({ t: "match.ability", match_id: view.match_id });
-          }}
-          title={heroInfo(meP.hero)?.ability_name ?? "Здібність"}
-        />
         <div className="mdots" aria-label="Ходи в черзі">
           <div className="me">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={myTurn && i < view.state.moves_left ? "on" : ""} />)}</div>
           <div className="op">{Array.from({ length: st.moves_per_turn }, (_, i) => <i key={i} className={!myTurn && !st.finished && i < view.state.moves_left ? "on" : ""} />)}</div>
@@ -417,6 +407,16 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           {toast && <div className="toast">{toast}</div>}
         </div>
       </div>
+      <SkillDock
+        p={meP}
+        cost={st.ability_cost}
+        ready={abilityReady && !sceneRef.current?.isBusy}
+        name={heroInfo(meP.hero)?.ability_name ?? "Суперудар"}
+        onUse={() => {
+          haptic("big");
+          sock.command({ t: "match.ability", match_id: view.match_id });
+        }}
+      />
       {help && <SpecialsHelp onClose={() => setHelp(false)} />}
       {confirmQuit && (
         <div className="modal-bg">
@@ -487,6 +487,35 @@ function HeroCard({ p, cost, ready, onUse, title, right }: { p: PlayerView; cost
       <SkillIcon skill={p.hero} size={46} className="face" />
       <div className="c-main"><b className="ol1">{p.energy}/{cost}</b><span className="c-bar"><i style={{ width: `${pct}%` }} /></span></div>
     </Tag>
+  );
+}
+
+// which fruit charges each skill (King charges from cascades and specials)
+const SKILL_FRUIT: Record<string, number> = { inferno: 0, frost: 1, volt: 2, forest: 3, cosmos: 4 };
+const SKILL_TINT: Record<string, string> = { inferno: "red", frost: "orange", volt: "yellow", forest: "green", cosmos: "purple", king: "gold" };
+
+/** The player's super-strike card under the board (owner's mockup, 2026-12-13): framed in its fruit colour, charge count, bar, and a big «Активувати». */
+function SkillDock({ p, cost, ready, name, onUse }: { p: PlayerView; cost: number; ready: boolean; name: string; onUse: () => void }) {
+  const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
+  const fi = SKILL_FRUIT[p.hero];
+  const base = import.meta.env.BASE_URL ?? "/";
+  return (
+    <div className="skill-dock">
+      <button className={`sk-card t-${SKILL_TINT[p.hero] ?? "gold"} ${ready ? "ready" : ""}`} onClick={() => ready && onUse()} disabled={!ready} aria-label={`${name}: ${p.energy}/${cost}`}>
+        <span className="sk-art"><SkillIcon skill={p.hero} size={54} /></span>
+        <span className="sk-info">
+          <b className="ol1">{name}</b>
+          <span className="sk-count">
+            {fi !== undefined ? <img src={`${base}fruits/gem_${fi}.png`} alt="" /> : <i className="sk-star">★</i>}
+            <em className="ol1">{Math.min(p.energy, cost)}/{cost}</em>
+          </span>
+          <span className="sk-bar"><i style={{ width: `${pct}%` }} /></span>
+        </span>
+      </button>
+      <button className={`btn-activate ${ready ? "ready" : ""}`} onClick={() => ready && onUse()} disabled={!ready}>
+        <span className="ol1">Активувати</span>
+      </button>
+    </div>
   );
 }
 

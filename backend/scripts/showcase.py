@@ -52,8 +52,20 @@ SCENES = [
     ("Блискавка + Блискавка", "Очищає все поле", lambda x: {(3, 2): (-1, PRISM), (3, 3): (-1, PRISM)}, (3, 2), (3, 3), 3),
 ]
 
+def skill_scene(hero_id, seed=5):
+    from engine.heroes import HEROES, apply_ability
+    h = HEROES[hero_id]
+    board = Board.generate(R, Rng(seed))
+    snap = board.snapshot()
+    res, _extra = apply_ability(h, board, Rng(seed * 3 + 1))
+    return {"title": h.ability_name, "sub": h.description, "board": snap, "skill": hero_id,
+            "steps": [st.to_json() for st in res.steps], "points": res.destroyed * 10}
+
+
+SKILLS = ["frost", "inferno", "volt", "cosmos", "forest", "king"]
+
 if __name__ == "__main__":
-    out = [scene(*sc) for sc in SCENES]
+    out = [scene(*sc) for sc in SCENES] + [skill_scene(h) for h in SKILLS]
     with open(sys.argv[1], "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False)
     for sc in out:
