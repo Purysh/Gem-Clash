@@ -11,6 +11,7 @@ import { Tutorial } from "./screens/Tutorial";
 import { Logo, Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
+import { MenuPanel, type PanelId } from "./screens/MenuChrome";
 import { startParam } from "./telegram";
 import { fruitUrl, warmBoardArt } from "./game/fruitSprites";
 import { warmCast } from "./screens/Puppet";
@@ -40,7 +41,7 @@ export const LOBBY_ERRORS: Record<string, string> = {
 };
 
 const BOOT_BASE = import.meta.env.BASE_URL ?? "/";
-const BOOT_PICS = [...[0, 1, 2, 3, 4].map((i) => fruitUrl(`gem_${i}`)), ...["cast2d/kesha/full.webp", "cast2d/zharko/full.webp"].map((f) => BOOT_BASE + f)];
+const BOOT_PICS = [...[0, 1, 2, 3, 4].map((i) => fruitUrl(`gem_${i}`)), ...["cast2d/kesha/full.webp", "cast2d/zharko/full.webp", "ui/fair.webp"].map((f) => BOOT_BASE + f)];
 /** Warm the browser cache with the first screens' pictures; never holds the game longer than 2.5 s. */
 function preload(urls: string[]) {
   const all = Promise.all(urls.map((u) => new Promise<void>((res) => {
@@ -63,6 +64,7 @@ export function App() {
   const sockRef = useRef<GameSocket | null>(null);
   const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
   const [tab, setTab] = useState<"arena" | "heroes" | "quests" | "profile">("arena");
+  const [panel, setPanel] = useState<PanelId | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [roadOpen, setRoadOpen] = useState(false);
 
@@ -108,6 +110,7 @@ export function App() {
             sock.syncSeq(msg.last_seq);
             setQueue(null);
             setInvite(null);
+            setPanel(null);
             setScreen((s) => (s.name === "match" && s.initial.match_id === msg.match_id ? s : { name: "match", initial: msg }));
           }
           if (msg.t === "queue.left") setQueue(null);
@@ -186,25 +189,26 @@ export function App() {
           }}
         />
       )}
+      {screen.name === "home" && <div className="menu-bg7" aria-hidden="true" />}
       {screen.name === "home" && tab === "heroes" && progress && (
         <Heroes me={me} heroes={heroes} progress={progress} onChanged={async () => void (await refreshMe())} />
       )}
       {screen.name === "home" && tab === "quests" && progress && (
-        <Quests progress={progress} onChanged={async () => void (await refreshMe())} />
+        <Quests me={me} progress={progress} onChanged={async () => void (await refreshMe())} />
       )}
       {screen.name === "home" && tab === "profile" && progress && (
-        <Profile me={me} progress={progress} onChanged={async () => void (await refreshMe())} />
+        <Profile me={me} progress={progress} onChanged={async () => void (await refreshMe())} onPanel={setPanel} />
       )}
       {screen.name === "home" && (
-        <nav className="tabbar">
+        <nav className="tabbar tab7">
           {([
-            ["heroes", "Скіли", "skills"],
-            ["arena", "Бій", "arena"],
+            ["arena", "Арена", "trophy"],
+            ["heroes", "Удари", "skills"],
             ["quests", "Завдання", "quests"],
             ["profile", "Профіль", "profile"],
           ] as const).map(([id, label, icon]) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} aria-label={label}>
-              <span className="ti"><UiIcon name={icon} size={30} /></span>
+              <span className="ti"><UiIcon name={icon} size={28} /></span>
               <span>{label}</span>
               {id === "quests" && claimableCount(progress) > 0 && <i className="dot">{claimableCount(progress)}</i>}
             </button>
@@ -214,30 +218,33 @@ export function App() {
       {screen.name === "home" && tab === "arena" && (
         <Home
           me={me}
-          heroes={heroes}
           online={net === "online"}
-          invite={invite}
           error={lobbyError}
           onClearError={() => setLobbyError(null)}
-          onSelectHero={async (h) => {
-            await api.prefs({ selected_hero: h });
-            await refreshMe();
-          }}
           onPlay={play}
+          onPanel={setPanel}
+          onTutorial={() => setScreen({ name: "tutorial" })}
+          onOpenRoad={() => setRoadOpen(true)}
+        />
+      )}
+      {screen.name === "home" && panel && (
+        <MenuPanel
+          panel={panel}
+          me={me}
+          invite={invite}
+          onClose={() => setPanel(null)}
+          onTraining={(d) => play("training", me.selected_hero, d)}
           onCreateInvite={() => sock.send({ t: "invite.create", hero: me.selected_hero })}
           onCancelInvite={() => setInvite(null)}
           onJoinInvite={(code) => {
             setLobbyError(null);
             sock.send({ t: "invite.accept", code, hero: me.selected_hero });
           }}
-          onTutorial={() => setScreen({ name: "tutorial" })}
-          onOpenHeroes={() => setTab("heroes")}
-          onOpenRoad={() => setRoadOpen(true)}
           onMeChanged={refreshMe}
         />
       )}
       {screen.name === "home" && roadOpen && (
-        <TrophyRoad heroes={heroes} onClose={() => setRoadOpen(false)} onChanged={refreshMe} />
+        <TrophyRoad me={me} heroes={heroes} onClose={() => setRoadOpen(false)} onChanged={refreshMe} />
       )}
       {screen.name === "home" && tab === "arena" && queue && (
         <Searching

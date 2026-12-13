@@ -5,6 +5,9 @@ import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
 import { SkillDemo } from "../game/SkillDemo";
 import { haptic } from "../telegram";
 import { ERR, RewardChips } from "./RewardChips";
+import { PageTitle, PlayerBar } from "./MenuChrome";
+import { UiIcon } from "../icons";
+import { fruitUrl } from "../game/fruitSprites";
 
 
 export function Heroes({ me, heroes, progress, onChanged }: {
@@ -17,6 +20,7 @@ export function Heroes({ me, heroes, progress, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [demo, setDemo] = useState(false);
   const info = heroes.find((h) => h.id === sel)!;
   const p = progress.heroes.find((h) => h.id === sel)!;
   const theme = HERO_THEME[sel];
@@ -39,74 +43,80 @@ export function Heroes({ me, heroes, progress, onChanged }: {
     }
   }
 
+  const fruit = (id: string) => heroes.find((x) => x.id === id)?.color ?? -1;
   return (
-    <div className="tab-page">
-      <h1 className="page-title">Скіли</h1>
-      <p className="hint skills-hint">Перед боєм ви берете один скіл. Нові скіли відкриваються з рівнем акаунта.</p>
-      <div className="hero-grid">
+    <div className="tab-page v7 sk7">
+      <PlayerBar me={me} />
+      <PageTitle>Суперудари</PageTitle>
+      <p className="sub7">Обери один удар на бій</p>
+      <div className="grid7">
         {progress.heroes.map((h) => (
-          <button key={h.id} className={`hero-tile ${h.id === sel ? "active" : ""} ${h.owned ? "" : "locked"}`}
+          <button key={h.id} className={`card7 t-${h.id} ${h.id === sel ? "active" : ""} ${h.owned ? "" : "locked"}`}
             onClick={() => { setSel(h.id); setMsg(null); setConfirm(false); }}>
-            <SkillIcon skill={h.id} size={52} locked={!h.owned} />
-            <span>{heroes.find((x) => x.id === h.id)?.ability_name}</span>
-            {h.owned ? <small>Майст. {h.mastery.level}</small> : <small>🔒 рів. {h.unlock?.level}</small>}
+            {me.selected_hero === h.id && <i className="chosen7">✓ Обрано</i>}
+            <span className="c7-art"><SkillIcon skill={h.id} size={58} locked={!h.owned} still={h.id !== sel} /></span>
+            {!h.owned && <span className="lock7"><UiIcon name="lock" size={16} />Рівень {h.unlock?.level}</span>}
+            <b>{heroes.find((x) => x.id === h.id)?.ability_name}</b>
+            <small>{fruit(h.id) >= 0 ? <>Заряджає <img src={fruitUrl(`gem_${fruit(h.id)}`)} alt={FRUIT_NAMES[fruit(h.id)]} draggable={false} /></> : "Каскади"}</small>
           </button>
         ))}
       </div>
 
-      <section className="hero-detail" style={{ ["--hero" as string]: theme.color }}>
-        <div className="hd-head">
-          <SkillIcon key={sel} skill={sel} size={110} locked={!p.owned} className="hd-skill" />
-          <div>
-            <h2 className="ol">{info.ability_name}</h2>
-            <div className="hd-animal">{SKILL_TAG[sel]}</div>
-            <div className="muted small">
-              {info.color >= 0 ? `Енергія: ${FRUIT_NAMES[info.color]}` : "Енергія: каскади і спецфрукти"}
+      <section className="desc7 gpan" style={{ ["--hero" as string]: theme.color }}>
+        <div className="d7-text">
+          <b>{info.ability_name}:</b> {info.description}
+          {p.owned && <small>Майстерність {p.mastery.level}/10{p.mastery.need ? ` · ${p.mastery.xp}/${p.mastery.need}` : ""}</small>}
+        </div>
+        <button className="btn7 blue" onClick={() => setDemo(true)}>▶ Дивитись</button>
+      </section>
+
+      {p.owned ? (
+        me.selected_hero !== sel && (
+          <button className="btn7 green wide" disabled={busy}
+            onClick={() => run(() => api.prefs({ selected_hero: sel }), "Удар обрано.")}>Взяти в бій</button>
+        )
+      ) : p.unlock ? (
+        <div className="unlock7 gpan">
+          <span>Відкриється на <b>{p.unlock.level} рівні</b> (зараз {progress.level}) або за кристали.</span>
+          {confirm ? (
+            <div className="row">
+              <button className="btn7" onClick={() => setConfirm(false)}>Скасувати</button>
+              <button className="btn7 green" disabled={busy}
+                onClick={() => run(() => api.unlockHero(sel), `«${info.ability_name}» тепер ваш назавжди!`)}>
+                Підтвердити: {p.unlock.crystals} 💎
+              </button>
             </div>
+          ) : (
+            <button className="btn7 green" disabled={busy || me.crystals < p.unlock.crystals} onClick={() => setConfirm(true)}>
+              Відкрити за {p.unlock.crystals} 💎
+            </button>
+          )}
+        </div>
+      ) : null}
+      {msg && <div className="note">{msg}</div>}
+
+      {demo && (
+        <div className="modal-bg" onClick={() => setDemo(false)}>
+          <div className="modal demo7" onClick={(e) => e.stopPropagation()}>
+            <h2>{info.ability_name}</h2>
+            <div className="muted small">{SKILL_TAG[sel]}</div>
+            <div className="hd-demo"><SkillDemo key={sel} skill={sel} size={200} /></div>
+            <p>{info.description}</p>
+            {p.owned && (
+              <div className="mastery">
+                <div className="row-between"><b>Майстерність {p.mastery.level}/10</b>
+                  <span className="muted small">{p.mastery.need ? `${p.mastery.xp}/${p.mastery.need}` : "максимум"}</span></div>
+                <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+                {p.next_mastery_reward && (
+                  <div className="muted small">Наступний рівень: <RewardChips r={p.next_mastery_reward} /></div>
+                )}
+                <p className="hint">Майстерність росте від матчів із цим ударом і дає нагороди та титули. Силу удару вона не змінює, тож бої чесні.</p>
+              </div>
+            )}
+            <button className="btn" onClick={() => setDemo(false)}>Закрити</button>
           </div>
         </div>
-        <div className="ability-card"><b>Що робить</b><span>{info.description}</span></div>
-        <div className="hd-demo"><SkillDemo key={sel} skill={sel} size={200} /></div>
-
-        {p.owned ? (
-          <>
-            <div className="mastery">
-              <div className="row-between"><b>Майстерність {p.mastery.level}/10</b>
-                <span className="muted small">{p.mastery.need ? `${p.mastery.xp}/${p.mastery.need}` : "максимум"}</span></div>
-              <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-              {p.next_mastery_reward && (
-                <div className="muted small">Наступний рівень: <RewardChips r={p.next_mastery_reward} /></div>
-              )}
-              <p className="hint">Майстерність росте від матчів із цим скілом і дає нагороди та титули. Силу скіла вона не змінює, тож бої чесні.</p>
-            </div>
-            {me.selected_hero === sel ? (
-              <button className="btn" disabled>Цей скіл у бою</button>
-            ) : (
-              <button className="btn primary" disabled={busy}
-                onClick={() => run(() => api.prefs({ selected_hero: sel }), "Скіл обрано.")}>Взяти в бій</button>
-            )}
-          </>
-        ) : p.unlock ? (
-          <div className="unlock">
-            <p>Відкривається безкоштовно на <b>{p.unlock.level} рівні</b> акаунта (зараз {progress.level}) або одразу за кристали.</p>
-            {confirm ? (
-              <div className="row">
-                <button className="btn" onClick={() => setConfirm(false)}>Скасувати</button>
-                <button className="btn primary" disabled={busy}
-                  onClick={() => run(() => api.unlockHero(sel), `«${info.ability_name}» тепер ваш назавжди!`)}>
-                  Підтвердити: {p.unlock.crystals} 💎
-                </button>
-              </div>
-            ) : (
-              <button className="btn primary" disabled={busy || me.crystals < p.unlock.crystals} onClick={() => setConfirm(true)}>
-                Відкрити за {p.unlock.crystals} кристалів
-              </button>
-            )}
-            {me.crystals < p.unlock.crystals && <p className="hint">У вас {me.crystals} кристалів. Кристали дають за рівні, завдання і досягнення.</p>}
-          </div>
-        ) : null}
-        {msg && <div className="note">{msg}</div>}
-      </section>
+      )}
     </div>
   );
 }

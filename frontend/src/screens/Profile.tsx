@@ -2,50 +2,59 @@ import { useState } from "react";
 import { api, type Me, type Progress } from "../api";
 import { Avatar } from "../heroes";
 import { haptic } from "../telegram";
+import { UiIcon } from "../icons";
+import { PageTitle, PlayerBar, type PanelId } from "./MenuChrome";
 
-const STAT_NAMES: [string, string][] = [
-  ["matches_played", "Матчів зіграно"],
-  ["pvp_wins", "Перемог у PvP"],
-  ["ranked_played", "Рейтингових боїв"],
-  ["ranked_won", "Рейтингових перемог"],
-  ["pieces_destroyed", "Знищено фігур"],
-  ["specials_made", "Створено спецфігур"],
-  ["abilities_used", "Використано здібностей"],
-  ["trophies", "Трофеї"],
+const STATS: [string, string, "duel" | "trophy" | "fire" | "medal" | "skills" | "target"][] = [
+  ["matches_played", "Бої", "duel"],
+  ["pvp_wins", "Перемоги", "trophy"],
+  ["pieces_destroyed", "Знищено фруктів", "target"],
+  ["specials_made", "Спецфрукти", "fire"],
+  ["abilities_used", "Суперудари", "skills"],
 ];
 
-export function Profile({ me, progress, onChanged }: { me: Me; progress: Progress; onChanged: () => Promise<void> }) {
+export function Profile({ me, progress, onChanged, onPanel }: {
+  me: Me; progress: Progress; onChanged: () => Promise<void>; onPanel: (p: PanelId) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const titles = progress.inventory.filter((i) => i.kind === "title");
   const pct = me.level_xp_needed ? Math.round((100 * me.level_xp) / me.level_xp_needed) : 100;
   return (
-    <div className="tab-page">
-      <h1 className="page-title">Профіль</h1>
-      <section className="profile-card">
-        <Avatar url={me.avatar} name={me.first_name} skill={me.selected_hero} size={76} />
-        <div className="pc-main">
+    <div className="tab-page v7">
+      <PlayerBar me={me} />
+      <PageTitle>Профіль</PageTitle>
+      <section className="pcard7 gpan">
+        <button className="me7" aria-label="Змінити аватарку" onClick={() => onPanel("avatar")}>
+          <Avatar url={me.avatar} name={me.first_name} size={92} ring="linear-gradient(180deg,#ffe98a,#ff9d00)" className="round" />
+          <span className="me-edit">✎</span>
+        </button>
+        <div className="pc7">
           <h2>{me.first_name || "Гравець"}</h2>
-          {me.title_name && <div className="title-badge">«{me.title_name}»</div>}
-          <div className="muted small">Рівень {me.level} · {me.league}</div>
-          <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-          <div className="muted small">{me.level_xp_needed ? `${me.level_xp}/${me.level_xp_needed} XP` : "Максимальний рівень"}</div>
+          {me.title_name && <div className="ttl7">«{me.title_name}»</div>}
+          <div className="lvl7"><b>Рівень {me.level}</b>
+            <span className="bar7"><i style={{ width: `${pct}%` }} /><em>{me.level_xp_needed ? `${me.level_xp}/${me.level_xp_needed}` : "макс."}</em></span></div>
+          <div className="chips7">
+            <span className="lg7"><UiIcon name="medal" size={18} />Ліга: {me.league}</span>
+            <span className="tr7"><UiIcon name="trophy" size={18} />{me.trophies}</span>
+          </div>
         </div>
       </section>
       {progress.next_level_reward && (
-        <p className="muted small">Нагорода за рівень {progress.level + 1}: {progress.next_level_reward.coins} монет
+        <p className="sub7">Нагорода за рівень {progress.level + 1}: {progress.next_level_reward.coins} монет
           {progress.next_level_reward.crystals ? ` і ${progress.next_level_reward.crystals} кристалів` : ""}</p>
       )}
-      <section>
-        <h3>Статистика</h3>
-        <div className="stats-grid">
-          {STAT_NAMES.map(([k, label]) => (
-            <div key={k} className="stat"><b>{String(progress.stats[k] ?? 0)}</b><span>{label}</span></div>
+      <section className="sec7 gpan">
+        <h3 className="cap7">Статистика</h3>
+        <div className="stats7">
+          {STATS.map(([k, label, icon]) => (
+            <div key={k} className="st7"><UiIcon name={icon} size={26} /><div><b>{String(progress.stats[k] ?? 0)}</b><span>{label}</span></div></div>
           ))}
+          <div className="st7"><UiIcon name="fire" size={26} /><div><b>{me.best_streak ?? 0}</b><span>Найкраща серія</span></div></div>
         </div>
       </section>
-      <section>
-        <h3>Титули</h3>
-        <p className="hint">Титул показується у вашому профілі. Отримані титули залишаються назавжди.</p>
+      <section className="sec7 gpan">
+        <h3 className="cap7">Титули</h3>
+        {titles.length === 0 && <p className="hint">Титули дають за досягнення і майстерність ударів. Отримані залишаються назавжди.</p>}
         <div className="title-list">
           {titles.map((t) => (
             <button key={t.id} disabled={busy} className={`title-item ${me.selected_title === t.id ? "on" : ""}`}
@@ -56,11 +65,15 @@ export function Profile({ me, progress, onChanged }: { me: Me; progress: Progres
                 await onChanged();
                 setBusy(false);
               }}>
-              {t.name}
+              {me.selected_title === t.id && "✓ "}{t.name}
             </button>
           ))}
         </div>
       </section>
+      <div className="row7">
+        <button className="btn7 blue" onClick={() => onPanel("duel")}><UiIcon name="duel" size={20} />Запросити друга</button>
+        <button className="btn7" onClick={() => onPanel("settings")}><UiIcon name="gear" size={20} />Налаштування</button>
+      </div>
     </div>
   );
 }

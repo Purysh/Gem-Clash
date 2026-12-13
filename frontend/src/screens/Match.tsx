@@ -245,15 +245,24 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
     const r = shown.rewards;
     const outcome = r?.outcome ?? (st.winner === null ? "draw" : st.winner === me ? "win" : "loss");
     result = (
-      <div className={`result-overlay ${outcome}`}>
-        <div className="result-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
-        <div className={`res-ava ${outcome}`}>
-          {outcome === "win" && <span className="crown">👑</span>}
-          <Avatar url={meP.avatar} name={meP.name} skill={meP.hero} size={150} ring={outcome === "loss" ? "#8a7fb0" : "linear-gradient(180deg,#ffe14d,#ff9d00)"} />
+      <div className={`result-overlay r7 ${outcome}`}>
+        <div className="r7-bg" aria-hidden="true" />
+        <div className="result-title r7-title">{outcome === "win" ? "Перемога!" : outcome === "loss" ? "Поразка" : "Нічия"}</div>
+        <div className="r7-duo">
+          <div className={`r7-me ${outcome}`}>
+            {outcome === "win" && <span className="crown">👑</span>}
+            <Avatar url={meP.avatar} name={meP.name} size={120} className="round" ring={outcome === "loss" ? "#8a7fb0" : "linear-gradient(180deg,#ffe98a,#ff9d00)"} />
+            <small className="pl me">{meP.name}</small>
+          </div>
+          <div className={`r7-op ${outcome}`}>
+            {boss ? <img className="r7-boss" src={boss.src} alt="" draggable={false} /> : <Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={84} className="round" ring="linear-gradient(180deg,#ff9ad0,#e02c8a)" />}
+            <small className="pl op">{opP.name}</small>
+          </div>
         </div>
-        <div className="result-caps ol1">
-          <div className="me"><Avatar url={meP.avatar} name={meP.name} size={34} ring="var(--me)" /><Counter value={meP.score} from={0} as="b" /><small>{meP.name}</small></div>
-          <div className="op"><Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={34} ring="var(--op)" /><Counter value={opP.score} from={0} as="b" /><small>{opP.name}</small></div>
+        <div className="result-caps r7-score">
+          <div className="me"><Counter value={meP.score} from={0} as="b" /></div>
+          <i className="vs">VS</i>
+          <div className="op"><Counter value={opP.score} from={0} as="b" /></div>
         </div>
         {st.end_reason === "forfeit" && <p className="muted">Матч завершено здачею.</p>}
         {r?.rating_delta != null && r.rating_delta !== 0 && (
@@ -267,7 +276,8 @@ export function MatchScreen({ initial, sock, heroes, onExit, onRematchTraining }
           </div>
         ) : null}
         {r?.progress && <ProgressSummary p={r.progress} heroes={heroes} />}
-        <div className="rewards">
+        {r && Object.keys(r.granted).length > 0 && <div className="cap7 r7-cap">Нагороди</div>}
+        <div className="rewards r7-rew">
           {r && Object.entries(r.granted).map(([k, v], i) => (
             <span key={k} style={{ animationDelay: `${0.5 + i * 0.15}s` }} className={`res ${k === "xp" ? "xp" : k === "coins" ? "coin" : k === "crystals" ? "gem" : "trophy"}`}>
               {v > 0 ? "+" : ""}{v} {k === "xp" ? "XP" : ""}
