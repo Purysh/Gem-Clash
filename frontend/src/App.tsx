@@ -248,6 +248,7 @@ export function App() {
             sock.send({ t: "invite.accept", code, hero: me.selected_hero });
           }}
           onMeChanged={refreshMe}
+          onOpenDuel={() => setPanel("duel")}
         />
       )}
       {screen.name === "home" && roadOpen && (

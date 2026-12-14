@@ -1,6 +1,6 @@
 // REST + WebSocket client. The server is the source of truth: the client only
 // sends intents and renders what the server returns.
-import { inTelegram, tg } from "./telegram";
+import { inTelegram, startParam, tg } from "./telegram";
 
 export type PieceJ = [number, string] | [number, string, number]; // [color, special, gilded?]
 export type BoardJ = (PieceJ | null)[][];
@@ -234,7 +234,7 @@ export async function login(): Promise<void> {
   } else if (DEV_AUTH) {
     res = await req("/api/auth/dev", {
       method: "POST",
-      body: JSON.stringify({ telegram_id: devId(), first_name: "Гравець" }),
+      body: JSON.stringify({ telegram_id: devId(), first_name: "Гравець", start_param: startParam() }),
     });
   } else {
     throw new ApiError(401, "open_in_telegram");
@@ -260,6 +260,15 @@ function scheduleRefresh() {
   }, ms);
 }
 
+export interface Invites {
+  code: string;
+  joined: number;
+  rewarded: number;
+  limit: number;
+  reward_inviter: Record<string, number>;
+  reward_friend: Record<string, number>;
+}
+
 export const api = {
   me: () => req<Me>("/api/me"),
   config: () => req<PublicConfig>("/api/config"),
@@ -278,6 +287,7 @@ export const api = {
   shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
   shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
   journey: () => req<Journey>("/api/journey"),
+  invites: () => req<Invites>("/api/invites"),
   claimChest: () => req<{ granted: Reward }>("/api/chest/claim", { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };

@@ -26,6 +26,7 @@ from .journey import journey_view
 from .ledger import LedgerError, apply_delta
 from . import progression as prog
 from . import shop
+from . import invites
 from .kv import make_kv
 from .matches import MatchService
 from .rating import league_for, league_progress
@@ -41,6 +42,7 @@ class TelegramAuth(BaseModel):
 class DevAuth(BaseModel):
     telegram_id: int = Field(ge=1, le=10**12)
     first_name: str = Field(default="Dev", max_length=64)
+    start_param: str | None = Field(default=None, max_length=64)
 
 
 class QuestClaim(BaseModel):
@@ -97,7 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     # ----------------------------------------------------------------- helpers
-    async def upsert_user(tg: dict, from_telegram: bool = False) -> User:
+    async def upsert_user(tg: dict, from_telegram: bool = False, start_param: str | None = None) -> User:
         async with db.sessions() as s:
             async with s.begin():
                 user = await s.scalar(select(User).where(User.telegram_id == int(tg["id"])))
@@ -110,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     for h in STARTER_HEROES:
                         s.add(HeroOwnership(user_id=user.id, hero_id=h, source="starter"))
                     s.add(UserItem(user_id=user.id, item_id="newcomer", kind="title", source="starter"))
+                    await invites.attach(s, user, start_param)
                 user.username = (tg.get("username") or None)
                 user.first_name = str(tg.get("first_name") or "")[:128]
                 if from_telegram:  # initData carries photo_url only if the user allows it
@@ -149,7 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await guard.check(data["hash"])
         except AuthError as e:
             raise HTTPException(401, e.code)
-        user = await upsert_user(data["user"], from_telegram=True)
+        user = await upsert_user(data["user"], from_telegram=True, start_param=data.get("start_param"))
         if user.banned:
             raise HTTPException(403, "banned")
         return session_response(user)
@@ -158,7 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def auth_dev(body: DevAuth):
         if not settings.dev_auth or settings.env == "production":
             raise HTTPException(404, "not_found")
-        user = await upsert_user({"id": body.telegram_id, "first_name": body.first_name})
+        user = await upsert_user({"id": body.telegram_id, "first_name": body.first_name}, start_param=body.start_param)
         return session_response(user)
 
     @app.post("/api/auth/refresh")
@@ -192,6 +195,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "active_match_id": active.id if active else None,
         }
 
+
+    @app.get("/api/invites")
+    async def invites_view(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            return await invites.summary(s, user)
 
     @app.post("/api/me/prefs")
     async def set_prefs(body: Prefs, user: User = Depends(current_user)):

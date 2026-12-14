@@ -1,11 +1,11 @@
 // Shared menu furniture (menu v7, the owner's GPT screens): the player bar, gold page titles,
 // and the modal panels that more than one tab opens.
-import { useState, type ReactNode } from "react";
-import type { Me } from "../api";
+import { useEffect, useState, type ReactNode } from "react";
+import { api, type Invites, type Me } from "../api";
 import { AvatarPicker } from "./AvatarPicker";
-import { duelLink, getPrefs, setPref, shareLink } from "../telegram";
+import { appLink, duelLink, getPrefs, haptic, openOutside, setPref, shareLink, systemShare } from "../telegram";
 
-export type PanelId = "settings" | "training" | "duel" | "avatar";
+export type PanelId = "settings" | "training" | "duel" | "avatar" | "invite";
 
 
 const BASE = import.meta.env.BASE_URL ?? "/";
@@ -59,6 +59,7 @@ export function MenuPanel(props: {
   onCancelInvite: () => void;
   onJoinInvite: (code: string) => void;
   onMeChanged: () => Promise<unknown>;
+  onOpenDuel: () => void;
 }) {
   const { panel, me, invite, onClose } = props;
   const [diff, setDiff] = useState(localStorage.getItem("ma.diff") ?? "normal");
@@ -118,6 +119,8 @@ export function MenuPanel(props: {
             </div>
             <p className="hint">Дружні матчі не впливають на рейтинг і дають лише досвід.</p>
           </>
+        ) : panel === "invite" ? (
+          <InvitePanel onDuel={props.onOpenDuel} />
         ) : panel === "avatar" ? (
           <AvatarPicker me={me} onChanged={props.onMeChanged} />
         ) : (
@@ -137,6 +140,62 @@ export function MenuPanel(props: {
         )}
         <button className="btn" onClick={onClose}>Закрити</button>
       </div>
+    </div>
+  );
+}
+
+const INVITE_TEXT = "Го зі мною в GEM CLASH! Фруктові дуелі 1 на 1. За моїм посиланням отримаєш подарунок:";
+
+function Gift({ r }: { r: Record<string, number> }) {
+  return (
+    <span className="inv9-gift">
+      {r.coins ? <span><img src={ui("coin2")} alt="монети" />{r.coins}</span> : null}
+      {r.crystals ? <span><img src={ui("gem2")} alt="кристали" />{r.crystals}</span> : null}
+    </span>
+  );
+}
+
+/** Invite friends: one personal link, Telegram first, then any messenger the phone has. */
+function InvitePanel({ onDuel }: { onDuel: () => void }) {
+  const [inv, setInv] = useState<Invites | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [more, setMore] = useState(false);
+  useEffect(() => { api.invites().then(setInv, () => setFailed(true)); }, []);
+  if (!inv) return <><h2>Запросити друзів</h2><p className="hint">{failed ? "Не вдалося завантажити. Спробуйте ще раз." : "Завантаження…"}</p></>;
+  const link = appLink(inv.code);
+  const full = `${INVITE_TEXT} ${link}`;
+  const left = Math.max(0, inv.limit - inv.rewarded);
+  return (
+    <div className="inv9">
+      <h2>Запросити друзів</h2>
+      <div className="inv9-row">
+        <div className="inv9-card"><b>Тобі</b><Gift r={inv.reward_inviter} /><small>за кожного друга</small></div>
+        <div className="inv9-card"><b>Другу</b><Gift r={inv.reward_friend} /><small>подарунок на старт</small></div>
+      </div>
+      <p className="hint">Подарунки приходять, коли друг зіграє свій перший бій.</p>
+      <button className="btn primary inv9-tg" onClick={() => { haptic("tap"); shareLink(link, INVITE_TEXT); }}>Надіслати в Telegram</button>
+      <div className="row">
+        <button className="btn" onClick={async () => {
+          haptic("tap");
+          if (!(await systemShare(link, INVITE_TEXT))) setMore((m) => !m);
+        }}>Інші месенджери</button>
+        <button className="btn" onClick={async () => {
+          haptic("tap");
+          await navigator.clipboard?.writeText(full).catch(() => undefined);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        }}>{copied ? "Скопійовано" : "Копіювати"}</button>
+      </div>
+      {more && (
+        <div className="row inv9-more">
+          <button className="btn" onClick={() => openOutside(`https://wa.me/?text=${encodeURIComponent(full)}`)}>WhatsApp</button>
+          <button className="btn" onClick={() => openOutside(`viber://forward?text=${encodeURIComponent(full)}`)}>Viber</button>
+        </div>
+      )}
+      <div className="inv9-link" onClick={(e) => { const r = document.createRange(); r.selectNodeContents(e.currentTarget); getSelection()?.removeAllRanges(); getSelection()?.addRange(r); }}>{link}</div>
+      <p className="inv9-stat">Прийшли за посиланням: <b>{inv.joined}</b> · отримано подарунків: <b>{inv.rewarded}</b>{left === 0 ? " (ліміт)" : ""}</p>
+      <button className="link" onClick={onDuel}>Зіграти дуель з другом зараз</button>
     </div>
   );
 }

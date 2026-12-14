@@ -57,6 +57,8 @@ class User(Base):
     avatar_ver: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # set when reports removed an upload: no new uploads before this time
     avatar_blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # who invited this player (set once, on the first sign-in through a friend's link)
+    referrer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
 
 
 class HeroOwnership(Base):

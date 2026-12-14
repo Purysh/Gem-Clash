@@ -71,7 +71,7 @@ export function Profile({ me, progress, onChanged, onPanel }: {
       </section>
       <Shop onChanged={onChanged} />
       <div className="row8">
-        <button className="btn8 blue" onClick={() => onPanel("duel")}><UiIcon name="duel" size={20} />Запросити друга</button>
+        <button className="btn8 blue" onClick={() => onPanel("invite")}><UiIcon name="duel" size={20} />Запросити друга</button>
         <button className="btn8 violet" onClick={() => onPanel("settings")}><UiIcon name="gear" size={20} />Налаштування</button>
       </div>
     </div>

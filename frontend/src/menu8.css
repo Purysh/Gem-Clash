@@ -625,3 +625,26 @@ button.pk8:disabled:not(.used) { opacity: 1; filter: saturate(.7) brightness(.8)
 .fly-orb { position: fixed; z-index: 56; pointer-events: none; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff 0 22%, var(--c, #7ff0ff) 45%, #0000 72%); filter: drop-shadow(0 0 6px var(--c, #7ff0ff)); will-change: transform; }
 .fly-spark { position: fixed; z-index: 56; pointer-events: none; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px var(--c, #ffd83a); will-change: transform; }
 .fly-trail { position: fixed; z-index: 54; pointer-events: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #fff); opacity: .7; }
+
+/* invite friends v9 */
+.inv9 { display: flex; flex-direction: column; gap: 10px; }
+.inv9 h2 { margin: 0; }
+.inv9-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inv9-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; background: #ffffff14; border: 2px solid #ffffff30; box-shadow: inset 0 2px 0 #ffffff25; animation: inv9pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+.inv9-card + .inv9-card { animation-delay: .08s; }
+.inv9-card b { font-weight: 900; font-size: 15px; }
+.inv9-card small { opacity: .8; font-size: 11px; text-align: center; }
+.inv9-gift { display: flex; gap: 8px; font-weight: 900; font-size: 18px; }
+.inv9-gift span { display: inline-flex; align-items: center; gap: 3px; }
+.inv9-gift img { width: 22px; height: 22px; object-fit: contain; }
+.inv9 .hint { margin: 0; }
+.inv9-tg { background: linear-gradient(180deg, #3fc0ff, #1f86f6 50%, #1557d6) !important; }
+.inv9 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inv9 .row .btn { width: 100%; min-width: 0; }
+.inv9-link { font-size: 12px; padding: 8px; border-radius: 10px; background: #0d042866; word-break: break-all; user-select: all; -webkit-user-select: all; text-align: center; }
+.inv9-stat { margin: 0; font-size: 13px; text-align: center; opacity: .9; }
+@keyframes inv9pop { from { transform: scale(.6); opacity: 0; } }
+.inv9 .row .btn { font-size: 15px; padding-left: 6px; padding-right: 6px; }
+.inv9-row, .inv9 .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.inv9-card { min-width: 0; }
+@media (max-width: 340px) { .inv9-gift { font-size: 15px; gap: 5px; } .inv9-gift img { width: 18px; height: 18px; } .inv9-card small { font-size: 10px; } }

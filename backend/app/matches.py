@@ -28,6 +28,7 @@ from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORF
 from .kv import KV, MemoryKV
 from .avatars import avatar_url
 from .journey import BOSS_BY_ID, BOSS_BY_NAME, beaten, is_open
+from . import invites
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
 from .progression import on_match_finished
@@ -607,6 +608,11 @@ class MatchService:
                                     granted[cur] = granted.get(cur, 0) + e.delta
                     p = m.players[seat]
                     counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
+                    # a friend who came through an invite link: both get their gift after the friend's first real match
+                    if counts and user.referrer_id is not None and any(
+                            c.type in ("swap", "tap", "ability") and c.player == seat for c in m.commands):
+                        for cur, amount in (await invites.reward_after_match(s, user, lm.id)).items():
+                            granted[cur] = granted.get(cur, 0) + amount
                     user.best_trophies = max(user.best_trophies, user.trophies)
                     bonus = await self._win_bonuses(s, user, lm, seat, outcome, table, counts, granted)
                     progress = await on_match_finished(

@@ -340,3 +340,55 @@ def test_journey_opens_bosses_in_order(client, monkeypatch):
     assert won["bot"]["name"] == "Єнот Хапко" and won["bot"]["hero"] == "volt"
     assert won["rewards"]["granted"]["coins"] == 400 and won["rewards"]["granted"]["crystals"] == 15
     assert client.get("/api/journey", headers=H(tok)).json()["done"] == 2
+
+
+def test_invite_link_rewards_both_once(client, monkeypatch):
+    from app import matches as mm
+    from app.invites import code_for, parse
+    from engine.match import Command
+
+    real = mm.choose_command
+
+    def bot(match, player, diff, rng):  # the bot gives up only after the friend has really moved
+        if any(c.player != player and c.type == "swap" for c in match.commands):
+            return Command("forfeit", player)
+        return real(match, player, diff, rng)
+
+    monkeypatch.setattr(mm, "choose_command", bot)
+    inviter = login(client, 2001)
+    info = client.get("/api/invites", headers=H(inviter)).json()
+    assert parse(info["code"]) is not None and info["joined"] == 0 and parse(code_for(12345)) == 12345
+    coins0 = client.get("/api/me", headers=H(inviter)).json()["coins"]
+
+    def join(tg_id, param):
+        r = client.post("/api/auth/dev", json={"telegram_id": tg_id, "start_param": param})
+        return r.json()["token"]
+
+    friend = join(2002, info["code"])
+    stranger = join(2003, "ref_zzzzzzzz")  # unknown inviter: ignored
+    assert client.get("/api/invites", headers=H(inviter)).json()["joined"] == 1
+
+    def play(tok):
+        with client.websocket_connect("/ws") as ws:
+            auth(ws, tok)
+            ws.send_json({"t": "training.start", "hero": "volt", "difficulty": "easy", "req": 1})
+            last = recv_until(ws, lambda m: m["t"] == "match.state")
+            mid, me, seq = last["match_id"], last["you"], 0
+            while not last["state"]["finished"]:
+                if last["state"]["turn_player"] == me:
+                    from engine.board import Board
+                    a, c = Board.from_snapshot(DEFAULT_RULES, last["state"]["board"]).valid_moves()[0]
+                    seq += 1
+                    ws.send_json({"t": "match.swap", "match_id": mid, "a": list(a), "b": list(c), "seq": seq})
+                last = recv_until(ws, lambda m: m["t"] == "match.event")
+            return last["rewards"]
+
+    first = play(friend)
+    assert first["granted"]["crystals"] >= 10
+    me = client.get("/api/me", headers=H(inviter)).json()
+    assert me["coins"] == coins0 + 300
+    play(friend)  # a second match pays nobody again
+    assert client.get("/api/me", headers=H(inviter)).json()["coins"] == coins0 + 300
+    assert client.get("/api/invites", headers=H(inviter)).json()["rewarded"] == 1
+    play(stranger)
+    assert client.get("/api/me", headers=H(inviter)).json()["coins"] == coins0 + 300

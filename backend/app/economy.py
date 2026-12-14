@@ -67,3 +67,8 @@ EARLY_FORFEIT_TURNS = 2  # a forfeit before this turn gives the winner XP only
 # One-time gift for beating a journey boss for the first time (the first-launch fight). Keyed per user and boss,
 # so replaying the boss never pays again and bots cannot be farmed.
 FIRST_BOSS_WIN = {"coins": 300, "crystals": 10, "xp": 100}
+
+# Inviting friends (2026-12-14): both get a gift once the friend has played a whole match of their own.
+INVITE_REWARD_FRIEND = {"coins": 200, "crystals": 10}
+INVITE_REWARD_INVITER = {"coins": 300, "crystals": 20}
+INVITE_REWARD_LIMIT = 30  # friends that pay the inviter; more can still join and get their own gift
