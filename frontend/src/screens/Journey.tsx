@@ -5,8 +5,13 @@ import { Ava8, PlayerBar, ui } from "./MenuChrome";
 import { BOSSES } from "./bosses";
 import { Puppet } from "./Puppet";
 
-/** Row height and stop centres on the 1024 px picture (the owner's GPT picture polish/gpt-menu/orig/journey.png). */
-const ROW = 250, CX = { r: 690, l: 334 };
+/** The painted map (the owner's GPT pictures polish/gpt-menu/orig/journey-map-1/2.png, joined by
+ *  scripts/ui/journey-map.py into ui/jmap2 + ui/jmap1). The ten stops (the turns of the path) on the 1024 x 3012 picture, boss 1 first. */
+const MAP_H = 3012;
+const PADS: [number, number][] = [
+  [330, 2876], [780, 2596], [240, 2306], [780, 1996], [300, 1766],
+  [500, 1290], [180, 1049], [610, 836], [215, 531], [421, 276],
+];
 
 /** «Мандрівка»: the player's way through the fair, ten bosses one after another. The server decides which boss
  *  is open (/api/journey); the fight is a training match against the boss's strike. */
@@ -29,14 +34,6 @@ export function Journey({ me, heroes, online, onClose, onFight }: {
   }, [j === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const n = j?.bosses.length ?? 0;
-  const side = (i: number) => (i % 2 ? "r" : "l");
-  const cy = (i: number) => (n - 1 - i) * ROW + ROW / 2 + 70;
-  const H = n * ROW + 110;
-  let d = "";
-  for (let i = 0; i < n; i++) {
-    const x = CX[side(i)], y = cy(i);
-    d += i === 0 ? `M ${x} ${y + ROW * 0.5} L ${x} ${y}` : ` C ${CX[side(i - 1)]} ${cy(i - 1) - ROW * 0.55}, ${x} ${y + ROW * 0.55}, ${x} ${y}`;
-  }
   const curI = j ? j.bosses.findIndex((b) => b.state === "open") : -1;
   const selI = j ? j.bosses.findIndex((b) => b.id === sel) : -1;
   const cur = j && selI >= 0 ? j.bosses[selI] : null;
@@ -55,18 +52,14 @@ export function Journey({ me, heroes, online, onClose, onFight }: {
       <div className="rd8-list" ref={listRef}>
         {failed && <p className="jr8-fail ts">Не вдалося завантажити мандрівку.</p>}
         {j && (
-          <div className="rd8-in" style={{ height: `calc(${H} * var(--u))` }}>
-            <svg viewBox={`0 0 1024 ${H}`} preserveAspectRatio="none" aria-hidden="true">
-              <path d={d} fill="none" stroke="#1d0a55" strokeWidth="112" strokeLinecap="round" opacity=".5" transform="translate(0 12)" />
-              <path d={d} fill="none" stroke="#b98a6a" strokeWidth="100" strokeLinecap="round" />
-              <path d={d} fill="none" stroke="#e8c9a2" strokeWidth="80" strokeLinecap="round" />
-              <path d={d} fill="none" stroke="#c9a27c" strokeWidth="80" strokeLinecap="butt" strokeDasharray="4 52" opacity=".7" />
-            </svg>
+          <div className="rd8-in jmap8" style={{ height: `calc(${MAP_H} * var(--u))` }}>
+            <img className="bg" src={ui("jmap2")} alt="" draggable={false} />
+            <img className="bg" src={ui("jmap1")} alt="" draggable={false} />
             {j.bosses.map((b, i) => {
               const a = art(b.id);
               return (
-                <button key={b.id} aria-label={b.name} className={`jn8 ${b.state} ${side(i)} ${b.id === sel ? "sel" : ""} ${curI < 0 && i === n - 1 ? "last" : ""}`}
-                  style={{ top: `calc(${cy(i)} * var(--u))` }} onClick={() => { haptic("tap"); setSel(b.id); }}>
+                <button key={b.id} aria-label={b.name} className={`jn8 ${b.state} ${b.id === sel ? "sel" : ""} ${curI < 0 && i === n - 1 ? "last" : ""}`}
+                  style={{ left: `calc(${PADS[i][0]} * var(--u))`, top: `calc(${PADS[i][1]} * var(--u))` }} onClick={() => { haptic("tap"); setSel(b.id); }}>
                   <span className="medal">{a && <img className="face" src={a.face} alt="" draggable={false} />}</span>
                   <b className="no ts">{i + 1}</b>
                   {b.state === "done" && <span className="stars"><img src={ui("s_star")} alt="" /><img src={ui("s_star")} alt="" /><img src={ui("s_star")} alt="" /></span>}
