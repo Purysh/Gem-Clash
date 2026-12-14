@@ -467,13 +467,13 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
             : spHint && myTurn && SP_HINT[spHint] && <div className="sp-hint8" role="status">{SP_HINT[spHint]}</div>}
           {roundBanner && (
             <div key={roundBanner.id} className={`round-banner ${roundBanner.final ? "final" : ""}`}>
-              <b>{roundBanner.text}</b>
+              <b><Letters text={roundBanner.text} /></b>
               {roundBanner.final && (st.multiplier ?? 1) > 1 && <em>×{st.multiplier}</em>}
             </div>
           )}
           {turnBanner && (
             <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
-              {turnBanner.mine ? "Твій хід" : "Хід суперника"}
+              <Letters text={turnBanner.mine ? "Твій хід" : "Хід суперника"} />
             </div>
           )}
           {toast && <div className="toast">{toast}</div>}
@@ -583,6 +583,11 @@ const SKILL_TINT: Record<string, string> = { inferno: "red", frost: "orange", vo
  * A super-strike charge card. Yours is the trigger: when it is full it lights up and a tap fires the strike
  * (no separate button, so the board keeps the room). The opponent's is the same card, read-only.
  */
+/** A caption whose letters pop in one after another. */
+function Letters({ text }: { text: string }) {
+  return <>{[...text].map((ch, i) => <span key={i} className="wl9" style={{ ["--i" as string]: i }}>{ch}</span>)}</>;
+}
+
 export function SkillCard({ p, cost, ready, name, onUse, mine, wide }: {
   p: PlayerView; cost: number; ready: boolean; name: string; onUse?: () => void; mine?: boolean; wide?: boolean;
 }) {

@@ -137,7 +137,7 @@ export class BoardScene extends Phaser.Scene {
       else this.load.image(`${key}_3d`, fruitUrl(key));
     }
     // painted plates (GPT sheet, scripts/ui/banners.py): the cascade burst, the golden tile and medal of a x3 fruit
-    for (const k of ["bn_burst", "gold_tile", "medal"])
+    for (const k of ["gold_tile", "medal"])
       if (!this.textures.exists(k)) this.load.image(k, `${import.meta.env.BASE_URL}ui/${k}.webp?v=${__BUILD__}`);
     // live light: 24 highlight / shadow frames, one per light direction. Decoration only: never worth holding the board for.
     for (let i = 0; i < 5; i++) {
@@ -1430,8 +1430,6 @@ export class BoardScene extends Phaser.Scene {
         else if (i === 2) this.tweens.add({ targets: o, angle: -16, scaleX: s * 0.94, duration: ant, ease: "Back.easeOut" });
         else if (i === 3) {
           this.tweens.add({ targets: o, scale: s * 1.15, duration: ant, ease: "Quad.easeIn" });
-          o.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-          this.time.delayedCall(ant * 0.4, () => o.active && o.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
         } else this.tweens.add({ targets: o, scaleX: s * 1.2, scaleY: s * 0.8, duration: ant, ease: "Quad.easeOut" });
       }
       this.time.delayedCall(ant, () => {
@@ -1820,24 +1818,19 @@ export class BoardScene extends Phaser.Scene {
     const burst = this.add.image(0, 0, "rays").setScale(3.2).setTint(Phaser.Display.Color.HexStringToColor(palette[1]).color).setAlpha(0.32).setBlendMode("ADD");
     burst.setData("spin", 1.2);
     this.spinners.add(burst);
-    const size = 50 + Math.min(combo, 6) * 4;
+    const size = 64 + Math.min(combo, 6) * 5;
     const font = "Nunito, Rubik, system-ui, sans-serif";
     const word = this.add.text(0, -4, words[Math.min(combo, 5)], {
       fontFamily: font, fontSize: `${size}px`, fontStyle: "900",
       color: "#ffffff", stroke: "#4a1470", strokeThickness: 12,
       shadow: { offsetX: 0, offsetY: 6, color: "#4a1470", blur: 0, fill: true, stroke: true },
     }).setOrigin(0.5);
-    // the painted burst (GPT) carries the word; the colour of the rays behind it still tells how long the chain is
-    const plate = this.textures.exists("bn_burst") ? this.add.image(0, 0, "bn_burst") : null;
-    if (plate) plate.setDisplaySize(Math.max(300, word.width + 130), Math.max(300, word.width + 130) * 0.62);
-    else {
-      const gr = word.context.createLinearGradient(0, 0, 0, word.height);
-      gr.addColorStop(0.15, palette[0]);
-      gr.addColorStop(0.55, palette[1]);
-      gr.addColorStop(0.9, palette[2]);
-      word.setFill(gr);
-    }
-    const badge = this.add.text((plate ? plate.displayWidth * 0.36 : word.width / 2 + 6), -size * 0.95, `×${combo}`, {
+    const gr = word.context.createLinearGradient(0, 0, 0, word.height);
+    gr.addColorStop(0.15, palette[0]);
+    gr.addColorStop(0.55, palette[1]);
+    gr.addColorStop(0.9, palette[2]);
+    word.setFill(gr);
+    const badge = this.add.text(word.width / 2 + 6, -size * 0.45, `×${combo}`, {
       fontFamily: font, fontSize: `${Math.round(size * 0.8)}px`, fontStyle: "900",
       color: "#ffffff", stroke: "#4a1470", strokeThickness: 11,
       shadow: { offsetX: 0, offsetY: 5, color: "#4a1470", blur: 0, fill: true, stroke: true },
@@ -1846,7 +1839,6 @@ export class BoardScene extends Phaser.Scene {
     bg.addColorStop(0.2, "#ffffff");
     bg.addColorStop(0.9, palette[1]);
     badge.setFill(bg);
-    if (plate) box.add(plate);
     box.addAt(burst, 0);
     box.add([word, badge]);
     box.setScale(0.2).setAngle(-8);

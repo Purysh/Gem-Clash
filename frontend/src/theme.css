@@ -1756,20 +1756,16 @@ html, body, #root { background: radial-gradient(90% 40% at 50% 0%, #5a2fc0 0%, t
 @media (max-width: 340px) { .row7 .btn7 { font-size: 11px; gap: 3px; padding-inline: 2px; } .row7 .btn7 svg { width: 16px; height: 16px; } .pb-pill { padding: 3px 7px 3px 4px; font-size: 12px; } }
 .r7-duo { margin-top: 26px; }
 
-/* battle captions v9 (owner, 2026-12-14): painted ribbons by GPT instead of flat bands, and a much lighter dimming */
+/* battle captions v9 (owner, 2026-12-14): a much lighter dimming on the opponent's turn. The painted ribbons were rejected
+   ("поверни як було"): the old bands stay, only the words come alive letter by letter. */
 .screen.match .board-wrap.op-turn .board canvas { filter: brightness(.86) saturate(.92); transition: filter .35s; }
 .screen.match .board-wrap.my-turn .board canvas { filter: none; transition: filter .35s; }
 .screen.match .board-wrap.op-turn .board-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 26px 4px #ff3f8f66; animation: opglow 1.8s ease-in-out infinite; z-index: 3; }
 @keyframes opglow { 50% { opacity: .45; } }
-.turn-banner { top: 50% !important; left: 50% !important; right: auto; width: min(74%, 300px); aspect-ratio: 420 / 174; translate: -50% -50%; background: url("/ui/bn_pink.webp") 50% 50% / 100% 100% no-repeat !important; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 13% !important;
-  display: grid; place-items: center; font: 900 clamp(17px, 5.6vw, 25px) / 1 Nunito, Rubik, sans-serif; font-style: normal; color: #fff !important; text-shadow: 0 2px 0 #7a0f45, 0 0 10px #7a0f45aa !important; white-space: nowrap; filter: drop-shadow(0 8px 12px #0009);
-  animation: tb9 1.3s cubic-bezier(.2,.9,.3,1) both !important; z-index: 7; pointer-events: none; }
-.turn-banner.mine { background-image: url("/ui/bn_blue.webp") !important; text-shadow: 0 2px 0 #0a3a9a, 0 0 10px #0a3a9aaa !important; }
-@keyframes tb9 { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 16% { transform: scale(1.1) rotate(2deg); opacity: 1; } 26% { transform: scale(.97) rotate(-1deg); } 34%, 78% { transform: none; opacity: 1; } 100% { transform: translateY(-46px) scale(.9); opacity: 0; } }
-.round-banner { background: radial-gradient(58% 34% at 50% 50%, #1b0a3d99, #0000) !important; z-index: 7; }
-.round-banner::before { content: ""; position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; translate: -50% -50%; background: repeating-conic-gradient(#ffd34d38 0 9deg, #0000 9deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 20%, #0000 62%); mask: radial-gradient(closest-side, #000 20%, #0000 62%); animation: rb9rays 1.3s linear both; }
-@keyframes rb9rays { 0% { rotate: 0deg; opacity: 0; } 20%, 75% { opacity: 1; } 100% { rotate: 40deg; opacity: 0; } }
-.round-banner b { position: relative; width: min(78%, 320px); aspect-ratio: 420 / 250; display: grid; place-items: center; padding: 23% 0 0; background: url("/ui/bn_gold.webp") 50% 50% / 100% 100% no-repeat; font: 900 clamp(19px, 6.4vw, 28px) / 1 Nunito, Rubik, sans-serif !important; font-style: normal !important; color: #6a2c00 !important; -webkit-text-stroke: 0 !important; text-shadow: 0 1.5px 0 #fff3a6 !important; filter: drop-shadow(0 10px 14px #000a); animation: rb9 1.3s cubic-bezier(.3,1.5,.5,1) both !important; }
-.round-banner.final b { color: #8a1030 !important; }
-.round-banner em { position: absolute; left: 50%; top: 50%; translate: 72px -92px; width: 62px; aspect-ratio: 200 / 237; display: grid; place-items: center; padding-bottom: 14px; background: url("/ui/medal.webp") 50% 50% / 100% 100% no-repeat; font: 900 21px / 1 Nunito, Rubik, sans-serif !important; font-style: normal !important; color: #7a3a00 !important; -webkit-text-stroke: 0 !important; animation: rb9 1.3s .12s cubic-bezier(.3,1.5,.5,1) both !important; }
-@keyframes rb9 { 0% { transform: scale(.2) translateY(30px); opacity: 0; } 20% { transform: scale(1.08); opacity: 1; } 30%, 78% { transform: none; opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
+.wl9 { display: inline-block; white-space: pre; animation: wl9 .5s cubic-bezier(.3,1.8,.5,1) both; animation-delay: calc(var(--i) * 38ms + 120ms); }
+@keyframes wl9 { 0% { transform: translateY(-60%) scale(.2) rotate(-25deg); opacity: 0; } 60% { transform: translateY(6%) scale(1.25) rotate(4deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.wl9.end { animation: wl9 .5s cubic-bezier(.3,1.8,.5,1) both, wl9out .3s ease-in both; animation-delay: calc(var(--i) * 38ms + 120ms), calc(1000ms + var(--i) * 20ms); }
+@keyframes wl9out { to { transform: translateY(-40%) scale(.6); opacity: 0; } }
+.turn-banner .wl9, .round-banner b .wl9 { background: inherit; }
+.round-banner b .wl9 { animation-name: wl9, wl9glow; animation-duration: .5s, 1.2s; animation-delay: calc(var(--i) * 45ms + 100ms), calc(var(--i) * 45ms + 600ms); animation-timing-function: cubic-bezier(.3,1.8,.5,1), ease-in-out; }
+@keyframes wl9glow { 50% { text-shadow: 0 6px 0 var(--ink), 0 0 18px #ffe27a; } }

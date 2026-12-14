@@ -1,5 +1,5 @@
 """Cut GPT's sheet of battle banners (polish/gpt-menu/orig/battle-banners.png, 2x3 grid, transparent) into public/ui:
-bn_blue («Твій хід»), bn_pink («Хід суперника»), bn_gold («Раунд N»), bn_burst (cascade word), gold_tile and medal (the golden x3 fruit).
+only gold_tile and medal (the golden x3 fruit) are used: the owner rejected the ribbons for the battle captions (2026-12-14).
 python3 scripts/ui/banners.py [sheet.png]"""
 import sys
 import numpy as np
@@ -15,6 +15,8 @@ boxes = sorted((s for s in ndimage.find_objects(lab) if (s[0].stop - s[0].start)
 names = ["bn_blue", "bn_pink", "bn_gold", "bn_burst", "gold_tile", "medal"]
 assert len(boxes) == 6, len(boxes)
 for name, s in zip(names, boxes):
+    if name.startswith("bn_"):
+        continue
     part = im.crop((s[1].start, s[0].start, s[1].stop, s[0].stop))
     part = part.crop(part.getbbox())
     w = 420 if name.startswith("bn_") else 200
