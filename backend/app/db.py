@@ -18,7 +18,8 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
+    # NULL for players who came from the App Store / Google Play app (see UserIdentity)
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, index=True, nullable=True)
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), default="")
     language: Mapped[str] = mapped_column(String(8), default="uk")
@@ -57,6 +58,39 @@ class User(Base):
     avatar_ver: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # set when reports removed an upload: no new uploads before this time
     avatar_blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # set when the player deleted the account: personal data is wiped, the row stays for the ledger
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserIdentity(Base):
+    """A way to log in from the mobile apps: guest (device secret hash), apple or google (OIDC subject)."""
+
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(16))  # guest | apple | google
+    subject: Mapped[str] = mapped_column(String(255))
+    # Sign in with Apple refresh token: needed to revoke the grant when the account is deleted
+    secret: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StorePurchase(Base):
+    """One App Store / Google Play purchase, by the store's transaction id. Kept forever (refunds, audits)."""
+
+    __tablename__ = "store_purchases"
+    __table_args__ = (UniqueConstraint("platform", "transaction_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(8))  # apple | google
+    product_id: Mapped[str] = mapped_column(String(128))
+    item_id: Mapped[str] = mapped_column(String(64))
+    transaction_id: Mapped[str] = mapped_column(String(255))
+    environment: Mapped[str] = mapped_column(String(16), default="production")  # production | sandbox
+    status: Mapped[str] = mapped_column(String(16), default="paid")  # paid | refunded
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class HeroOwnership(Base):

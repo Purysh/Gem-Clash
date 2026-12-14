@@ -8,3 +8,5 @@ pydantic-settings
 aiogram==3.34.0
 redis>=5
 Pillow>=12
+PyJWT[crypto]>=2.10
+app-store-server-library>=3.1

@@ -18,7 +18,9 @@ from engine import DEFAULT_RULES, CommandError, HEROES
 from engine.match import ENGINE_VERSION
 
 from .config import Settings, get_settings
+from . import accounts as acc
 from . import avatars as av
+from . import iap
 from .db import Database, HeroOwnership, MatchRecord, User, UserAvatar, UserItem, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, ECONOMY_VERSION, REWARDS, STARTER_HEROES,
                       STARTING_BALANCE, level_from_xp)
@@ -60,6 +62,38 @@ class Prefs(BaseModel):
     selected_hero: str | None = None
     selected_title: str | None = Field(default=None, max_length=64)
     tutorial_done: bool | None = None
+
+
+class GuestAuth(BaseModel):
+    device_secret: str = Field(min_length=32, max_length=128)
+
+
+class ProviderAuth(BaseModel):
+    id_token: str = Field(max_length=8192)
+    authorization_code: str | None = Field(default=None, max_length=1024)
+    device_secret: str | None = Field(default=None, min_length=32, max_length=128)
+
+
+class LinkCodeAuth(BaseModel):
+    code: str = Field(min_length=4, max_length=16)
+    device_secret: str = Field(min_length=32, max_length=128)
+
+
+class DeleteAccount(BaseModel):
+    confirm: str = Field(max_length=16)
+
+
+class AppleIap(BaseModel):
+    jws: str = Field(max_length=16384)
+
+
+class GoogleIap(BaseModel):
+    product_id: str = Field(max_length=128)
+    purchase_token: str = Field(max_length=4096)
+
+
+class AppleNotification(BaseModel):
+    signedPayload: str = Field(max_length=65536)
 
 
 class StarsEvent(BaseModel):
@@ -104,12 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if user is None:
                     user = User(telegram_id=int(tg["id"]), coins=0, crystals=0, xp=0, trophies=0)
                     s.add(user)
-                    await s.flush()
-                    for cur, amount in STARTING_BALANCE.items():
-                        await apply_delta(s, user, cur, amount, "starting_balance", "", f"start:{user.id}:{cur}")
-                    for h in STARTER_HEROES:
-                        s.add(HeroOwnership(user_id=user.id, hero_id=h, source="starter"))
-                    s.add(UserItem(user_id=user.id, item_id="newcomer", kind="title", source="starter"))
+                    await acc.setup_new_user(s, user)
                 user.username = (tg.get("username") or None)
                 user.first_name = str(tg.get("first_name") or "")[:128]
                 if from_telegram:  # initData carries photo_url only if the user allows it
@@ -164,6 +193,174 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/auth/refresh")
     async def refresh(user: User = Depends(current_user)):
         return session_response(user)
+
+    # ------------------------------------------------- App Store / Google Play accounts
+    apple_key = acc.AppleKey(settings.apple_team_id, settings.apple_signin_key_id,
+                             settings.apple_signin_private_key, settings.apple_bundle_id)
+    app.state.test_keys = {}  # tests put provider public keys here instead of fetching JWKS
+
+    def need_mobile() -> None:
+        if not settings.mobile_auth:
+            raise HTTPException(404, "not_found")
+
+    async def account_tx(fn):
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    return await fn(s)
+        except acc.AccountError as e:
+            raise HTTPException(e.status, e.code)
+
+    async def limit(key: str, n: int, ttl: int = 3600) -> None:
+        if await kv.incr(key, ttl) > n:
+            raise HTTPException(429, "too_many_requests")
+
+    def client_ip(request: Request) -> str:
+        fwd = request.headers.get("x-forwarded-for", "")
+        return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+    @app.post("/api/auth/guest")
+    async def auth_guest(body: GuestAuth, request: Request):
+        need_mobile()
+        await limit(f"rl:guest:{client_ip(request)}", 60)
+        user = await account_tx(lambda s: acc.login_guest(s, body.device_secret))
+        return session_response(user)
+
+    async def provider_login(vid: acc.VerifiedId, body: ProviderAuth, refresh: str | None = None):
+        user, switched = await account_tx(lambda s: acc.login_provider(s, vid, body.device_secret, refresh))
+        return {**session_response(user), "switched": switched}
+
+    @app.post("/api/auth/apple")
+    async def auth_apple(body: ProviderAuth, request: Request):
+        need_mobile()
+        await limit(f"rl:oidc:{client_ip(request)}", 60)
+        try:
+            vid = await acc.verify_apple(body.id_token, settings.apple_bundle_id, app.state.test_keys.get("apple"))
+        except acc.AccountError as e:
+            raise HTTPException(e.status, e.code)
+        refresh = await acc.apple_refresh_token(apple_key, body.authorization_code or "")
+        return await provider_login(vid, body, refresh)
+
+    @app.post("/api/auth/google")
+    async def auth_google(body: ProviderAuth, request: Request):
+        need_mobile()
+        await limit(f"rl:oidc:{client_ip(request)}", 60)
+        ids = [c.strip() for c in settings.google_client_ids.split(",") if c.strip()]
+        try:
+            vid = await acc.verify_google(body.id_token, ids, app.state.test_keys.get("google"))
+        except acc.AccountError as e:
+            raise HTTPException(e.status, e.code)
+        return await provider_login(vid, body)
+
+    @app.post("/api/link/code")
+    async def link_code(user: User = Depends(current_user)):
+        """A short code shown in the Telegram version; typed in the app it opens the same account there."""
+        need_mobile()
+        await limit(f"rl:linkcode:{user.id}", 20)
+        code = acc.new_link_code()
+        await kv.set(f"link:{code}", str(user.id), acc.LINK_CODE_TTL)
+        return {"code": code, "expires_in": acc.LINK_CODE_TTL}
+
+    @app.post("/api/auth/link-code")
+    async def auth_link_code(body: LinkCodeAuth, request: Request):
+        need_mobile()
+        await limit(f"rl:redeem:{client_ip(request)}", 10, 600)
+        code = "".join(ch for ch in body.code if ch.isdigit())
+        uid = await kv.pop(f"link:{code}") if code else None
+        if not uid:
+            raise HTTPException(400, "bad_code")
+        user = await account_tx(lambda s: acc.redeem_link_code(s, int(uid), body.device_secret))
+        return session_response(user)
+
+    @app.get("/api/account")
+    async def account_view(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            return {"logins": await acc.identities_view(s, user)}
+
+    @app.post("/api/account/delete")
+    async def account_delete(body: DeleteAccount, user: User = Depends(current_user)):
+        if body.confirm != "DELETE":
+            raise HTTPException(400, "confirm_required")
+        if service.active_match_for(user.id):
+            raise HTTPException(409, "in_match")
+
+        async def fn(s):
+            u = await s.scalar(select(User).where(User.id == user.id).with_for_update())
+            return await acc.delete_account(s, u, apple_key)
+        return await account_tx(fn)
+
+    # ------------------------------------------------- App Store / Google Play purchases
+    verifiers: dict = {}
+
+    def apple_verifier() -> iap.AppleVerifier:
+        if "apple" not in verifiers:
+            try:
+                verifiers["apple"] = iap.AppleVerifier(settings.apple_bundle_id, settings.apple_app_id,
+                                                       settings.apple_root_certs)
+            except (OSError, iap.IapError):
+                raise HTTPException(404, "apple_not_configured")
+        return verifiers["apple"]
+
+    def google_verifier() -> iap.GoogleVerifier:
+        if "google" not in verifiers:
+            try:
+                verifiers["google"] = iap.GoogleVerifier(settings.android_package, settings.google_service_account_file)
+            except (OSError, ValueError, iap.IapError):
+                raise HTTPException(404, "google_not_configured")
+        return verifiers["google"]
+
+    app.state.iap_verifiers = verifiers  # tests inject fakes
+
+    def need_iap() -> None:
+        if not settings.iap_enabled:
+            raise HTTPException(404, "iap_disabled")
+
+    async def grant(user: User, v: iap.Verified):
+        try:
+            async with db.sessions() as s:
+                async with s.begin():
+                    u = await s.scalar(select(User).where(User.id == user.id).with_for_update())
+                    return await iap.record(s, u, v)
+        except iap.IapError as e:
+            raise HTTPException(e.status, e.code)
+
+    @app.get("/api/iap/products")
+    async def iap_products(user: User = Depends(current_user)):
+        need_iap()
+        async with db.sessions() as s:
+            return await iap.catalog_view(s, user)
+
+    @app.post("/api/iap/apple")
+    async def iap_apple(body: AppleIap, user: User = Depends(current_user)):
+        need_iap()
+        try:
+            v = await iap.run(apple_verifier().transaction, body.jws)
+        except iap.IapError as e:
+            raise HTTPException(e.status, e.code)
+        return await grant(user, v)
+
+    @app.post("/api/iap/google")
+    async def iap_google(body: GoogleIap, user: User = Depends(current_user)):
+        need_iap()
+        try:
+            v = await iap.run(google_verifier().purchase, body.product_id, body.purchase_token)
+        except iap.IapError as e:
+            raise HTTPException(e.status, e.code)
+        return await grant(user, v)
+
+    @app.post("/api/iap/apple/notifications")
+    async def iap_apple_notification(body: AppleNotification):
+        """App Store Server Notifications V2 (set this URL in App Store Connect). Handles refunds."""
+        need_iap()
+        try:
+            ntype, tx = await iap.run(apple_verifier().notification, body.signedPayload)
+        except iap.IapError as e:
+            raise HTTPException(e.status, e.code)
+        if tx:
+            async with db.sessions() as s:
+                async with s.begin():
+                    await iap.refund(s, "apple", tx)
+        return {"ok": True}
 
     @app.get("/api/me")
     async def me(user: User = Depends(current_user)):
@@ -324,6 +521,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def shop_invoice(item_id: str, user: User = Depends(current_user)):
         if not settings.stars_enabled:
             raise HTTPException(404, "stars_disabled")
+        if user.telegram_id is None:  # players of the store apps pay through Apple / Google (iap.py)
+            raise HTTPException(400, "stars_need_telegram")
 
         async def fn(s, u):
             item = shop.star_item(item_id)
@@ -361,6 +560,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/config")
     async def public_config():
         return {
+            "apps": {"mobile_auth": settings.mobile_auth, "iap": settings.iap_enabled,
+                     "app_store_url": settings.app_store_url or None, "play_store_url": settings.play_store_url or None},
             "rules": DEFAULT_RULES.to_dict(),
             "economy_version": ECONOMY_VERSION,
             "rewards": REWARDS,

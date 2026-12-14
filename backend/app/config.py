@@ -28,11 +28,37 @@ class Settings(BaseSettings):
     # Shared secret for the bot process to report payments (/internal/stars/*). Empty disables those routes.
     internal_secret: str = ""
 
+    # ---- App Store / Google Play apps (docs/STORE_LAUNCH.md). Everything is off until configured.
+    # Guest, Apple and Google login and the Telegram link code for players of the native apps.
+    mobile_auth: bool = False
+    # iOS bundle id (also the audience of Sign in with Apple tokens) and the App Store numeric app id
+    apple_bundle_id: str = ""
+    apple_app_id: int = 0
+    # Sign in with Apple key (Certificates, Identifiers & Profiles -> Keys): lets the server revoke the
+    # Apple grant when a player deletes the account (App Review guideline 5.1.1(v)). Optional.
+    apple_team_id: str = ""
+    apple_signin_key_id: str = ""
+    apple_signin_private_key: str = ""  # contents of the .p8 file; "\n" escapes are allowed
+    # Apple root certificates (DER .cer files, comma separated) for verifying App Store signed transactions
+    apple_root_certs: str = "/opt/gemclash/apple/AppleRootCA-G3.cer"
+    # OAuth client ids whose Google ID tokens we accept (comma separated: web client id used by Android)
+    google_client_ids: str = ""
+    android_package: str = ""
+    # Google Cloud service account JSON with access to the Play Console (Android Publisher API)
+    google_service_account_file: str = ""
+    # Selling titles through Apple / Google in-app purchase. Off until products exist in both stores.
+    iap_enabled: bool = False
+    # Public store pages; when set, the Telegram version shows "play on your phone" with a link code.
+    app_store_url: str = ""
+    play_store_url: str = ""
+
     def check(self) -> None:
         if self.env == "production":
             assert not self.dev_auth, "DEV_AUTH must be off in production"
             assert self.session_secret != "change-me-in-env" and len(self.session_secret) >= 32
             assert self.bot_token, "BOT_TOKEN required"
+        if self.iap_enabled:
+            assert self.mobile_auth, "IAP needs MOBILE_AUTH (players of the apps must have accounts)"
         if self.stars_enabled:
             assert self.bot_token and len(self.internal_secret) >= 24, "Stars need BOT_TOKEN and INTERNAL_SECRET"
 
