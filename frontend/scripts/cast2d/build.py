@@ -1,7 +1,7 @@
 """Turns cut parts (/tmp/art/<who>/*.png, see cut.py) into puppet assets: public/cast2d/<who>/<part>.webp.
 All faces of one character share one canvas (aligned by the head's centre of mass) so they can be swapped in place.
-python3 scripts/cast2d/build.py   (from frontend/) — also writes /tmp/art/<who>_rest.png, the rest pose from rig.json."""
-import json, os
+python3 scripts/cast2d/build.py [who ...]   (from frontend/; no names = everyone) — also writes /tmp/art/<who>_rest.png, the rest pose from rig.json."""
+import json, os, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(__file__)
@@ -24,6 +24,7 @@ def faces(who):
 
 def main():
     for who, rig in RIG.items():
+        if len(sys.argv) > 1 and who not in sys.argv[1:]: continue
         os.makedirs(f"{OUT}/{who}", exist_ok=True)
         parts = faces(who)
         for p in rig["parts"]:

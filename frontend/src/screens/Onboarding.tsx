@@ -434,7 +434,7 @@ function LessonScreen({ lesson, hero, skillName, onWin, onRetry, onSkip }: { les
           </div>
           <div className="rt8">{LESSON_ORDER.map((_, i) => <i key={i} className={`ts ${i < stepNo ? "done" : i === stepNo ? "now" : ""}`}>{i + 1}</i>)}</div>
         </div>
-        <Fighter p={{ name: BOSSES[0].name, avatar: null } as unknown as PlayerView} active={false} label="" figure="puppet" right />
+        <Fighter p={{ name: BOSSES[0].name, avatar: null } as unknown as PlayerView} active={false} label="" figure="zharko" right />
       </div>
       <div className="m8-sr">
         <div ref={meter} className={`ob8-card ${lesson.skill ? "" : "off"}`}>

@@ -13,7 +13,7 @@ import { BOSSES, BOSS_LINES, HOST } from "./bosses";
 import { fruitUrl } from "../game/fruitSprites";
 import { flyCharge, flyScore } from "../game/fly";
 import { ui } from "./MenuChrome";
-import { Puppet } from "./Puppet";
+import { Puppet, type PuppetWho } from "./Puppet";
 
 const ERR_TEXT: Record<string, string> = {
   invalid_move: "Такий хід не створює збігу",
@@ -54,6 +54,7 @@ const FLAG_TEXT: Record<string, string> = {
 export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRematchTraining }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene | null>(null);
+  const latest = useRef(initial); // the newest server snapshot: the board is drawn from it when the scene is ready
   const [view, setView] = useState<MatchView>(initial);
   const [shown, setShown] = useState<MatchView>(initial); // HUD trails the animation
   const [toast, setToast] = useState<string | null>(null);
@@ -86,9 +87,10 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
     sceneRef.current = scene;
     let game: Phaser.Game | null = null;
     scene.onReady = () => {
-      scene.setBoard(initial.state.board);
-      scene.setHeat(initial.state.multiplier ?? 1);
-      scene.interactive = canMove(initial);
+      const cur = latest.current; // events that came before the scene was ready are already inside this snapshot
+      scene.setBoard(cur.state.board);
+      scene.setHeat(cur.state.multiplier ?? 1);
+      scene.interactive = canMove(cur);
     };
     scene.onSwap = (a, b) => {
       if (!sock.command({ t: "match.swap", match_id: initial.match_id, a, b })) {
@@ -119,6 +121,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
       const scene = sceneRef.current;
       if (msg.t === "match.event") {
         offset.current = msg.server_time_ms - Date.now();
+        latest.current = msg;
         setView(msg);
         const ev = msg.event;
         const mine = ev.player === msg.you;
@@ -174,6 +177,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
         // resync after reconnect: authoritative snapshot replaces everything
         offset.current = msg.server_time_ms - Date.now();
         sock.syncSeq(msg.last_seq);
+        latest.current = msg;
         setView(msg);
         setShown(msg);
         scene?.enqueue(async () => {
@@ -289,8 +293,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
             <small className="pl me ts">{meP.name}</small>
           </div>
           <div className="r8-op">
-            {boss ? <img className="fig" src={boss.src} alt="" draggable={false} />
-              : opRaw.is_bot ? <Puppet who="zharko" size={Math.round(Math.min(window.innerWidth, 520) * 0.34)} mood={outcome === "win" ? "sad" : "cheer"} />
+            {opRaw.is_bot ? <Puppet who={boss?.puppet ?? "zharko"} size={Math.round(Math.min(window.innerWidth, 520) * 0.34)} mood={outcome === "win" ? "sad" : "cheer"} />
               : <span className="pava8 op"><img src={opP.avatar || ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" /></span>}
             <small className="pl op ts">{opP.name}</small>
           </div>
@@ -427,7 +430,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
           active={st.turn_player === 1 - me && !st.finished}
           label={opP.is_bot || (presence[1 - me] ?? opP.online) ? "" : "офлайн"}
           mood={moods[1 - me]}
-          figure={boss ? boss.src : opRaw.is_bot ? "puppet" : undefined}
+          figure={boss ? boss.puppet : opRaw.is_bot ? "zharko" : undefined}
           right
         />
       </div>
@@ -540,15 +543,14 @@ const PUPPET_MOOD: Record<string, "idle" | "cheer" | "sad" | "wow"> = { joy: "ch
 
 /** One side on the stage: the player's picture in a gold ring, or the rival's figure standing on the fair, with a name plate. */
 export function Fighter({ p, active, label, right, mood, figure }: {
-  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; figure?: string;
+  p: PlayerView; active: boolean; label: string; right?: boolean; mood?: { m: string; k: number }; figure?: PuppetWho;
 }) {
   const [broken, setBroken] = useState(false);
   const a = Math.min(window.innerWidth, 520) / 941;
   return (
     <div className={`m8-f ${right ? "right" : ""} ${active ? "active" : ""} ${figure ? "fig" : ""}`}>
       <div key={mood?.k} className={`who-ava mood-${mood?.m ?? "idle"}`}>
-        {figure === "puppet" ? <Puppet who="zharko" size={Math.round(330 * a)} mood={PUPPET_MOOD[mood?.m ?? ""] ?? "idle"} />
-          : figure ? <img className="m8-fig" src={figure} alt="" draggable={false} />
+        {figure ? <Puppet who={figure} size={Math.round(330 * a)} mood={PUPPET_MOOD[mood?.m ?? ""] ?? "idle"} />
           : <span className="pava8"><img src={p.avatar && !broken ? p.avatar : ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} /></span>}
       </div>
       <div className="nm ts"><b>{p.name}</b>{label && <em>{label}</em>}</div>

@@ -164,5 +164,806 @@
    ],
    "w": 104
   }
+ },
+ "raccoon": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     200,
+     250
+    ],
+    "at": [
+     262,
+     590
+    ],
+    "rot": 0,
+    "scale": 0.9
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     185,
+     195
+    ],
+    "at": [
+     236,
+     446
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     45,
+     215
+    ],
+    "at": [
+     384,
+     446
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     128,
+     0
+    ],
+    "at": [
+     310,
+     322
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     160,
+     285
+    ],
+    "at": [
+     310,
+     372
+    ],
+    "rot": 0,
+    "scale": 0.92
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -78
+   ],
+   "w": 104
+  }
+ },
+ "penguin": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     170,
+     40
+    ],
+    "at": [
+     232,
+     548
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     236,
+     24
+    ],
+    "at": [
+     226,
+     380
+    ],
+    "rot": 0,
+    "scale": 0.82
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     16,
+     24
+    ],
+    "at": [
+     394,
+     380
+    ],
+    "rot": 0,
+    "scale": 0.82
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     140,
+     0
+    ],
+    "at": [
+     310,
+     318
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     158,
+     292
+    ],
+    "at": [
+     310,
+     372
+    ],
+    "rot": 0,
+    "scale": 0.92
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    110
+   ],
+   "w": 96
+  }
+ },
+ "frog": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     136,
+     113
+    ],
+    "at": [
+     310,
+     566
+    ],
+    "rot": 0,
+    "scale": 0.95
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     40,
+     190
+    ],
+    "at": [
+     236,
+     420
+    ],
+    "rot": -70,
+    "scale": 0.8
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     200
+    ],
+    "at": [
+     392,
+     400
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     138,
+     0
+    ],
+    "at": [
+     310,
+     330
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     150,
+     250
+    ],
+    "at": [
+     310,
+     392
+    ],
+    "rot": 0,
+    "scale": 0.95
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    170,
+    -70
+   ],
+   "w": 104
+  }
+ },
+ "hedgehog": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     140,
+     150
+    ],
+    "at": [
+     300,
+     440
+    ],
+    "rot": 0,
+    "scale": 1.05
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     40,
+     180
+    ],
+    "at": [
+     214,
+     452
+    ],
+    "rot": -35,
+    "scale": 0.8
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     170
+    ],
+    "at": [
+     390,
+     430
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     150,
+     0
+    ],
+    "at": [
+     310,
+     326
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     160,
+     300
+    ],
+    "at": [
+     310,
+     392
+    ],
+    "rot": 0,
+    "scale": 0.92
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -80
+   ],
+   "w": 96
+  }
+ },
+ "owl": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     110,
+     20
+    ],
+    "at": [
+     310,
+     520
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     230,
+     60
+    ],
+    "at": [
+     236,
+     400
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     60
+    ],
+    "at": [
+     384,
+     400
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     148,
+     0
+    ],
+    "at": [
+     310,
+     330
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     160,
+     290
+    ],
+    "at": [
+     310,
+     392
+    ],
+    "rot": 0,
+    "scale": 0.95
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    130
+   ],
+   "w": 100
+  }
+ },
+ "cat": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     230,
+     300
+    ],
+    "at": [
+     250,
+     580
+    ],
+    "rot": 0,
+    "scale": 0.9
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     60,
+     220
+    ],
+    "at": [
+     384,
+     446
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     148,
+     0
+    ],
+    "at": [
+     310,
+     330
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     95,
+     190
+    ],
+    "at": [
+     222,
+     446
+    ],
+    "rot": -88,
+    "scale": 0.8
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     158,
+     270
+    ],
+    "at": [
+     310,
+     388
+    ],
+    "rot": 0,
+    "scale": 0.92
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -90
+   ],
+   "w": 90
+  }
+ },
+ "bulldog": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     280,
+     40
+    ],
+    "at": [
+     300,
+     440
+    ],
+    "rot": 0,
+    "scale": 0.6
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     230
+    ],
+    "at": [
+     394,
+     440
+    ],
+    "rot": 0,
+    "scale": 0.78
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     128,
+     0
+    ],
+    "at": [
+     310,
+     318
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     40,
+     220
+    ],
+    "at": [
+     222,
+     446
+    ],
+    "rot": -88,
+    "scale": 0.78
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     158,
+     280
+    ],
+    "at": [
+     310,
+     372
+    ],
+    "rot": 0,
+    "scale": 0.9
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -90
+   ],
+   "w": 100
+  }
+ },
+ "fennec": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     250,
+     290
+    ],
+    "at": [
+     262,
+     590
+    ],
+    "rot": 0,
+    "scale": 0.8
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     200
+    ],
+    "at": [
+     384,
+     446
+    ],
+    "rot": 0,
+    "scale": 0.75
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     150,
+     0
+    ],
+    "at": [
+     310,
+     340
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     40,
+     210
+    ],
+    "at": [
+     222,
+     446
+    ],
+    "rot": -88,
+    "scale": 0.75
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     160,
+     300
+    ],
+    "at": [
+     310,
+     400
+    ],
+    "rot": 0,
+    "scale": 0.92
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -90
+   ],
+   "w": 90
+  }
+ },
+ "lion": {
+  "w": 620,
+  "h": 640,
+  "foot": 606,
+  "parts": [
+   {
+    "name": "tail",
+    "role": "tail",
+    "pivot": [
+     20,
+     250
+    ],
+    "at": [
+     250,
+     570
+    ],
+    "rot": 0,
+    "scale": 0.75
+   },
+   {
+    "name": "armR",
+    "role": "limbR",
+    "pivot": [
+     30,
+     230
+    ],
+    "at": [
+     392,
+     446
+    ],
+    "rot": 0,
+    "scale": 0.78
+   },
+   {
+    "name": "body",
+    "role": "body",
+    "pivot": [
+     146,
+     0
+    ],
+    "at": [
+     310,
+     330
+    ],
+    "rot": 0,
+    "scale": 1
+   },
+   {
+    "name": "armL",
+    "role": "limbL",
+    "pivot": [
+     40,
+     220
+    ],
+    "at": [
+     222,
+     446
+    ],
+    "rot": -88,
+    "scale": 0.78
+   },
+   {
+    "name": "head",
+    "role": "head",
+    "pivot": [
+     165,
+     330
+    ],
+    "at": [
+     310,
+     400
+    ],
+    "rot": 0,
+    "scale": 0.86
+   }
+  ],
+  "extras": [
+   "prop"
+  ],
+  "hold": {
+   "part": "armR",
+   "name": "prop",
+   "at": [
+    150,
+    -90
+   ],
+   "w": 96
+  }
  }
 }

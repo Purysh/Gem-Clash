@@ -10,6 +10,7 @@ import { Tutorial } from "./screens/Tutorial";
 import { Logo, Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { TrophyRoad } from "./screens/TrophyRoad";
+import { Journey } from "./screens/Journey";
 import { MenuPanel, ui, type PanelId } from "./screens/MenuChrome";
 import { startParam } from "./telegram";
 import { fruitUrl, warmBoardArt } from "./game/fruitSprites";
@@ -62,11 +63,12 @@ export function App() {
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const sockRef = useRef<GameSocket | null>(null);
   const firstFight = useRef(false); // after the first boss fight the player lands on the strikes tab
-  const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string } | null>(null);
+  const [lastStart, setLastStart] = useState<{ hero: string; difficulty: string; boss?: string } | null>(null);
   const [tab, setTab] = useState<"arena" | "heroes" | "quests" | "profile">("arena");
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [roadOpen, setRoadOpen] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useState(false);
 
   const refreshMe = useCallback(async () => {
     const [m, p] = await Promise.all([api.me(), api.progress()]);
@@ -143,7 +145,7 @@ export function App() {
     if (!sock) return;
     setLobbyError(null);
     if (mode === "training") {
-      setLastStart({ hero, difficulty });
+      setLastStart({ hero, difficulty, boss });
       sock.send(boss ? { t: "training.start", hero, difficulty, boss } : { t: "training.start", hero, difficulty });
     } else {
       if (sock.send({ t: "queue.join", mode, hero })) setQueue({ mode, since: Date.now() });
@@ -228,6 +230,7 @@ export function App() {
           onPanel={setPanel}
           onTutorial={() => setScreen({ name: "tutorial" })}
           onOpenRoad={() => setRoadOpen(true)}
+          onOpenJourney={() => setJourneyOpen(true)}
         />
       )}
       {screen.name === "home" && panel && (
@@ -249,6 +252,10 @@ export function App() {
       )}
       {screen.name === "home" && roadOpen && (
         <TrophyRoad me={me} heroes={heroes} onClose={() => setRoadOpen(false)} onChanged={refreshMe} />
+      )}
+      {screen.name === "home" && journeyOpen && (
+        <Journey me={me} heroes={heroes} online={net === "online"} onClose={() => setJourneyOpen(false)}
+          onFight={(boss, difficulty) => play("training", me.selected_hero, difficulty, boss)} />
       )}
       {screen.name === "home" && tab === "arena" && queue && (
         <Searching
@@ -276,13 +283,14 @@ export function App() {
             await refreshMe();
             if (firstFight.current) {
               firstFight.current = false;
+              setJourneyOpen(false);
               setTab("heroes");
             }
             setScreen({ name: "home" });
           }}
           onRematchTraining={async () => {
             await refreshMe();
-            play("training", lastStart?.hero ?? me.selected_hero, lastStart?.difficulty ?? "normal");
+            play("training", lastStart?.hero ?? me.selected_hero, lastStart?.difficulty ?? "normal", lastStart?.boss);
           }}
         />
       )}

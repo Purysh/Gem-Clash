@@ -3,6 +3,8 @@ import type { Me } from "../api";
 import { haptic } from "../telegram";
 import { Ava8, PlayerBar, ui, type PanelId } from "./MenuChrome";
 import { Puppet } from "./Puppet";
+import { api, type Journey } from "../api";
+import { BOSSES } from "./bosses";
 
 export type PlayMode = "ranked" | "quick" | "training";
 
@@ -12,6 +14,7 @@ type Props = {
   error: string | null;
   onClearError: () => void;
   onOpenRoad: () => void;
+  onOpenJourney: () => void;
   onPanel: (p: PanelId) => void;
   onPlay: (mode: PlayMode, hero: string, difficulty: string) => void;
   onTutorial: () => void;
@@ -28,13 +31,18 @@ const TIPS = [
 ];
 
 /** Arena (menu v8): the owner's GPT picture one to one. The player in the middle of the fair, one main button. */
-export function Home({ me, online, error, onClearError, onOpenRoad, onPanel, onPlay, onTutorial }: Props) {
+export function Home({ me, online, error, onClearError, onOpenRoad, onOpenJourney, onPanel, onPlay, onTutorial }: Props) {
   const [starting, setStarting] = useState(false);
   const [tip, setTip] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => setTip((i) => (i + 1) % TIPS.length), 7000);
     return () => window.clearInterval(t);
   }, []);
+
+  // the next boss of the journey waits beside the player
+  const [journey, setJourney] = useState<Journey | null>(null);
+  useEffect(() => void api.journey().then(setJourney).catch(() => undefined), []);
+  const nextBoss = journey ? BOSSES.find((b) => b.id === (journey.current ?? journey.bosses[journey.bosses.length - 1].id)) : undefined;
 
   const lp = me.league_progress;
   const roadPct = lp?.next ? Math.round((100 * (me.trophies - lp.floor)) / (lp.next - lp.floor)) : 100;
@@ -60,6 +68,13 @@ export function Home({ me, online, error, onClearError, onOpenRoad, onPanel, onP
         <button className="me8" aria-label="Змінити аватарку" onClick={() => onPanel("avatar")}>
           {me.avatar ? <Ava8 me={me} /> : <img className="full" src={ui("portrait")} alt="" draggable={false} />}
         </button>
+        {journey && nextBoss && (
+          <button className="boss8" aria-label="Мандрівка" onClick={() => { haptic("tap"); onOpenJourney(); }}>
+            <span className="ring"><img src={nextBoss.face} alt="" draggable={false} /></span>
+            <b className="ts">Мандрівка</b>
+            <small className="ts">{journey.current ? `Бос ${journey.done + 1} з ${journey.total}` : "Пройдено!"}</small>
+          </button>
+        )}
         <div className="streak8 ts" title="Перемоги поспіль у рейтинговому та швидкому бою">
           <img src={ui("fire")} alt="" draggable={false} />Серія перемог: {streak}
         </div>

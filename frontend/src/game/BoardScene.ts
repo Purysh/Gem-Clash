@@ -958,6 +958,9 @@ export class BoardScene extends Phaser.Scene {
 
   playEvent(ev: MatchEvent, isMine: boolean, onPoints: PointsCb, gildedMult = 3) {
     return this.enqueue(async () => {
+      // an event can arrive before the first board is drawn (slow start, the bot moves first): nothing to animate yet,
+      // the board itself comes with setBoard
+      if (!this.views.length) return;
       if (ev.type === "swap" && ev.a && ev.b) {
         const pl = this.pendingLocal;
         const already = isMine && pl && pl.a[0] === ev.a[0] && pl.a[1] === ev.a[1] && pl.b[0] === ev.b[0] && pl.b[1] === ev.b[1];

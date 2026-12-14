@@ -22,6 +22,7 @@ from . import avatars as av
 from .db import Database, HeroOwnership, MatchRecord, User, UserAvatar, UserItem, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, ECONOMY_VERSION, REWARDS, STARTER_HEROES,
                       STARTING_BALANCE, level_from_xp)
+from .journey import journey_view
 from .ledger import LedgerError, apply_delta
 from . import progression as prog
 from . import shop
@@ -243,6 +244,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/quests/claim")
     async def claim_quest(body: QuestClaim, user: User = Depends(current_user)):
         return await mutate(user.id, lambda s, u: prog.claim_quest(s, u, body.period, body.quest_id))
+
+    @app.get("/api/journey")
+    async def journey(user: User = Depends(current_user)):
+        async with db.sessions() as s:
+            return await journey_view(s, user)
 
     @app.post("/api/chest/claim")
     async def claim_chest(user: User = Depends(current_user)):

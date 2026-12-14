@@ -300,3 +300,43 @@ def test_stars_payment_flow(tmp_path):
         inv = c.get("/api/progress", headers=H(tok)).json()["inventory"]
         assert sum(1 for i in inv if i["id"] == "star_founder") == 1
         assert c.post("/internal/stars/precheck", json=ev, headers=hs).json() == {"ok": False, "error": "already_owned"}
+
+
+def test_journey_opens_bosses_in_order(client, monkeypatch):
+    from app import matches as mm
+    from app.journey import JOURNEY
+    from engine.match import Command
+
+    monkeypatch.setattr(mm, "choose_command", lambda match, player, diff, rng: Command("forfeit", player))
+    tok = login(client)
+    j = client.get("/api/journey", headers=H(tok)).json()
+    assert [b["state"] for b in j["bosses"]] == ["open"] + ["locked"] * 9 and j["current"] == "panda"
+    assert len(JOURNEY) == 10 and j["bosses"][1]["reward"] == {"coins": 400, "crystals": 15, "xp": 120}
+
+    def start(boss):
+        with client.websocket_connect("/ws") as ws:
+            auth(ws, tok)
+            ws.send_json({"t": "training.start", "hero": "volt", "difficulty": "hard", "boss": boss, "req": 1})
+            last = recv_until(ws, lambda m: m["t"] in ("match.state", "error"))
+            if last["t"] == "error":
+                return last
+            mid, me, seq = last["match_id"], last["you"], 0
+            bot = last["players"][1 - me]
+            while not last["state"]["finished"]:
+                if last["state"]["turn_player"] == me:
+                    from engine.board import Board
+                    a, c = Board.from_snapshot(DEFAULT_RULES, last["state"]["board"]).valid_moves()[0]
+                    seq += 1
+                    ws.send_json({"t": "match.swap", "match_id": mid, "a": list(a), "b": list(c), "seq": seq})
+                last = recv_until(ws, lambda m: m["t"] == "match.event")
+            return {"rewards": last["rewards"], "bot": bot}
+
+    locked = start("raccoon")
+    assert locked["t"] == "error" and locked["code"] == "boss_locked"
+    assert start("panda")["rewards"]["outcome"] == "win"
+    j = client.get("/api/journey", headers=H(tok)).json()
+    assert [b["state"] for b in j["bosses"]][:3] == ["done", "open", "locked"] and j["current"] == "raccoon"
+    won = start("raccoon")
+    assert won["bot"]["name"] == "Єнот Хапко" and won["bot"]["hero"] == "volt"
+    assert won["rewards"]["granted"]["coins"] == 400 and won["rewards"]["granted"]["crystals"] == 15
+    assert client.get("/api/journey", headers=H(tok)).json()["done"] == 2

@@ -24,9 +24,10 @@ from engine.rules import Rules
 
 from .db import Database, HeroOwnership, MatchRecord, User, utcnow
 from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR,
-                      FIRST_BOSS_WIN, RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
+                      RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
 from .kv import KV, MemoryKV
 from .avatars import avatar_url
+from .journey import BOSS_BY_ID, BOSS_BY_NAME, beaten, is_open
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
 from .progression import on_match_finished
@@ -43,8 +44,6 @@ def rounds_for_trophies(trophies: int) -> int:
     return 3 if trophies < 100 else 5
 
 
-# Named training bosses of the journey: id -> (shown name, the bot's skill). Same bot, a face and a name.
-TRAINING_BOSSES = {"panda": ("Панда Жарко", "inferno")}
 
 # Animation allowance added to the turn deadline after every resolved action, so
 # slow phones are not punished for watching cascades.
@@ -303,11 +302,16 @@ class MatchService:
             return existing
         if difficulty not in DIFFICULTIES:
             raise CommandError("bad_difficulty")
-        if boss is not None and boss not in TRAINING_BOSSES:
+        if boss is not None and boss not in BOSS_BY_ID:
             raise CommandError("bad_boss")
         await self._check_hero(user.id, hero)
         if boss is not None:
-            bot_name, bot_hero = TRAINING_BOSSES[boss]
+            # a journey boss: opens after the previous one is beaten, and brings its own strike and difficulty
+            async with self.db.sessions() as s:
+                if not is_open(boss, await beaten(s, user.id)):
+                    raise CommandError("boss_locked")
+            b = BOSS_BY_ID[boss]
+            bot_name, bot_hero, difficulty = b["name"], b["hero"], b["difficulty"]
         else:
             bot_name = f"Бот · {DIFF_NAMES[difficulty]}"
             bot_hero = sorted(HEROES)[secrets.randbelow(len(HEROES))]
@@ -594,11 +598,11 @@ class MatchService:
                         if e is not None:
                             granted[cur] = e.delta
                     if lm.mode == "training" and outcome == "win" and "no_moves" not in flags and not early_forfeit:
-                        boss_id = next((b for b, (nm, _) in TRAINING_BOSSES.items() if nm == lm.names[1 - seat]), None)
-                        if boss_id is not None:
-                            for cur, amount in FIRST_BOSS_WIN.items():
+                        boss = BOSS_BY_NAME.get(lm.names[1 - seat])
+                        if boss is not None:
+                            for cur, amount in boss["reward"].items():
                                 e = await apply_delta(s, user, cur, amount, "first_boss_win", lm.id,
-                                                      f"first_boss:{uid}:{boss_id}:{cur}", floor=0)
+                                                      f"first_boss:{uid}:{boss['id']}:{cur}", floor=0)
                                 if e is not None:
                                     granted[cur] = granted.get(cur, 0) + e.delta
                     p = m.players[seat]

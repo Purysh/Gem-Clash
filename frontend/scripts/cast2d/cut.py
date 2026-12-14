@@ -6,12 +6,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-def cut(sheet, who, names, out="/tmp/art"):
-    im = Image.open(sheet).convert("RGBA"); a = np.array(im)
-    alpha = a[..., 3]
-    mask = alpha > 40
-    mask = ndimage.binary_opening(mask, iterations=1)
-    lab, n = ndimage.label(ndimage.binary_dilation(mask, iterations=6))
+def group(mask, grow):
+    lab, n = ndimage.label(ndimage.binary_dilation(mask, iterations=grow) if grow else mask)
     H, W = mask.shape
     cells = {}
     for i in range(1, n + 1):
@@ -19,8 +15,33 @@ def cut(sheet, who, names, out="/tmp/art"):
         if m.sum() < 1500: continue
         ys, xs = np.nonzero(m)
         cy, cx = ys.mean(), xs.mean()
+        if xs.max() - xs.min() > W * 0.36 or ys.max() - ys.min() > H * 0.45: return None  # two parts glued together
         key = (min(2, int(cy / (H / 3))), min(3, int(cx / (W / 4))))
         cells.setdefault(key, np.zeros_like(mask)); cells[key] |= (lab == i)
+    return cells
+
+def cut(sheet, who, names, out="/tmp/art"):
+    im = Image.open(sheet).convert("RGBA"); a = np.array(im)
+    alpha = a[..., 3]
+    mask = alpha > 40
+    mask = ndimage.binary_opening(mask, iterations=1)
+    H, W = mask.shape
+    # neighbouring parts can sit a few pixels apart: grow as much as keeps all twelve cells separate
+    for grow in (6, 4, 2, 1, 0):
+        cells = group(mask, grow)
+        if cells is not None and len(cells) == 12: break
+    else:
+        # parts touch: cut along the emptiest column / row near every grid line
+        for k in (1, 2, 3):
+            for r in range(3):
+                band = alpha[r * H // 3:(r + 1) * H // 3]
+                x0 = k * W // 4 - 50
+                x = x0 + int(np.argmin(band[:, x0:x0 + 100].astype(int).sum(0)))
+                mask[r * H // 3:(r + 1) * H // 3, x - 1:x + 2] = False
+        for grow in (2, 1, 0):
+            cells = group(mask, grow)
+            if cells is not None and len(cells) == 12: break
+    print("grow", grow)
     os.makedirs(f"{out}/{who}", exist_ok=True)
     for k, (r, c) in enumerate((r, c) for r in range(3) for c in range(4)):
         if (r, c) not in cells: print("missing", names[k]); continue

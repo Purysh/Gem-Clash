@@ -277,6 +277,7 @@ export const api = {
   shop: () => req<Shop>("/api/shop"),
   shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
   shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
+  journey: () => req<Journey>("/api/journey"),
   claimChest: () => req<{ granted: Reward }>("/api/chest/claim", { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
@@ -363,3 +364,10 @@ export class GameSocket {
     this.seq = Math.max(this.seq, serverLast);
   }
 }
+
+export type JourneyBoss = {
+  id: string; name: string; region: string; hero: string; difficulty: string;
+  reward: { coins: number; crystals: number; xp: number };
+  state: "done" | "open" | "locked";
+};
+export type Journey = { bosses: JourneyBoss[]; current: string | null; done: number; total: number };
