@@ -39,7 +39,7 @@ export function Journey({ me, heroes, online, onClose, onFight }: {
   const cur = j && selI >= 0 ? j.bosses[selI] : null;
   const art = (id: string) => BOSSES.find((b) => b.id === id);
   const strike = (id: string) => heroes.find((h) => h.id === id)?.ability_name ?? "";
-  const ring = Math.round(Math.min(window.innerWidth, 520) * 0.2);
+  const u = Math.min(window.innerWidth, 520) / 1024;
 
   return (
     <div className="road3 v8 rd8 jr8" role="dialog" aria-label="Мандрівка">
@@ -74,7 +74,10 @@ export function Journey({ me, heroes, online, onClose, onFight }: {
       </div>
       {j && cur && (
         <footer className="pan8 jf8">
-          <div className="fig" key={cur.id}>{art(cur.id) && <Puppet who={art(cur.id)!.puppet} size={ring * 1.5} mood={cur.state === "locked" ? "idle" : "talk"} talkKey={cur.id} />}</div>
+          {/* the boss stands in a gold ring: head and shoulders, ears and crowns may rise above the ring */}
+          <div className="fig" key={cur.id}>
+            <div className="cut">{art(cur.id) && <Puppet who={art(cur.id)!.puppet} size={Math.round(410 * u)} mood={cur.state === "locked" ? "idle" : "talk"} talkKey={cur.id} />}</div>
+          </div>
           <div className="info">
             <b className="nm ts">{cur.name}</b>
             <span className="rg ts"><img src={ui("laurel")} alt="" />{cur.region}<img className="flip" src={ui("laurel")} alt="" /></span>
