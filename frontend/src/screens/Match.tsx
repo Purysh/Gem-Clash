@@ -152,7 +152,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
                 flyScore(`+${n}`, px, py, root?.querySelector(mine ? ".m8-score .s.me" : ".m8-score .s.op") ?? null, gold);
                 if (charged > 0) {
                   const fi = SKILL_FRUIT[msg.players[ev.player]?.hero];
-                  flyCharge(fi !== undefined ? fruitUrl(`gem_${fi}`) : null, px, py, root?.querySelector(mine ? ".m8-sr .sk6.mine" : ".m8-sr .sk6.op") ?? null, charged);
+                  flyCharge(fi !== undefined ? fruitUrl(`gem_${fi}`) : null, px, py, root?.querySelector(mine ? ".m8-sr .sk6.mine" : ".m8-sr .sk6.op") ?? null, charged, mine ? "#7ff0ff" : "#ff8fd0");
                   charged = 0;
                 }
               },
@@ -473,7 +473,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
           )}
           {turnBanner && (
             <div key={turnBanner.id} className={`turn-banner ${turnBanner.mine ? "mine" : ""}`}>
-              {turnBanner.mine ? "Ваш хід" : "Хід суперника"}
+              {turnBanner.mine ? "Твій хід" : "Хід суперника"}
             </div>
           )}
           {toast && <div className="toast">{toast}</div>}
@@ -586,7 +586,6 @@ const SKILL_TINT: Record<string, string> = { inferno: "red", frost: "orange", vo
 export function SkillCard({ p, cost, ready, name, onUse, mine, wide }: {
   p: PlayerView; cost: number; ready: boolean; name: string; onUse?: () => void; mine?: boolean; wide?: boolean;
 }) {
-  const pct = Math.min(100, (100 * p.energy) / Math.max(1, cost));
   const fi = SKILL_FRUIT[p.hero];
   return (
     <button className={`sk6 ${mine ? "mine" : "op"} ${wide ? "wide" : ""} t-${SKILL_TINT[p.hero] ?? "gold"} ${ready ? "ready" : ""}`}
@@ -599,7 +598,10 @@ export function SkillCard({ p, cost, ready, name, onUse, mine, wide }: {
           <em className="ts">{Math.min(p.energy, cost)}/{cost}</em>
           {ready && <u>ТИСНИ!</u>}
         </span>
-        <span className="sk6-bar seg" style={{ ["--n" as string]: cost }}><i style={{ width: `${pct}%` }} /></span>
+        {/* one cell per charge point: a cell lights up as each point arrives (a width in % stayed empty on iPhone) */}
+        <span className="sk6-bar cells" style={{ ["--n" as string]: cost }}>
+          {Array.from({ length: cost }, (_, k) => <i key={k} className={k < Math.min(p.energy, cost) ? "on" : ""} />)}
+        </span>
       </span>
     </button>
   );

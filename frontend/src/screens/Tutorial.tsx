@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { HeroInfo } from "../api";
 import { FRUIT_SPRITES, fruitUrl } from "../game/fruitSprites";
 import { HERO_THEME, SKILL_TAG, SkillIcon } from "../heroes";
-import { SkillDemo } from "../game/SkillDemo";
+import { StrikeDemo } from "../game/StrikeDemo";
 import { haptic } from "../telegram";
 import { CombosList, SpecialsList } from "./SpecialsHelp";
 
@@ -39,7 +39,7 @@ export function Tutorial({ heroes, first, current, onDone }: {
         {s.fruits && i !== 1 ? (
           <div className="tut-fruits">{s.fruits.map((f, k) => fruit(f) && <img key={k} src={fruit(f)} alt="" style={{ animationDelay: `${k * 0.12}s` }} />)}</div>
         ) : (
-          <SkillDemo key={hero} skill={hero} size={210} />
+          <StrikeDemo key={hero} skill={hero} size={230} />
         )}
       </div>
       <div className="bubble">
