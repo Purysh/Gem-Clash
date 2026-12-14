@@ -44,10 +44,19 @@ def clean_tg_photo(url: object) -> Optional[str]:
     return url
 
 
+# Absolute server address for uploaded avatars (PUBLIC_BASE_URL): the store apps load the game from the
+# device, so a server-relative "/api/..." picture would not resolve there. Empty = relative (Telegram).
+PUBLIC_BASE = ""
+
+
+def upload_url(user: User) -> str:
+    return f"{PUBLIC_BASE}/api/avatars/{user.id}.webp?v={user.avatar_ver}"
+
+
 def avatar_url(user: User) -> Optional[str]:
     """What the client shows; None means 'use the hero portrait'."""
     if user.avatar_kind == "upload" and user.avatar_ver > 0:
-        return f"/api/avatars/{user.id}.webp?v={user.avatar_ver}"
+        return upload_url(user)
     if user.avatar_kind in ("auto", "tg"):
         return user.tg_photo_url
     return None

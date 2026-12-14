@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     iap_enabled: bool = False
     # Public store pages; when set, the Telegram version shows "play on your phone" with a link code.
     app_store_url: str = ""
+    # https address of this server, e.g. https://play.gemclash.app (absolute avatar links for the apps)
+    public_base_url: str = ""
     play_store_url: str = ""
 
     def check(self) -> None:

@@ -106,6 +106,7 @@ class StarsEvent(BaseModel):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    av.PUBLIC_BASE = settings.public_base_url.rstrip("/")
     db = Database(settings.database_url)
     kv = make_kv(settings.redis_url)
     service = MatchService(db, bot_think_ms=settings.bot_think_ms, kv=kv)
@@ -385,7 +386,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "daily_win_bonus": {"count": DAILY_WIN_BONUS_COUNT, "last_crystals": DAILY_WIN_LAST_CRYSTALS},
             "trophy_road_claimable": road,
             "avatar": av.avatar_url(user), "avatar_kind": user.avatar_kind,
-            "has_tg_photo": bool(user.tg_photo_url), "tg_photo": user.tg_photo_url, "upload_url": f"/api/avatars/{user.id}.webp?v={user.avatar_ver}" if has_upload else None,
+            "has_tg_photo": bool(user.tg_photo_url), "tg_photo": user.tg_photo_url, "upload_url": av.upload_url(user) if has_upload else None,
             "active_match_id": active.id if active else None,
         }
 

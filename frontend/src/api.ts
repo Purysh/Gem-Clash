@@ -1,6 +1,7 @@
 // REST + WebSocket client. The server is the source of truth: the client only
 // sends intents and renders what the server returns.
 import { inTelegram, tg } from "./telegram";
+import { apiUrl, isNative, platform, wsUrl } from "./platform";
 
 export type PieceJ = [number, string] | [number, string, number]; // [color, special, gilded?]
 export type BoardJ = (PieceJ | null)[][];
@@ -180,7 +181,12 @@ export type HeroInfo = {
   description: string;
 };
 
+export type AppsConfig = { mobile_auth: boolean; iap: boolean; app_store_url: string | null; play_store_url: string | null };
+let appsConfig: AppsConfig | null = null;
+/** What the server allows for the store apps (known after the first api.config()). */
+export const getApps = () => appsConfig;
 export type PublicConfig = {
+  apps?: AppsConfig;
   rules: Record<string, number | string | boolean>;
   heroes: HeroInfo[];
   rewards: Record<string, Record<string, number>>;
@@ -196,13 +202,18 @@ export class ApiError extends Error {
   }
 }
 
+export type Session = { token: string; expires_at: number };
+export interface IapProduct { product_id: string; item_id: string; name: string; owned: boolean }
+export interface IapResult { ok: boolean; duplicate: boolean; item_id: string; title: string; granted: boolean }
+export { isNative, platform };
+
 export interface ShopItem { id: string; name: string; price: number; currency: "coins" | "stars"; owned: boolean }
 export interface Shop { stars_enabled: boolean; coins: number; items: ShopItem[] }
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(path, { ...init, headers: { ...headers, ...(init.headers as object) } });
+  const r = await fetch(apiUrl(path), { ...init, headers: { ...headers, ...(init.headers as object) } });
   if (!r.ok) {
     let code = String(r.status);
     try {
@@ -227,10 +238,21 @@ function devId(): number {
   return id;
 }
 
+/** Use a session the server just issued (Apple / Google / Telegram-code login in the apps). */
+export function adoptSession(res: { token: string; expires_at: number }) {
+  token = res.token;
+  tokenExp = res.expires_at;
+  scheduleRefresh();
+}
+
 export async function login(): Promise<void> {
   let res: { token: string; expires_at: number };
   if (inTelegram && tg) {
     res = await req("/api/auth/telegram", { method: "POST", body: JSON.stringify({ init_data: tg.initData }) });
+  } else if (isNative) {
+    // store apps: the device's guest account (or the account it was moved to by Apple / Google / Telegram code)
+    const { deviceSecret } = await import("./native/device");
+    res = await req("/api/auth/guest", { method: "POST", body: JSON.stringify({ device_secret: await deviceSecret() }) });
   } else if (DEV_AUTH) {
     res = await req("/api/auth/dev", {
       method: "POST",
@@ -262,7 +284,7 @@ function scheduleRefresh() {
 
 export const api = {
   me: () => req<Me>("/api/me"),
-  config: () => req<PublicConfig>("/api/config"),
+  config: () => req<PublicConfig>("/api/config").then((c) => ((appsConfig = c.apps ?? null), c)),
   prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string }) =>
     req("/api/me/prefs", { method: "POST", body: JSON.stringify(p) }),
   progress: () => req<Progress>("/api/progress"),
@@ -276,6 +298,17 @@ export const api = {
   claimRoad: (n: number) => req<{ granted: RoadReward }>(`/api/trophy-road/${n}/claim`, { method: "POST" }),
   shop: () => req<Shop>("/api/shop"),
   shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
+  account: () => req<{ logins: { telegram: boolean; apple: boolean; google: boolean } }>("/api/account"),
+  deleteAccount: () => req<{ ok: boolean }>("/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "DELETE" }) }),
+  linkCode: () => req<{ code: string; expires_in: number }>("/api/link/code", { method: "POST" }),
+  authProvider: (provider: "apple" | "google", body: { id_token: string; authorization_code?: string; device_secret: string }) =>
+    req<Session & { switched: boolean }>(`/api/auth/${provider}`, { method: "POST", body: JSON.stringify(body) }),
+  authLinkCode: (code: string, device_secret: string) =>
+    req<Session>("/api/auth/link-code", { method: "POST", body: JSON.stringify({ code, device_secret }) }),
+  iapProducts: () => req<{ products: IapProduct[] }>("/api/iap/products"),
+  iapApple: (jws: string) => req<IapResult>("/api/iap/apple", { method: "POST", body: JSON.stringify({ jws }) }),
+  iapGoogle: (product_id: string, purchase_token: string) =>
+    req<IapResult>("/api/iap/google", { method: "POST", body: JSON.stringify({ product_id, purchase_token }) }),
   shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
   journey: () => req<Journey>("/api/journey"),
   claimChest: () => req<{ granted: Reward }>("/api/chest/claim", { method: "POST" }),
@@ -297,8 +330,7 @@ export class GameSocket {
 
   connect() {
     this.closed = false;
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const ws = new WebSocket(wsUrl("/ws"));
     this.ws = ws;
     this.setStatus("connecting");
     ws.onopen = () => ws.send(JSON.stringify({ t: "auth", token }));
