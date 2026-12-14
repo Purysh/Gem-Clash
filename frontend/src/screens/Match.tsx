@@ -263,7 +263,8 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
   const opRaw = shown.players[1 - me];
   // a named boss of the journey shows its face instead of the robot
   const boss = opRaw.is_bot ? BOSSES.find((b) => b.name === opRaw.name) : undefined;
-  const opP: PlayerView = boss ? { ...opRaw, avatar: boss.face, is_bot: false } : opRaw;
+  // a long boss name does not fit the name plate: there the boss goes by the nickname ("Професорка")
+  const opP: PlayerView = boss ? { ...opRaw, name: boss.name.length > 11 ? boss.name.split(" ")[1] : boss.name, avatar: boss.face, is_bot: false } : opRaw;
   // the host opens a boss fight right after the VS screen
   const [hostLine, setHostLine] = useState(false);
   useEffect(() => {
@@ -293,7 +294,7 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
             <small className="pl me ts">{meP.name}</small>
           </div>
           <div className="r8-op">
-            {opRaw.is_bot ? <Puppet who={boss?.puppet ?? "zharko"} size={Math.round(Math.min(window.innerWidth, 520) * 0.34)} mood={outcome === "win" ? "sad" : "cheer"} />
+            {opRaw.is_bot ? <Puppet who={boss?.puppet ?? "zharko"} size={Math.round(Math.min(window.innerWidth, 520) * 0.44)} mood={outcome === "win" ? "sad" : "cheer"} />
               : <span className="pava8 op"><img src={opP.avatar || ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" /></span>}
             <small className="pl op ts">{opP.name}</small>
           </div>
