@@ -22,6 +22,9 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), default="")
     language: Mapped[str] = mapped_column(String(8), default="uk")
+    # ISO country shown as a flag beside the name; guessed from the Telegram language, the player can change it
+    country: Mapped[str] = mapped_column(String(2), default="", server_default="")
+    ui_language: Mapped[str | None] = mapped_column(String(8), nullable=True)  # chosen in the game; else Telegram's
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     banned: Mapped[bool] = mapped_column(Boolean, default=False)

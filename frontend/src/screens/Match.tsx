@@ -5,6 +5,7 @@ import type Phaser from "phaser";
 import { api, type GameSocket, type HeroInfo, type MatchView, type Me, type PlayerView } from "../api";
 import { BoardScene, createBoardGame } from "../game/BoardScene";
 import { Avatar, HERO_THEME, SkillIcon } from "../heroes";
+import { Flag } from "../flags";
 import { haptic, setClosingConfirmation } from "../telegram";
 import { sfx } from "../sound";
 import { SpecialsHelp } from "./SpecialsHelp";
@@ -389,11 +390,13 @@ export function MatchScreen({ initial, sock, heroes, me: account, onExit, onRema
           <div className="half l">
             <Avatar url={meP.avatar} name={meP.name} size={124} ring="var(--me)" />
             <b className="ol">{meP.name}</b>
+            <span className="vs-meta"><Flag cc={meP.country} size={15} />{!!meP.trophies && <><img src={ui("trophy")} alt="" />{meP.trophies}</>}</span>
             <div className="vs-skill" title={heroInfo(meP.hero)?.ability_name}><SkillIcon skill={meP.hero} size={76} /></div>
           </div>
           <div className="half r">
             <Avatar url={opP.avatar} name={opP.name} bot={opP.is_bot} size={124} ring="var(--op)" />
             <b className="ol">{opP.name}</b>
+            {!opRaw.is_bot && <span className="vs-meta"><Flag cc={opP.country} size={15} />{!!opP.trophies && <><img src={ui("trophy")} alt="" />{opP.trophies}</>}</span>}
             <div className="vs-skill" title={heroInfo(opP.hero)?.ability_name}><SkillIcon skill={opP.hero} size={76} /></div>
           </div>
           <div className="vs-t">VS</div>
@@ -554,7 +557,7 @@ export function Fighter({ p, active, label, right, mood, figure }: {
         {figure ? <Puppet who={figure} size={Math.round(330 * a)} mood={PUPPET_MOOD[mood?.m ?? ""] ?? "idle"} />
           : <span className="pava8"><img src={p.avatar && !broken ? p.avatar : ui("ava")} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} /></span>}
       </div>
-      <div className="nm ts"><b>{p.name}</b>{label && <em>{label}</em>}</div>
+      <div className="nm ts">{!p.is_bot && <Flag cc={p.country} size={11} />}<b>{p.name}</b>{label && <em>{label}</em>}</div>
     </div>
   );
 }

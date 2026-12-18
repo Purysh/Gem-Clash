@@ -42,6 +42,8 @@ export type PlayerView = {
   avatar?: string | null;
   avatar_custom?: boolean;
   user_id?: number | null;
+  country?: string;
+  trophies?: number;
 };
 
 export type MatchView = {
@@ -146,6 +148,8 @@ export type Me = {
   crystals: number;
   xp: number;
   trophies: number;
+  country?: string;
+  language?: string;
   level: number;
   level_xp: number;
   level_xp_needed: number;
@@ -272,7 +276,7 @@ export interface Invites {
 export const api = {
   me: () => req<Me>("/api/me"),
   config: () => req<PublicConfig>("/api/config"),
-  prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string }) =>
+  prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string; country?: string; language?: string }) =>
     req("/api/me/prefs", { method: "POST", body: JSON.stringify(p) }),
   progress: () => req<Progress>("/api/progress"),
   unlockHero: (id: string) => req<{ ok: boolean }>(`/api/heroes/${id}/unlock`, { method: "POST" }),

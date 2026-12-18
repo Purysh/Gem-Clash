@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Invites, type Me } from "../api";
 import { AvatarPicker } from "./AvatarPicker";
+import { FLAGS, Flag, countryName } from "../flags";
 import { appLink, duelLink, getPrefs, haptic, openOutside, setPref, shareLink, systemShare } from "../telegram";
 
 export type PanelId = "settings" | "training" | "duel" | "avatar" | "invite";
@@ -24,7 +25,7 @@ export function PlayerBar({ me }: { me: Me }) {
   return (
     <header className="pbar8">
       <Ava8 me={me} />
-      <div className="pb8-name"><b className="ts">{me.first_name || "Гравець"}</b></div>
+      <div className="pb8-name"><Flag cc={me.country} size={12} /><b className="ts">{me.first_name || "Гравець"}</b></div>
       <span className="pb8-lvl ts" title="Рівень акаунта">Рів. {me.level}</span>
       <span className="pb8-pill coin ts" title="Монети"><img src={ui("coin2")} alt="" />{me.coins}</span>
       <span className="pb8-pill gem ts" title="Кристали"><img src={ui("gem2")} alt="" />{me.crystals}</span>
@@ -134,6 +135,17 @@ export function MenuPanel(props: {
               </label>
             ))}
             <p className="hint">Без повних анімацій гра вмикає економний режим ефектів для слабких телефонів. Він також вмикається сам, якщо телефон не тягне.</p>
+            <label className="toggle">
+              <span>Країна <Flag cc={me.country} size={14} /></span>
+              <select className="sel9" value={me.country ?? ""} onChange={async (e) => {
+                await api.prefs({ country: e.target.value }).catch(() => undefined);
+                await props.onMeChanged();
+              }}>
+                <option value="">—</option>
+                {[...FLAGS].sort((a, b) => countryName(a).localeCompare(countryName(b))).map((cc) =>
+                  <option key={cc} value={cc}>{countryName(cc)}</option>)}
+              </select>
+            </label>
             <h3>Підтримка</h3>
             <p className="hint">Напишіть боту команду <b>/support</b>, щоб зв'язатися з командою гри. Питання щодо оплат: <b>/paysupport</b>. Правила: <b>/terms</b>. Ваш ID гравця: {me.id}</p>
           </>

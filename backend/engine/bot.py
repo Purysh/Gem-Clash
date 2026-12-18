@@ -56,3 +56,31 @@ def choose_command(match: Match, player: int, difficulty: str, bot_rng: Rng) -> 
     top = [i for s, i in scored if s == best]
     a, b = moves[top[bot_rng.randint(len(top))]]
     return Command("swap", player, a, b)
+
+
+def choose_human(match: Match, player: int, skill: float, bot_rng: Rng) -> Command:
+    """An opponent that plays like a person of the given skill (0..1): it sees good moves, but not
+    always the best one, sometimes holds its charged strike for a turn and rarely spends the rolling pin."""
+    p = match.players[player]
+    pct = lambda: bot_rng.randint(1000) / 1000  # noqa: E731
+    if not match.ability_used and p.energy >= match.rules.cost_for(p.hero) and pct() < 0.35 + 0.6 * skill:
+        return Command("ability", player)
+    if match.rules.perks and "hammer" not in p.perks_used and pct() < 0.06 + 0.12 * skill:
+        specials = [c for c in match.board.all_cells() if match.board.at(c).special]
+        if specials:
+            return Command("hammer", player, specials[bot_rng.randint(len(specials))])
+    moves = match.board.valid_moves()
+    if not moves:
+        return Command("timeout", player)
+    if pct() < 0.1 * (1 - skill):  # a plain miss: just some move that works
+        a, b = moves[bot_rng.randint(len(moves))]
+        return Command("swap", player, a, b)
+    scored = sorted(((_immediate_value(match.board, a, b), bot_rng.randint(1 << 30), i)
+                     for i, (a, b) in enumerate(moves)), reverse=True)
+    if pct() < skill:
+        pick = scored[0]
+    else:  # a decent move, not the best: one of the good ones it noticed
+        k = min(len(scored), 2 + int((1 - skill) * 8))
+        pick = scored[bot_rng.randint(k)]
+    a, b = moves[pick[2]]
+    return Command("swap", player, a, b)

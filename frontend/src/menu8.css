@@ -648,3 +648,14 @@ button.pk8:disabled:not(.used) { opacity: 1; filter: saturate(.7) brightness(.8)
 .inv9-row, .inv9 .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .inv9-card { min-width: 0; }
 @media (max-width: 340px) { .inv9-gift { font-size: 15px; gap: 5px; } .inv9-gift img { width: 18px; height: 18px; } .inv9-card small { font-size: 10px; } }
+
+/* flags + search v9 */
+.flag9 { display: inline-block; vertical-align: -1px; border-radius: 2px; box-shadow: 0 0 0 1px #0006; margin-right: 4px; object-fit: cover; flex: none; }
+.vs-meta { display: inline-flex; align-items: center; gap: 3px; font-weight: 900; font-size: 14px; color: #ffe9a8; text-shadow: 0 2px 0 #0008; }
+.vs-meta img:not(.flag9) { width: 16px; height: 16px; object-fit: contain; margin-left: 4px; }
+.m8-f .nm .flag9 { margin-right: 3px; }
+.srch9-flags { display: flex; justify-content: center; gap: 8px; height: 22px; margin: 4px 0 2px; }
+.srch9-flags .flag9 { width: 29px; height: 22px; opacity: .35; transform: scale(.85); transition: opacity .3s, transform .3s; }
+.srch9-flags .on .flag9 { opacity: 1; transform: scale(1.15); box-shadow: 0 0 0 1px #0006, 0 0 10px #ffe08a; }
+.srch9-found { font-weight: 900; color: #9dff8a; animation: inv9pop .4s cubic-bezier(.2,1.6,.4,1) both; }
+.sel9 { max-width: 55%; font: inherit; font-weight: 800; padding: 6px 8px; border-radius: 10px; border: 2px solid #ffffff40; background: #241060; color: #fff; }

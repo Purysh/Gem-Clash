@@ -262,6 +262,7 @@ export function App() {
         <Searching
           mode={queue.mode}
           since={queue.since}
+          lang={me.language}
           onCancel={() => {
             sock.send({ t: "queue.leave" });
             setQueue(null);

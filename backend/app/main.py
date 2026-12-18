@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import asyncio
 import hmac
 import json
@@ -26,7 +27,7 @@ from .journey import journey_view
 from .ledger import LedgerError, apply_delta
 from . import progression as prog
 from . import shop
-from . import invites
+from . import ghosts, invites
 from .kv import make_kv
 from .matches import MatchService
 from .rating import league_for, league_progress
@@ -62,6 +63,8 @@ class Prefs(BaseModel):
     selected_hero: str | None = None
     selected_title: str | None = Field(default=None, max_length=64)
     tutorial_done: bool | None = None
+    country: str | None = Field(default=None, max_length=2)
+    language: str | None = Field(default=None, max_length=8)
 
 
 class StarsEvent(BaseModel):
@@ -113,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         s.add(HeroOwnership(user_id=user.id, hero_id=h, source="starter"))
                     s.add(UserItem(user_id=user.id, item_id="newcomer", kind="title", source="starter"))
                     await invites.attach(s, user, start_param)
+                    user.country = ghosts.country_for_language(tg.get("language_code"))
                 user.username = (tg.get("username") or None)
                 user.first_name = str(tg.get("first_name") or "")[:128]
                 if from_telegram:  # initData carries photo_url only if the user allows it
@@ -179,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "id": user.id, "first_name": user.first_name, "username": user.username,
             "coins": user.coins, "crystals": user.crystals, "xp": user.xp, "trophies": user.trophies,
+            "country": user.country, "language": user.ui_language or user.language,
             "level": level, "level_xp": into, "level_xp_needed": need,
             "league": league_for(user.trophies), "league_progress": league_progress(user.trophies),
             "ranked_played": user.ranked_played, "ranked_won": user.ranked_won,
@@ -222,6 +227,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         if item is None:
                             raise HTTPException(400, "title_not_owned")
                         u.selected_title = body.selected_title
+                if body.country is not None:
+                    if body.country and not (len(body.country) == 2 and body.country.isalpha() and body.country.isupper()):
+                        raise HTTPException(400, "bad_country")
+                    u.country = body.country
+                if body.language is not None:
+                    if not re.fullmatch(r"[a-z]{2}(-[a-zA-Z]{2,4})?", body.language):
+                        raise HTTPException(400, "bad_language")
+                    u.ui_language = body.language
                 if body.tutorial_done is not None:
                     u.tutorial_done = u.tutorial_done or body.tutorial_done
         return {"ok": True}
