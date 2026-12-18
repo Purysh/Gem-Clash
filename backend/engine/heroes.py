@@ -26,40 +26,38 @@ class Hero:
 HEROES: dict[str, Hero] = {
     h.id: h
     for h in [
-        Hero("inferno", "Inferno", RED, "firestorm", "Вогняний шторм",
-             "Підриває Вихор у випадковому місці й залишає на полі ще один."),
-        Hero("frost", "Frost", BLUE, "ice_cross", "Крижаний хрест",
-             "Очищає рядок і стовпець, де найбільше чорниць."),
-        Hero("volt", "Volt", YELLOW, "chain_lightning", "Ланцюгова блискавка",
-             "Запускає 2 Списи з випадкових фруктів."),
-        Hero("forest", "Forest", GREEN, "bloom", "Розквіт",
-             "Перетворює 7 випадкових фруктів на кавуни."),
-        Hero("cosmos", "Cosmos", PURPLE, "singularity", "Сингулярність",
-             "Ставить на поле Ядро: поміняй його з фруктом, щоб знищити всі такі фрукти."),
-        Hero("king", "King", -1, "royal_decree", "Королівський указ",
-             "Дає +1 хід і ставить на поле Вихор. Заряджається каскадами і спецфруктами."),
+        Hero("inferno", "Inferno", RED, "firestorm", "Полум'я",
+             "Підриває дві Бомби у випадкових місцях."),
+        Hero("frost", "Frost", BLUE, "ice_cross", "Мороз",
+             "Очищає рядок і стовпець, де найбільше ананасів."),
+        Hero("volt", "Volt", YELLOW, "chain_lightning", "Розряд",
+             "Запускає 2 Ножі або Кинжали з випадкових фруктів."),
+        Hero("forest", "Forest", GREEN, "bloom", "Листопад",
+             "Перетворює 8 випадкових фруктів на кавуни."),
+        Hero("cosmos", "Cosmos", PURPLE, "singularity", "Чорна діра",
+             "Ставить на поле Блискавку: поміняй її з фруктом, щоб знищити всі такі фрукти."),
+        Hero("king", "King", -1, "royal_decree", "Золотий дощ",
+             "Дає +1 хід і ставить на поле Бомбу. Заряджається каскадами і спецфруктами."),
     ]
 }
 
 
-# Cosmos' prism is strong, so it charges more slowly (about 2 energy per 3 purple gems).
-ENERGY_RATE = {"cosmos": (2, 3)}
-
-
-def energy_gain(hero: Hero, res: Resolution) -> int:
+def energy_gain(hero: Hero, res: Resolution, rules=None) -> int:
     if hero.color >= 0:
-        num, den = ENERGY_RATE.get(hero.id, (1, 1))
+        # Cosmos' charge rate is a rule (rules 1.2.0: 2 energy per 3 plums)
+        num, den = (rules.cosmos_energy_num, rules.cosmos_energy_den) if hero.id == "cosmos" and rules else \
+            ((2, 3) if hero.id == "cosmos" else (1, 1))
         return (res.destroyed_by_color.get(hero.color, 0) * num + den - 1) // den
     # King: cascades after the first step + every special triggered
     cascades = max(0, len([s for s in res.steps if s.kind != "shuffle"]) - 1)
-    return 3 * cascades + 2 * res.specials_triggered
+    return 3 * cascades + (rules.king_special_energy if rules else 2) * res.specials_triggered
 
 
 def _normal_cells(board: Board) -> list:
     return [x for x in board.all_cells() if (p := board.at(x)) and not p.special and p.color >= 0]
 
 
-def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
+def apply_ability(hero: Hero, board: Board, rng: Rng, rules=None) -> tuple[Resolution, int]:
     """Resolve an ability. Returns (resolution, extra_moves_granted)."""
     if hero.ability == "royal_decree":
         cell = rng.sample(_normal_cells(board), 1)[0]
@@ -77,7 +75,7 @@ def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
             p = Piece(board.grid[r][c].color, BOMB)
             board.grid[r][c] = p
             step.converted.append((r, c, p))
-        step.cleared, step.triggered = board.detonate(cells[:1])
+        step.cleared, step.triggered = board.detonate(cells[:rules.firestorm_detonate if rules else 1])
     elif hero.ability == "ice_cross":
         n = board.n
         rows = [sum(1 for c in range(n) if (p := board.grid[r][c]) and p.color == BLUE) for r in range(n)]
@@ -96,7 +94,7 @@ def apply_ability(hero: Hero, board: Board, rng: Rng) -> tuple[Resolution, int]:
         step.cleared, step.triggered = board.detonate(cells)
     elif hero.ability == "bloom":
         candidates = [x for x in _normal_cells(board) if board.at(x).color != GREEN]
-        for r, c in rng.sample(candidates, 7):
+        for r, c in rng.sample(candidates, rules.bloom_count if rules else 7):
             p = Piece(GREEN)
             board.grid[r][c] = p
             step.converted.append((r, c, p))

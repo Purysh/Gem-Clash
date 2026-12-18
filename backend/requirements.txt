@@ -7,3 +7,4 @@ alembic
 pydantic-settings
 aiogram==3.34.0
 redis>=5
+Pillow>=12

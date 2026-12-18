@@ -30,7 +30,7 @@ export function localSwapValid(board: BoardJ, a: Cell, b: Cell): boolean {
   const pa = board[a[0]][a[1]], pb = board[b[0]][b[1]];
   if (!pa || !pb) return false;
   if (pa[1] && pb[1]) return true;
-  if (pa[1] === "prism" || pb[1] === "prism") return true;
+  if (pa[1] || pb[1]) return true; // rules 1.4.0: a special dragged onto any neighbour fires from its new cell
   const g = board.map((row) => row.slice());
   g[a[0]][a[1]] = pb;
   g[b[0]][b[1]] = pa;

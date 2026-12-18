@@ -1,4 +1,5 @@
-// Small synthesized sound set (original, no external assets).
+// Game sounds: every one is a real recording (CC0 packs, mixed for GEM CLASH; see public/sfx/CREDITS.md).
+// Nothing is synthesized. Files load once on the first gesture; a sound that isn't decoded yet is skipped.
 import { getPrefs } from "./telegram";
 
 let ctx: AudioContext | null = null;
@@ -14,120 +15,28 @@ function ac(): AudioContext | null {
   }
 }
 
-function tone(freq: number, dur: number, type: OscillatorType = "sine", gain = 0.08, delay = 0) {
-  const a = ac();
-  if (!a) return;
-  const t0 = a.currentTime + delay;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  o.frequency.exponentialRampToValueAtTime(freq * 1.5, t0 + dur);
-  g.gain.setValueAtTime(gain, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
-}
-
-let white: AudioBuffer | null = null;
-
-/**
- * Filtered noise burst from one cached white-noise buffer (no allocation per hit):
- * juicy splashes, crunches, blade swishes.
- */
-function noise(
-  dur: number, freq: number, q: number, gain: number,
-  { sweepTo, type = "bandpass", delay = 0, attack = 0.003 }: { sweepTo?: number; type?: BiquadFilterType; delay?: number; attack?: number } = {},
-) {
-  const a = ac();
-  if (!a) return;
-  if (!white) {
-    white = a.createBuffer(1, a.sampleRate, a.sampleRate);
-    const d = white.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  const t0 = a.currentTime + delay;
-  const src = a.createBufferSource();
-  src.buffer = white;
-  const f = a.createBiquadFilter();
-  f.type = type;
-  f.Q.value = q;
-  f.frequency.setValueAtTime(freq, t0);
-  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
-  const g = a.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(f).connect(g).connect(a.destination);
-  src.start(t0, Math.random() * 0.5);
-  src.stop(t0 + dur + 0.02);
-}
-
-/** Pitched blip that slides from f0 to f1 (pops, thumps, the plum stone's knock). */
-function slide(f0: number, f1: number, dur: number, type: OscillatorType, gain: number, delay = 0) {
-  const a = ac();
-  if (!a) return;
-  const t0 = a.currentTime + delay;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f0, t0);
-  o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  g.gain.setValueAtTime(gain, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
-}
-
-/** Each fruit sounds like itself when it is cut. v = loudness 0..1 (grows with how many were cut). */
-const FRUIT_SFX: ((v: number) => void)[] = [
-  // apple: crisp bite crunch, a few dry cracks and a short wet tail
-  (v) => {
-    [0, 0.022, 0.05].forEach((d, k) => noise(0.035, 2600 + k * 500, 1.2, 0.3 * v, { delay: d }));
-    noise(0.16, 1400, 0.8, 0.14 * v, { delay: 0.03, sweepTo: 700 });
-    slide(190, 120, 0.07, "sine", 0.08 * v);
-  },
-  // blueberry: a round wet pop
-  (v) => {
-    slide(950, 240, 0.07, "sine", 0.13 * v);
-    noise(0.1, 1300, 2.2, 0.2 * v, { delay: 0.01, sweepTo: 600 });
-  },
-  // lemon: zesty spritz, a fine hiss with a little squeak
-  (v) => {
-    noise(0.22, 6500, 0.7, 0.2 * v, { type: "highpass", sweepTo: 3500, attack: 0.01 });
-    slide(1500, 1900, 0.05, "triangle", 0.035 * v, 0.02);
-    noise(0.12, 1800, 1.5, 0.12 * v, { delay: 0.02 });
-  },
-  // watermelon: deep crunching crack, a thump and a long juicy squelch
-  (v) => {
-    noise(0.09, 900, 0.6, 0.45 * v, { type: "lowpass" });
-    [0, 0.018, 0.04, 0.07].forEach((d, k) => noise(0.03, 1800 + k * 350, 1.1, 0.25 * v, { delay: d }));
-    slide(110, 48, 0.22, "sine", 0.22 * v);
-    noise(0.34, 1100, 1.8, 0.24 * v, { delay: 0.06, sweepTo: 260, attack: 0.02 });
-  },
-  // plum: soft squelch, then the stone knocks
-  (v) => {
-    noise(0.2, 700, 1.6, 0.26 * v, { sweepTo: 240, attack: 0.012 });
-    slide(1250, 900, 0.045, "triangle", 0.09 * v, 0.11);
-    slide(620, 480, 0.06, "sine", 0.06 * v, 0.11);
-  },
-];
-
-/*
- * Recorded fruit cuts (public/sfx, mixed from CC0 recordings, see CREDITS.md): two variants per fruit,
- * loaded once on the first sound and played with a small random pitch so repeats don't sound identical.
- * Until they are decoded (or if loading fails) the synthesized FRUIT_SFX above stand in.
- */
 const FRUIT_SAMPLES = ["apple", "berry", "lemon", "melon", "plum"];
+const SKILLS = ["volt", "inferno", "frost", "forest", "cosmos", "king"];
 const SAMPLE_FILES: Record<string, string[]> = {
   ...Object.fromEntries(FRUIT_SAMPLES.map((n) => [n, [`${n}_0`, `${n}_1`]])),
+  ...Object.fromEntries(SKILLS.map((s) => [`sk_${s}`, [`sk_${s}`]])),
   lance: ["sp_lance"],
   vortex: ["sp_vortex"],
   core: ["sp_core"],
   forge: ["forge"],
   comboCharge: ["combo_charge"],
+  tap: ["tap"],
+  select: ["select"],
+  swap: ["swap"],
+  swish: ["swish"],
+  invalid: ["invalid"],
+  land: ["land"],
+  combo: ["combo"],
+  gold: ["gold"],
+  turn: ["turn"],
+  win: ["win"],
+  lose: ["lose"],
+  reward: ["reward"],
 };
 const samples: Record<string, AudioBuffer[]> = {};
 let samplesRequested = false;
@@ -145,25 +54,32 @@ function loadSamples(a: AudioContext) {
           const buf = await a.decodeAudioData(await res.arrayBuffer());
           (samples[key] ??= []).push(buf);
         } catch {
-          /* keep the synthesized fallback */
+          /* a missing file just stays silent */
         }
       })();
 }
 
-/** Plays a recorded sample; false when it isn't loaded (yet), so the caller can fall back. */
-function playSample(key: string, v: number, pitchJitter = 0.12): boolean {
+/**
+ * Plays a recorded sample at volume `v` (0..1) with a small random pitch so repeats don't sound identical.
+ * `rate` shifts the pitch on purpose (combo chimes climb). Returns false when the sample isn't loaded yet.
+ */
+function play(key: string, v = 1, pitchJitter = 0.1, rate = 1, delayMs = 0): boolean {
   const a = ac();
-  if (!a) return true; // sound off: nothing to play, no fallback either
+  if (!a) return true;
   loadSamples(a);
   const ready = samples[key];
   if (!ready?.length) return false;
-  const src = a.createBufferSource();
-  src.buffer = ready[Math.floor(Math.random() * ready.length)];
-  src.playbackRate.value = 1 - pitchJitter / 2 + Math.random() * pitchJitter;
-  const g = a.createGain();
-  g.gain.value = 0.55 * v;
-  src.connect(g).connect(a.destination);
-  src.start();
+  const start = () => {
+    const src = a.createBufferSource();
+    src.buffer = ready[Math.floor(Math.random() * ready.length)];
+    src.playbackRate.value = rate * (1 - pitchJitter / 2 + Math.random() * pitchJitter);
+    const g = a.createGain();
+    g.gain.value = 0.6 * v;
+    src.connect(g).connect(a.destination);
+    src.start();
+  };
+  if (delayMs > 0) window.setTimeout(start, delayMs);
+  else start();
   return true;
 }
 
@@ -173,38 +89,54 @@ export function warmSounds() {
   if (a) loadSamples(a);
 }
 
+let lastTap = 0;
+/** A soft recorded click on every button press across the app (one listener, respects the sound setting). */
+export function installTapSound() {
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.("button, .btn, [role='button'], [role='radio'], [role='tab']");
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      const now = performance.now();
+      if (now - lastTap < 60) return;
+      lastTap = now;
+      play("tap", 0.7, 0.08);
+    },
+    { capture: true, passive: true },
+  );
+}
+
 export const sfx = {
-  splash: (n: number) => {
-    noise(0.22, 700 + Math.min(n, 8) * 60, 0.9, 0.35);
-    tone(220, 0.08, "sine", 0.05);
-  },
+  /** Cleared cells with no fruit kind (e.g. blockers): a generic wet cut. */
+  splash: (n: number) => play("berry", Math.min(1, 0.5 + n * 0.06)),
   /** A cut of `n` fruits of kind `i`. */
   fruit: (i: number, n: number, delay = 0) => {
-    const v = Math.min(1, 0.55 + n * 0.09);
-    const play = () => playSample(FRUIT_SAMPLES[i], v) || FRUIT_SFX[i]?.(v);
-    if (delay > 0) setTimeout(play, delay);
-    else play();
+    play(FRUIT_SAMPLES[i] ?? "berry", Math.min(1, 0.55 + n * 0.09), 0.12, 1, delay);
   },
-  swish: () => noise(0.14, 2500, 1.4, 0.18, { sweepTo: 6000 }),
-  land: () => slide(260, 170, 0.05, "sine", 0.03),
-  select: () => tone(660, 0.06, "triangle", 0.05),
-  swap: () => tone(420, 0.08, "triangle", 0.06),
-  invalid: () => tone(180, 0.12, "sawtooth", 0.04),
-  match: (combo: number) => tone(520 + 80 * Math.min(combo, 8), 0.12, "sine", 0.07),
+  swish: () => play("swish", 0.7),
+  land: () => play("land", 0.45, 0.2),
+  select: () => play("select", 0.7),
+  swap: () => play("swap", 0.75),
+  invalid: () => play("invalid", 0.8, 0.04),
+  /** Cascades chime higher with each step of the combo (first match is carried by the fruit cut itself). */
+  match: (combo: number) => {
+    if (combo >= 2) play("combo", 0.55 + Math.min(combo, 6) * 0.05, 0.02, Math.pow(2, (Math.min(combo, 8) - 2) * 2 / 12));
+  },
   /** A special goes off: kind is the engine's id (rh, rv, bomb, prism, or a combo like "rh+bomb"). */
   special: (kind = "") => {
     const key = kind.includes("prism") ? "core" : kind.includes("bomb") ? "vortex" : "lance";
-    if (playSample(key, kind.includes("+") ? 1 : 0.85, 0.06)) return;
-    tone(300, 0.25, "square", 0.04);
-    tone(900, 0.2, "sine", 0.05, 0.05);
+    play(key, kind.includes("+") ? 1 : 0.85, 0.06);
   },
   /** Fruit of a match squeezes into a new special. */
-  forge: () => playSample("forge", 0.8) || tone(520, 0.12, "triangle", 0.05),
+  forge: () => play("forge", 0.8),
   /** Two specials slam together before a combo. */
-  comboCharge: () => playSample("comboCharge", 1, 0.04) || tone(200, 0.2, "sawtooth", 0.04),
-  gold: () => [0, 0.06, 0.12].forEach((d, i) => tone(1200 + i * 240, 0.09, "sine", 0.045, d)),
-  turn: () => tone(740, 0.1, "triangle", 0.05),
-  ability: () => [0, 0.08, 0.16].forEach((d, i) => tone(500 + i * 200, 0.2, "triangle", 0.06, d)),
-  win: () => [0, 0.12, 0.24, 0.36].forEach((d, i) => tone(520 + i * 130, 0.25, "triangle", 0.07, d)),
-  lose: () => [0, 0.15, 0.3].forEach((d, i) => tone(400 - i * 80, 0.3, "sine", 0.06, d)),
+  comboCharge: () => play("comboCharge", 1, 0.04),
+  gold: () => play("gold", 0.8),
+  turn: () => play("turn", 0.55, 0),
+  /** A skill is cast: each skill has its own recorded sound. */
+  ability: (skill = "") => play(`sk_${SKILLS.includes(skill) ? skill : "volt"}`, 1, 0.04),
+  win: () => play("win", 0.9, 0),
+  lose: () => play("lose", 0.8, 0),
+  /** A reward is claimed (quests, trophy road). */
+  reward: () => play("reward", 0.8, 0.04),
 };

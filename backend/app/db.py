@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -22,6 +22,9 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), default="")
     language: Mapped[str] = mapped_column(String(8), default="uk")
+    # ISO country shown as a flag beside the name; guessed from the Telegram language, the player can change it
+    country: Mapped[str] = mapped_column(String(2), default="", server_default="")
+    ui_language: Mapped[str | None] = mapped_column(String(8), nullable=True)  # chosen in the game; else Telegram's
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     banned: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -44,6 +47,21 @@ class User(Base):
     selected_title: Mapped[str | None] = mapped_column(String(64), nullable=True)
     tutorial_done: Mapped[bool] = mapped_column(Boolean, default=False)
     selected_hero: Mapped[str] = mapped_column(String(32), default="inferno")
+    # win streak and first-wins-of-the-day bonus (economy 1.1.0)
+    win_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    best_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_wins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_wins_day: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    # highest trophy count ever reached: Trophy Road milestones stay open after a losing streak
+    best_trophies: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # avatar: auto (Telegram photo, else hero) | tg | hero | upload
+    avatar_kind: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
+    tg_photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    avatar_ver: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # set when reports removed an upload: no new uploads before this time
+    avatar_blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # who invited this player (set once, on the first sign-in through a friend's link)
+    referrer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
 
 
 class HeroOwnership(Base):
@@ -71,6 +89,19 @@ class UserItem(Base):
     acquired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class StarPayment(Base):
+    """One Telegram Stars payment. Kept forever: the charge id is what a refund needs."""
+
+    __tablename__ = "star_payments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    item_id: Mapped[str] = mapped_column(String(64))
+    stars: Mapped[int] = mapped_column(Integer)
+    charge_id: Mapped[str] = mapped_column(String(255), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="paid")  # paid | refunded
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class QuestProgress(Base):
     __tablename__ = "quest_progress"
     __table_args__ = (UniqueConstraint("user_id", "period", "quest_id"),)
@@ -89,6 +120,28 @@ class AchievementClaim(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     achievement_id: Mapped[str] = mapped_column(String(32))
     claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserAvatar(Base):
+    """An uploaded avatar, re-encoded by the server (256x256 WebP, no metadata)."""
+
+    __tablename__ = "user_avatars"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AvatarReport(Base):
+    """A player's report of an opponent's uploaded avatar (one per reporter and avatar version)."""
+
+    __tablename__ = "avatar_reports"
+    __table_args__ = (UniqueConstraint("reporter_id", "target_id", "avatar_ver"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    target_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    avatar_ver: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LedgerEntry(Base):

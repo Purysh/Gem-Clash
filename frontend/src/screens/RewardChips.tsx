@@ -19,10 +19,14 @@ export function RewardChips({ r }: { r: Reward | Record<string, number | string>
 
 export const ERR: Record<string, string> = {
   insufficient_funds: "Недостатньо кристалів.",
-  already_owned: "Герой уже відкритий.",
+  already_owned: "Скіл уже відкритий.",
   quest_not_done: "Завдання ще не виконане.",
   already_claimed: "Нагороду вже отримано.",
   achievement_not_done: "Досягнення ще не виконане.",
   quest_not_active: "Завдання вже неактивне. Оновіть список.",
   title_not_owned: "Цей титул ще не отримано.",
 };
+Object.assign(ERR, {
+  milestone_not_reached: "Ще не вистачає трофеїв.",
+  no_such_milestone: "Такої нагороди немає.",
+});

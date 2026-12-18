@@ -1,5 +1,6 @@
 // Original hero emblems (simple vector art made for GEM CLASH).
-import type { JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
+import { SkillGlyph } from "./icons";
 
 export const HERO_THEME: Record<string, { color: string; glow: string; title: string }> = {
   inferno: { color: "#ff6a3d", glow: "#ffb27a", title: "Повелитель жару" },
@@ -28,6 +29,28 @@ const paths: Record<string, JSX.Element> = {
   king: <path d="M8 46l4-28 12 12 8-18 8 18 12-12 4 28zM10 50h44v6H10z" />,
 };
 
+export const HERO_ANIMAL: Record<string, string> = {
+  volt: "Фенек", inferno: "Червона панда", frost: "Пінгвін", forest: "Жабка", cosmos: "Космокіт", king: "Левеня",
+};
+
+const BASE = import.meta.env.BASE_URL ?? "/";
+export const heroImg = (hero: string) => `${BASE}heroes/${HERO_THEME[hero] ? hero : "king"}.webp`;
+export const heroFace = (hero: string) => `${BASE}heroes/${HERO_THEME[hero] ? hero : "king"}-face.webp`;
+
+/** Full-body 3D hero render. `mood` plays a short reaction animation (keyed by `moodKey`). */
+export function HeroArt({ hero, size, flip, mood, moodKey, className }: {
+  hero: string; size: number | string; flip?: boolean; mood?: "idle" | "joy" | "hit" | "power" | "sad" | "dance"; moodKey?: number; className?: string;
+}) {
+  return (
+    <div className={`hero-art ${className ?? ""}`} style={{ width: size, height: size }}>
+      <div key={moodKey} className={`hero-art-in mood-${mood ?? "idle"}`}>
+        <img src={heroImg(hero)} alt="" draggable={false} style={flip ? { transform: "scaleX(-1)" } : undefined} />
+      </div>
+    </div>
+  );
+}
+
+/** Hero head in a coloured frame (used where the old vector emblem was). */
 export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number }) {
   const t = HERO_THEME[hero] ?? HERO_THEME.king;
   return (
@@ -36,13 +59,61 @@ export function HeroEmblem({ hero, size = 64 }: { hero: string; size?: number })
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(circle at 35% 30%, ${t.glow}, ${t.color} 55%, #0b1519 100%)`,
-        boxShadow: `0 0 ${size / 4}px ${t.color}88`,
+        background: `radial-gradient(circle at 50% 30%, ${t.glow}, ${t.color} 70%)`,
       }}
     >
-      <svg viewBox="0 0 64 64" width={size * 0.62} height={size * 0.62} fill="#fff" color="#fff">
-        {paths[hero]}
-      </svg>
+      <img src={heroFace(hero)} alt="" draggable={false} width={size} height={size} />
     </div>
+  );
+}
+
+/**
+ * Player avatar: Telegram photo or uploaded picture; the first letter of the name when there
+ * is none (or the image fails), a robot for bots. `skill` adds the chosen skill as a corner badge.
+ */
+export function Avatar({ url, name, skill, size, bot, className, ring }: {
+  url?: string | null; name: string; skill?: string; size: number; bot?: boolean; className?: string; ring?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [url]);
+  // without a photo a player is shown as the painted boy of the owner's pictures
+  const fallback = !bot && (!url || broken);
+  const photo = (!!url && !broken) || fallback;
+  const letter = bot ? "🤖" : (name || "?").trim().slice(0, 1).toUpperCase();
+  return (
+    <div className={`pava ${className ?? ""}`} style={{ width: size, height: size, ["--ring" as string]: ring ?? "var(--me)" }}>
+      <div className="pava-in">
+        {photo ? (
+          <img src={fallback ? `${BASE}ui/ava.webp` : url!} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        ) : (
+          <span className="pava-letter ol1" style={{ fontSize: size * 0.48 }}>{letter}</span>
+        )}
+      </div>
+      {skill && <SkillIcon skill={skill} size={Math.round(size * 0.46)} className="pava-skill" />}
+    </div>
+  );
+}
+
+/** Skill badge (animated SVG; `locked` greys it out). */
+export function SkillIcon({ skill, size, className, locked, still }: { skill: string; size: number; className?: string; locked?: boolean; still?: boolean }) {
+  return (
+    <div className={`skill-ic ${locked ? "locked" : ""} ${className ?? ""}`} style={{ width: size, height: size }}>
+      <SkillGlyph skill={skill} size={size} still={still || locked} />
+    </div>
+  );
+}
+
+/** Short flavour line under each skill. */
+export const SKILL_TAG: Record<string, string> = {
+  inferno: "Вогонь · вибухи", frost: "Лід · хрест через поле", volt: "Блискавка · списи",
+  forest: "Природа · перефарбування", cosmos: "Космос · блискавка", king: "Корона · зайвий хід",
+};
+
+/** Kept for places that want the flat elemental symbol (small badges). */
+export function ElementIcon({ hero, size = 18 }: { hero: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} fill="#fff" color="#fff" aria-hidden="true">
+      {paths[hero]}
+    </svg>
   );
 }

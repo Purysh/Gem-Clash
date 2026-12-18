@@ -23,3 +23,31 @@ No attribution is required; sources are listed for reference.
 | combo_charge | pitched-down swoosh + heavy punch impact |
 
 Extra sources: qubodup, "Swish — bamboo stick weapon swooshes" — https://opengameart.org (CC0); Kenney, "Impact Sounds" — https://kenney.nl/assets/impact-sounds (CC0).
+
+## Game, UI and skill sounds (2026-12, replaces all synthesized sounds)
+
+Every sound in the game is now a recording; nothing is generated in code. Extra CC0 sources:
+Kenney "UI Audio", "Impact Sounds", "Casino Audio", "Music Jingles" (steel drum, pizzicato) — https://kenney.nl (CC0);
+"Swishes sound pack", "Swish — bamboo stick weapon swooshes", "25 CC0 bang / firework SFX", "20 rustles (dry leaves)",
+"Fantasy sound effects (tinysized)", "Fantasy accessory SFX library", "Superpowers assets sound effects",
+"75 CC0 breaking / falling / hit SFX", "40 CC0 water / splash / slime SFX" — https://opengameart.org (all CC0).
+
+| File | Layers |
+| --- | --- |
+| tap | UI click (every button) |
+| select | light wood knock, pitched up |
+| swap / swish | short cloth swishes |
+| invalid | two wood knocks ("no") |
+| land | soft impact, pitched up, very quiet |
+| combo | light glass tink; the game raises its pitch with each cascade |
+| gold | coin flip + casino chips |
+| turn | short pizzicato phrase |
+| win / lose | steel drum phrase rising / falling |
+| reward | coins shaken in a pouch |
+| sk_volt | electric discharge + firework crackle + swish |
+| sk_inferno | match strike + flame burst + firework bang, pitched down |
+| sk_frost | glass breaking (two layers) + glass tink |
+| sk_forest | dry leaves rustle + water bubble |
+| sk_cosmos | slow bamboo swoosh + two soft heavy thuds (heartbeat) + low glass tink |
+| sk_king | heavy bell, pitched up + coins shake |
+- sp_lance.mp3 (rocket launch), sp_vortex.mp3 (bomb blast), 2026-12-12: mixes of "25 bang / firework SFX" by rubberduck (opengameart.org, CC0 1.0) and Kenney Sci-Fi Sounds (CC0).

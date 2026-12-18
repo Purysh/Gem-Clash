@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy import select
@@ -75,16 +75,33 @@ TITLES = {
     "gem_breaker": "Руйнівник самоцвітів",
     "tactician": "Тактик",
     "champion_path": "На шляху чемпіона",
-    "collector": "Колекціонер героїв",
+    "collector": "Колекціонер скілів",
     "veteran": "Ветеран",  # per hero: "veteran:<hero>"
     "master": "Майстер",  # per hero: "master:<hero>"
+    # Trophy Road
+    "road_bronze": "Бронзовий боєць",
+    "road_gold": "Золотий боєць",
+    "road_platinum": "Платиновий боєць",
+    "road_diamond": "Діамантовий боєць",
+    "road_master": "Майстер арени",
+    "road_legend": "Легенда арени",
+    "road_champion": "Чемпіон арени",
+    # title shop: coins
+    "shop_regular": "Завсідник ярмарку",
+    "shop_gourmet": "Фруктовий гурман",
+    "shop_blade": "Майстер ножа",
+    "shop_king": "Король ярмарку",
+    # title shop: Telegram Stars (supporters)
+    "star_founder": "Засновник",
+    "star_gold_founder": "Золотий засновник",
+    "star_legend": "Легенда ярмарку",
 }
 
 
 def title_name(item_id: str) -> str:
     base, _, hero = item_id.partition(":")
     name = TITLES.get(base, base)
-    return f"{name} · {HEROES[hero].name}" if hero in HEROES else name
+    return f"{name} · {HEROES[hero].ability_name}" if hero in HEROES else name
 
 
 # ------------------------------------------------------------------ quests
@@ -101,16 +118,16 @@ class Quest:
 DAILY_POOL = [
     Quest("d_play3", "Зіграйте 3 матчі", "played", 3, {"coins": 60, "xp": 30}),
     Quest("d_win2", "Перемóжіть у 2 PvP-матчах", "pvp_win", 2, {"coins": 100, "xp": 40}, pvp_only=True),
-    Quest("d_destroy150", "Знищіть 150 фігур", "destroyed", 150, {"coins": 70, "xp": 30}),
-    Quest("d_specials6", "Створіть 6 спецфігур", "specials", 6, {"coins": 70, "xp": 30}),
-    Quest("d_ability3", "Використайте здібність 3 рази", "abilities", 3, {"coins": 60, "xp": 30}),
+    Quest("d_destroy150", "Знищіть 150 фруктів", "destroyed", 150, {"coins": 70, "xp": 30}),
+    Quest("d_specials6", "Створіть 6 спецфруктів", "specials", 6, {"coins": 70, "xp": 30}),
+    Quest("d_ability3", "Застосуйте суперудар 3 рази", "abilities", 3, {"coins": 60, "xp": 30}),
     Quest("d_ranked2", "Зіграйте 2 рейтингові бої", "ranked_played", 2, {"coins": 80, "xp": 40}, pvp_only=True),
 ]
 WEEKLY_POOL = [
     Quest("w_win10", "Перемóжіть у 10 PvP-матчах", "pvp_win", 10, {"coins": 300, "crystals": 25}, pvp_only=True),
     Quest("w_play25", "Зіграйте 25 матчів", "played", 25, {"coins": 250, "crystals": 15}),
-    Quest("w_destroy1500", "Знищіть 1500 фігур", "destroyed", 1500, {"coins": 250, "crystals": 15}),
-    Quest("w_specials40", "Створіть 40 спецфігур", "specials", 40, {"coins": 250, "crystals": 20}),
+    Quest("w_destroy1500", "Знищіть 1500 фруктів", "destroyed", 1500, {"coins": 250, "crystals": 15}),
+    Quest("w_specials40", "Створіть 40 спецфруктів", "specials", 40, {"coins": 250, "crystals": 20}),
 ]
 QUESTS = {q.id: q for q in DAILY_POOL + WEEKLY_POOL}
 DAILY_COUNT, WEEKLY_COUNT = 3, 2
@@ -149,10 +166,10 @@ ACHIEVEMENTS = [
     Achievement("wins_10", "10 перемог у PvP", "pvp_wins", 10, {"crystals": 20}),
     Achievement("wins_100", "100 перемог у PvP", "pvp_wins", 100, {"crystals": 60, "title": "champion_path"}),
     Achievement("matches_50", "Зіграти 50 матчів", "matches_played", 50, {"crystals": 20}),
-    Achievement("destroy_5000", "Знищити 5000 фігур", "pieces_destroyed", 5000, {"crystals": 30, "title": "gem_breaker"}),
-    Achievement("specials_100", "Створити 100 спецфігур", "specials_made", 100, {"crystals": 25, "title": "tactician"}),
+    Achievement("destroy_5000", "Знищити 5000 фруктів", "pieces_destroyed", 5000, {"crystals": 30, "title": "gem_breaker"}),
+    Achievement("specials_100", "Створити 100 спецфруктів", "specials_made", 100, {"crystals": 25, "title": "tactician"}),
     Achievement("gold_league", "Дійти до Золотої ліги", "trophies", 600, {"crystals": 40}),
-    Achievement("all_heroes", "Відкрити всіх героїв", "heroes_owned", len(HEROES), {"crystals": 50, "title": "collector"}),
+    Achievement("all_heroes", "Відкрити всі удари", "heroes_owned", len(HEROES), {"crystals": 50, "title": "collector"}),
 ]
 ACH = {a.id: a for a in ACHIEVEMENTS}
 
@@ -299,6 +316,41 @@ async def claim_quest(s: AsyncSession, user: User, period: str, quest_id: str, n
     return {"granted": out, "level_ups": levels, "unlocked": unlocked}
 
 
+# ---------------------------------------------------------- weekly chest
+# Fills with every quest claimed during the ISO week (daily or weekly). Fixed reward, never random.
+CHEST_ID = "w_chest"
+CHEST_TARGET = 12
+CHEST_REWARD = {"coins": 400, "crystals": 30, "xp": 100}
+
+
+def _week_periods(now: Optional[datetime] = None) -> tuple[str, list[str]]:
+    d = (now or datetime.now(timezone.utc)).date()
+    monday = d - timedelta(days=d.weekday())
+    wp = periods(now)[1]
+    return wp, [wp] + [f"d:{(monday + timedelta(days=i)).isoformat()}" for i in range(7)]
+
+
+async def chest_view(s: AsyncSession, user: User, now: Optional[datetime] = None) -> dict:
+    wp, all_periods = _week_periods(now)
+    rows = (await s.scalars(select(QuestProgress).where(
+        QuestProgress.user_id == user.id, QuestProgress.period.in_(all_periods), QuestProgress.claimed.is_(True)))).all()
+    done = sum(1 for r in rows if r.quest_id != CHEST_ID)
+    return {"progress": min(done, CHEST_TARGET), "target": CHEST_TARGET, "reward": CHEST_REWARD,
+            "claimed": any(r.quest_id == CHEST_ID for r in rows), "period": wp}
+
+
+async def claim_chest(s: AsyncSession, user: User, now: Optional[datetime] = None) -> dict:
+    v = await chest_view(s, user, now)
+    if v["claimed"]:
+        raise LedgerError("already_claimed")
+    if v["progress"] < CHEST_TARGET:
+        raise LedgerError("chest_not_ready")
+    s.add(QuestProgress(user_id=user.id, period=v["period"], quest_id=CHEST_ID, progress=CHEST_TARGET, claimed=True))
+    out = await grant(s, user, CHEST_REWARD, "weekly_chest", f"chest:{user.id}:{v['period']}")
+    levels, unlocked, _ = await apply_level_ups(s, user)
+    return {"granted": out, "level_ups": levels, "unlocked": unlocked}
+
+
 def achievement_value(user: User, owned_count: int, a: Achievement) -> int:
     if a.stat == "heroes_owned":
         return owned_count
@@ -317,6 +369,90 @@ async def claim_achievement(s: AsyncSession, user: User, ach_id: str) -> dict:
         raise LedgerError("already_claimed")
     s.add(AchievementClaim(user_id=user.id, achievement_id=ach_id))
     return {"granted": await grant(s, user, a.reward, "achievement", f"ach:{user.id}:{ach_id}")}
+
+
+# -------------------------------------------------------------- trophy road
+# Milestones by the highest trophies ever reached. Each is claimed once, for free;
+# nothing here is for sale and nothing changes match strength (heroes are sidegrades).
+# A hero the player already owns is replaced by its crystal unlock price.
+TROPHY_ROAD: list[tuple[int, dict]] = [
+    (20, {"coins": 100}),
+    (50, {"crystals": 10}),
+    (100, {"coins": 200, "title": "road_bronze"}),
+    (175, {"coins": 250}),
+    (250, {"hero": "forest"}),
+    (300, {"crystals": 20}),
+    (400, {"coins": 400}),
+    (500, {"crystals": 30}),
+    (600, {"coins": 500, "title": "road_gold"}),
+    (700, {"hero": "cosmos"}),
+    (850, {"coins": 600}),
+    (1000, {"crystals": 50, "title": "road_platinum"}),
+    (1200, {"hero": "king"}),
+    (1350, {"coins": 900}),
+    (1500, {"crystals": 80, "title": "road_diamond"}),
+    (1800, {"coins": 1200}),
+    (2100, {"crystals": 100, "title": "road_master"}),
+    (2450, {"coins": 1600}),
+    (2800, {"crystals": 150, "title": "road_legend"}),
+    (3200, {"coins": 2000}),
+    (3600, {"crystals": 250, "title": "road_champion"}),
+]
+ROAD = dict(TROPHY_ROAD)
+
+
+def road_claim_id(trophies: int) -> str:
+    return f"road:{trophies}"
+
+
+async def road_claimed(s: AsyncSession, user_id: int) -> set[int]:
+    ids = (await s.scalars(select(AchievementClaim.achievement_id).where(
+        AchievementClaim.user_id == user_id, AchievementClaim.achievement_id.like("road:%")))).all()
+    return {int(i.split(":", 1)[1]) for i in ids}
+
+
+def road_reward_view(reward: dict) -> dict:
+    return {k: (title_name(v) if k == "title" else v) for k, v in reward.items()}
+
+
+async def trophy_road_view(s: AsyncSession, user: User) -> dict:
+    claimed = await road_claimed(s, user.id)
+    best = max(user.best_trophies, user.trophies)
+    items = [{"trophies": n, "reward": road_reward_view(r), "reached": best >= n, "claimed": n in claimed}
+             for n, r in TROPHY_ROAD]
+    return {"best": best, "trophies": user.trophies, "items": items,
+            "claimable": sum(1 for i in items if i["reached"] and not i["claimed"])}
+
+
+async def road_claimable(s: AsyncSession, user: User) -> int:
+    best = max(user.best_trophies, user.trophies)
+    claimed = await road_claimed(s, user.id)
+    return sum(1 for n, _ in TROPHY_ROAD if n <= best and n not in claimed)
+
+
+async def claim_road(s: AsyncSession, user: User, trophies: int) -> dict:
+    reward = ROAD.get(trophies)
+    if reward is None:
+        raise LedgerError("no_such_milestone")
+    if max(user.best_trophies, user.trophies) < trophies:
+        raise LedgerError("milestone_not_reached")
+    cid = road_claim_id(trophies)
+    if await s.scalar(select(AchievementClaim).where(
+            AchievementClaim.user_id == user.id, AchievementClaim.achievement_id == cid)):
+        raise LedgerError("already_claimed")
+    s.add(AchievementClaim(user_id=user.id, achievement_id=cid))
+    reward = dict(reward)
+    out: dict = {}
+    hero = reward.pop("hero", None)
+    if hero:
+        owned = await owned_heroes(s, user.id)
+        if hero in owned:
+            reward["crystals"] = reward.get("crystals", 0) + HERO_UNLOCKS[hero]["crystals"]
+        else:
+            s.add(HeroOwnership(user_id=user.id, hero_id=hero, source="trophy_road"))
+            out["hero"] = hero
+    out.update(await grant(s, user, reward, "trophy_road", f"road:{user.id}:{trophies}"))
+    return {"granted": out}
 
 
 async def progress_view(s: AsyncSession, user: User, now: Optional[datetime] = None) -> dict:
@@ -351,6 +487,7 @@ async def progress_view(s: AsyncSession, user: User, now: Optional[datetime] = N
         "version": PROGRESSION_VERSION,
         "level": level, "next_level_reward": level_reward(level + 1) if level < 100 else None,
         "heroes": heroes, "quests": quests, "achievements": achievements,
+        "chest": await chest_view(s, user, now),
         "inventory": [{"id": i.item_id, "kind": i.kind, "name": title_name(i.item_id)} for i in items],
         "selected_title": user.selected_title,
         "stats": {"matches_played": user.matches_played, "pvp_wins": user.pvp_wins,

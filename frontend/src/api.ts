@@ -1,6 +1,6 @@
 // REST + WebSocket client. The server is the source of truth: the client only
 // sends intents and renders what the server returns.
-import { inTelegram, tg } from "./telegram";
+import { inTelegram, startParam, tg } from "./telegram";
 
 export type PieceJ = [number, string] | [number, string, number]; // [color, special, gilded?]
 export type BoardJ = (PieceJ | null)[][];
@@ -18,7 +18,7 @@ export type Step = {
 };
 
 export type MatchEvent = {
-  type: "swap" | "ability" | "timeout" | "forfeit";
+  type: "swap" | "tap" | "ability" | "shuffle" | "hammer" | "timeout" | "forfeit";
   player: number;
   a?: [number, number];
   b?: [number, number];
@@ -33,10 +33,17 @@ export type PlayerView = {
   hero: string;
   score: number;
   energy: number;
+  /** Free perks still unused ("shuffle", "hammer"); absent under rules without perks. */
+  perks?: string[];
   name: string;
   is_bot: boolean;
   hero_color: number;
   online: boolean;
+  avatar?: string | null;
+  avatar_custom?: boolean;
+  user_id?: number | null;
+  country?: string;
+  trophies?: number;
 };
 
 export type MatchView = {
@@ -55,6 +62,7 @@ export type MatchView = {
     moves_per_turn: number;
     turn_seconds: number;
     ability_cost: number;
+    ability_costs?: number[];
     ability_used: boolean;
     finished: boolean;
     winner: number | null;
@@ -71,6 +79,14 @@ export type MatchView = {
     granted: Record<string, number>;
     rating_delta: number | null;
     flags: string[];
+    bonus?: {
+      streak: number;
+      daily_wins: number;
+      streak_percent?: number;
+      streak_coins?: number;
+      daily_coins?: number;
+      daily_crystals?: number;
+    };
     progress?: MatchProgress;
   } | null;
   rematch: { requested: number[]; match_id: string | null; available: boolean };
@@ -86,6 +102,14 @@ export type MatchProgress = {
 };
 
 export type Reward = { coins?: number; crystals?: number; xp?: number; title?: string };
+
+export type RoadReward = Reward & { hero?: string };
+export type TrophyRoad = {
+  best: number;
+  trophies: number;
+  claimable: number;
+  items: { trophies: number; reward: RoadReward; reached: boolean; claimed: boolean }[];
+};
 
 export type Progress = {
   level: number;
@@ -110,6 +134,7 @@ export type Progress = {
     pvp_only: boolean;
   }[];
   achievements: { id: string; text: string; progress: number; target: number; claimed: boolean; reward: Reward }[];
+  chest?: { progress: number; target: number; reward: Reward; claimed: boolean };
   inventory: { id: string; kind: string; name: string }[];
   selected_title: string | null;
   stats: Record<string, number | string>;
@@ -123,10 +148,23 @@ export type Me = {
   crystals: number;
   xp: number;
   trophies: number;
+  country?: string;
+  language?: string;
   level: number;
   level_xp: number;
   level_xp_needed: number;
   league: string;
+  league_progress?: { floor: number; next: number | null; next_name: string | null };
+  win_streak?: number;
+  best_streak?: number;
+  daily_wins?: number;
+  daily_win_bonus?: { count: number; last_crystals: number };
+  trophy_road_claimable?: number;
+  avatar?: string | null;
+  avatar_kind?: "auto" | "tg" | "hero" | "upload";
+  has_tg_photo?: boolean;
+  tg_photo?: string | null;
+  upload_url?: string | null;
   ranked_played: number;
   ranked_won: number;
   heroes: string[];
@@ -161,6 +199,9 @@ export class ApiError extends Error {
     super(code);
   }
 }
+
+export interface ShopItem { id: string; name: string; price: number; currency: "coins" | "stars"; owned: boolean }
+export interface Shop { stars_enabled: boolean; coins: number; items: ShopItem[] }
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -197,7 +238,7 @@ export async function login(): Promise<void> {
   } else if (DEV_AUTH) {
     res = await req("/api/auth/dev", {
       method: "POST",
-      body: JSON.stringify({ telegram_id: devId(), first_name: "Гравець" }),
+      body: JSON.stringify({ telegram_id: devId(), first_name: "Гравець", start_param: startParam() }),
     });
   } else {
     throw new ApiError(401, "open_in_telegram");
@@ -223,15 +264,35 @@ function scheduleRefresh() {
   }, ms);
 }
 
+export interface Invites {
+  code: string;
+  joined: number;
+  rewarded: number;
+  limit: number;
+  reward_inviter: Record<string, number>;
+  reward_friend: Record<string, number>;
+}
+
 export const api = {
   me: () => req<Me>("/api/me"),
   config: () => req<PublicConfig>("/api/config"),
-  prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string }) =>
+  prefs: (p: { selected_hero?: string; tutorial_done?: boolean; selected_title?: string; country?: string; language?: string }) =>
     req("/api/me/prefs", { method: "POST", body: JSON.stringify(p) }),
   progress: () => req<Progress>("/api/progress"),
   unlockHero: (id: string) => req<{ ok: boolean }>(`/api/heroes/${id}/unlock`, { method: "POST" }),
   claimQuest: (period: string, quest_id: string) =>
     req<{ granted: Reward }>("/api/quests/claim", { method: "POST", body: JSON.stringify({ period, quest_id }) }),
+  uploadAvatar: (data: string) => req<{ avatar: string | null }>("/api/me/avatar", { method: "POST", body: JSON.stringify({ data }) }),
+  setAvatarKind: (kind: string) => req<{ avatar: string | null }>("/api/me/avatar/kind", { method: "POST", body: JSON.stringify({ kind }) }),
+  reportAvatar: (userId: number) => req<{ ok: boolean; removed: boolean }>(`/api/avatars/${userId}/report`, { method: "POST" }),
+  trophyRoad: () => req<TrophyRoad>("/api/trophy-road"),
+  claimRoad: (n: number) => req<{ granted: RoadReward }>(`/api/trophy-road/${n}/claim`, { method: "POST" }),
+  shop: () => req<Shop>("/api/shop"),
+  shopBuyCoins: (id: string) => req<{ ok: boolean; coins: number; title: string }>(`/api/shop/coins/${id}`, { method: "POST" }),
+  shopInvoice: (id: string) => req<{ link: string }>(`/api/shop/stars/${id}/invoice`, { method: "POST" }),
+  journey: () => req<Journey>("/api/journey"),
+  invites: () => req<Invites>("/api/invites"),
+  claimChest: () => req<{ granted: Reward }>("/api/chest/claim", { method: "POST" }),
   claimAchievement: (id: string) => req<{ granted: Reward }>(`/api/achievements/${id}/claim`, { method: "POST" }),
 };
 
@@ -317,3 +378,10 @@ export class GameSocket {
     this.seq = Math.max(this.seq, serverLast);
   }
 }
+
+export type JourneyBoss = {
+  id: string; name: string; region: string; hero: string; difficulty: string;
+  reward: { coins: number; crystals: number; xp: number };
+  state: "done" | "open" | "locked";
+};
+export type Journey = { bosses: JourneyBoss[]; current: string | null; done: number; total: number };

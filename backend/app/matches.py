@@ -3,6 +3,7 @@ friendly duels, rematches, presence, crash recovery, persistence, rewards.
 """
 from __future__ import annotations
 
+import dataclasses
 import asyncio
 import logging
 import secrets
@@ -15,15 +16,19 @@ from typing import Awaitable, Callable, Optional
 from sqlalchemy import and_, func, or_, select, update
 
 from engine import DEFAULT_RULES, Command, CommandError, Match
-from engine.bot import DIFFICULTIES, choose_command
+from engine.bot import choose_human, DIFFICULTIES, choose_command
 from engine.heroes import HEROES
 from engine.match import ENGINE_VERSION
 from engine.rng import Rng
 from engine.rules import Rules
 
 from .db import Database, HeroOwnership, MatchRecord, User, utcnow
-from .economy import EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR, RANKED_PAIR_LIMIT_24H, REWARDS
+from .economy import (DAILY_WIN_BONUS_COUNT, DAILY_WIN_LAST_CRYSTALS, EARLY_FORFEIT_TURNS, NEWBIE_TROPHY_FLOOR,
+                      RANKED_PAIR_LIMIT_24H, REWARDS, streak_bonus_percent)
 from .kv import KV, MemoryKV
+from .avatars import avatar_url
+from .journey import BOSS_BY_ID, BOSS_BY_NAME, beaten, is_open
+from . import ghosts, invites
 from .ledger import apply_delta
 from .matchmaking import Matchmaker, Ticket
 from .progression import on_match_finished
@@ -34,6 +39,12 @@ log = logging.getLogger("gem_clash.matches")
 Sender = Callable[[dict], Awaitable[None]]
 
 DIFF_NAMES = {"easy": "Легкий", "normal": "Звичайний", "hard": "Складний"}
+def rounds_for_trophies(trophies: int) -> int:
+    """Duels with real players: 3 short rounds for the very first games (below 100 trophies), then 5.
+    Bosses and training always use the default 3."""
+    return 3 if trophies < 100 else 5
+
+
 
 # Animation allowance added to the turn deadline after every resolved action, so
 # slow phones are not punished for watching cascades.
@@ -62,6 +73,11 @@ class LiveMatch:
     rematch: set = field(default_factory=set)  # seats that asked for a rematch
     rematch_match_id: Optional[str] = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    avatars: list = field(default_factory=lambda: [None, None])  # url or None (hero portrait)
+    custom_avatar: list = field(default_factory=lambda: [False, False])  # uploaded: can be reported
+    countries: list = field(default_factory=lambda: ["", ""])
+    trophies: list = field(default_factory=lambda: [0, 0])
+    ghost: Optional[dict] = None  # an AI stand-in from the PvP queue: {skill, country, mmr, trophies}
 
     def seat_of(self, user_id: int) -> Optional[int]:
         for i, u in enumerate(self.seats):
@@ -75,6 +91,8 @@ class MatchService:
                  kv: KV | None = None) -> None:
         self.db = db
         self.bot_think = bot_think_ms / 1000
+        self.ghost_pace = 1.0 if bot_think_ms else 0.0  # tests run stand-ins without pauses
+        self.recent: dict[int, list[str]] = {}  # user_id -> last PvP outcomes (stand-in strength)
         self.clock = clock
         self.kv = kv or MemoryKV()
         self.live: dict[str, LiveMatch] = {}
@@ -106,6 +124,10 @@ class MatchService:
                                names=list(rec.names or ["Гравець 1", "Гравець 2"]),
                                bot_difficulty=rec.bot_difficulty, bot_rng=bot_rng,
                                last_seq={int(k): v for k, v in (rec.client_seqs or {}).items()})
+                if (rec.bot_difficulty or "").startswith("g") and rec.mode in ("ranked", "quick"):
+                    lm.ghost = {"skill": int(rec.bot_difficulty[1:3]) / 100, "country": rec.bot_difficulty[3:5],
+                                "mmr": 1000, "trophies": 0}
+                await self._load_avatars(lm)
                 self.live[lm.id] = lm
                 if m.finished:  # crashed between the last command and _finish
                     await self._finish(lm)
@@ -146,6 +168,13 @@ class MatchService:
                 await self._start_pvp([a, b], a.mode)
             except Exception:  # pragma: no cover
                 log.exception("could not start matched game")
+        for t in list(self.mm.queue.values()):
+            if t.wait(now) >= t.meta.get("ghost_after", 1e9):
+                self.mm.leave(t.user_id)
+                try:
+                    await self._start_ghost(t)
+                except Exception:  # pragma: no cover
+                    log.exception("could not start a stand-in game")
         for lm in list(self.live.values()):
             if lm.match.finished:
                 if now - lm.finished_at > 120:
@@ -196,6 +225,18 @@ class MatchService:
             if uid is not None:
                 await self._send_user(uid, msg_for_seat(seat))
 
+    async def _load_avatars(self, lm: LiveMatch) -> None:
+        """Avatars are fixed for the match (a later change shows from the next one)."""
+        async with self.db.sessions() as s:
+            for i, uid in enumerate(lm.seats):
+                u = await s.get(User, uid) if uid is not None else None
+                if u is None and lm.ghost is not None:
+                    lm.countries[i], lm.trophies[i] = lm.ghost["country"], lm.ghost["trophies"]
+                if u is not None:
+                    lm.countries[i], lm.trophies[i] = u.country or "", u.trophies
+                    lm.avatars[i] = avatar_url(u)
+                    lm.custom_avatar[i] = u.avatar_kind == "upload" and lm.avatars[i] is not None
+
     # -------------------------------------------------------------- views
     def view(self, lm: LiveMatch, seat: int) -> dict:
         st = lm.match.public_state()
@@ -204,8 +245,12 @@ class MatchService:
             "mode": lm.mode,
             "you": seat,
             "players": [
-                {**p, "name": lm.names[i], "is_bot": lm.seats[i] is None,
-                 "hero_color": HEROES[p["hero"]].color, "online": self.online(lm.seats[i])}
+                {**p, "name": lm.names[i], "is_bot": lm.seats[i] is None and lm.ghost is None,
+                 "country": lm.countries[i], "trophies": lm.trophies[i],
+                 "user_id": lm.seats[i] if lm.seats[i] is not None and i != seat else None,
+                 "avatar": lm.avatars[i], "avatar_custom": lm.custom_avatar[i],
+                 "hero_color": HEROES[p["hero"]].color,
+                 "online": self.online(lm.seats[i]) or (lm.seats[i] is None and lm.ghost is not None)}
                 for i, p in enumerate(st.pop("players"))
             ],
             "state": st,
@@ -215,7 +260,8 @@ class MatchService:
             "rewards": lm.rewards.get(seat),
             "rematch": {
                 "requested": sorted(lm.rematch), "match_id": lm.rematch_match_id,
-                "available": bool(lm.match.finished and lm.mode != "training" and lm.rematch_match_id is None
+                "available": bool(lm.match.finished and lm.mode != "training" and lm.ghost is None
+                                  and lm.rematch_match_id is None
                                   and self.clock() - lm.finished_at <= REMATCH_WINDOW),
             },
         }
@@ -242,13 +288,18 @@ class MatchService:
             raise CommandError("already_in_match")
 
     async def _create(self, mode: str, seats: list, names: list, heroes: list,
-                      bot_difficulty: Optional[str] = None) -> LiveMatch:
+                      bot_difficulty: Optional[str] = None, ghost: Optional[dict] = None) -> LiveMatch:
         seed = secrets.randbits(63)
         bot_seed = secrets.randbits(63)
         rules = DEFAULT_RULES
+        if mode in ("ranked", "quick", "friendly"):
+            # the match grows with the ladder: short duels for newcomers, longer ones higher up
+            async with self.db.sessions() as s:
+                trophies = [(await s.get(User, uid)).trophies for uid in seats if uid is not None]
+            rules = dataclasses.replace(DEFAULT_RULES, rounds=rounds_for_trophies(min(trophies or [0])))
         m = Match(rules, seed, heroes)
         lm = LiveMatch(id=str(uuid.uuid4()), mode=mode, match=m, seats=seats, names=names,
-                       bot_difficulty=bot_difficulty, bot_rng=Rng(bot_seed))
+                       bot_difficulty=bot_difficulty, bot_rng=Rng(bot_seed), ghost=ghost)
         self._new_turn(lm, delay=2.0)
         async with self.db.sessions() as s:
             s.add(MatchRecord(
@@ -259,6 +310,7 @@ class MatchService:
                 client_seqs={},
             ))
             await s.commit()
+        await self._load_avatars(lm)
         self.live[lm.id] = lm
         for uid in seats:
             if uid is not None:
@@ -266,16 +318,27 @@ class MatchService:
                 self.mm.leave(uid)
         return lm
 
-    async def start_training(self, user: User, hero: str, difficulty: str) -> LiveMatch:
+    async def start_training(self, user: User, hero: str, difficulty: str, boss: str | None = None) -> LiveMatch:
         existing = self.active_match_for(user.id)
         if existing:
             return existing
         if difficulty not in DIFFICULTIES:
             raise CommandError("bad_difficulty")
+        if boss is not None and boss not in BOSS_BY_ID:
+            raise CommandError("bad_boss")
         await self._check_hero(user.id, hero)
-        bot_hero = sorted(HEROES)[secrets.randbelow(len(HEROES))]
+        if boss is not None:
+            # a journey boss: opens after the previous one is beaten, and brings its own strike and difficulty
+            async with self.db.sessions() as s:
+                if not is_open(boss, await beaten(s, user.id)):
+                    raise CommandError("boss_locked")
+            b = BOSS_BY_ID[boss]
+            bot_name, bot_hero, difficulty = b["name"], b["hero"], b["difficulty"]
+        else:
+            bot_name = f"Бот · {DIFF_NAMES[difficulty]}"
+            bot_hero = sorted(HEROES)[secrets.randbelow(len(HEROES))]
         return await self._create("training", [user.id, None],
-                                  [user.first_name or "Гравець", f"Бот · {DIFF_NAMES[difficulty]}"],
+                                  [user.first_name or "Гравець", bot_name],
                                   [hero, bot_hero], bot_difficulty=difficulty)
 
     async def _start_pvp(self, tickets: list[Ticket], mode: str) -> LiveMatch:
@@ -289,6 +352,29 @@ class MatchService:
         await self._emit(lm, lambda seat: {"t": "match.state", **self.view(lm, seat)})
         return lm
 
+    async def _start_ghost(self, t: Ticket) -> LiveMatch:
+        """Nobody fits in time: an AI stand-in that plays like a person takes the other seat."""
+        async with self.db.sessions() as s:
+            u = await s.get(User, t.user_id)
+        g = ghosts.make(u.language if u else "", u.mmr if u else 1000, u.trophies if u else 0,
+                        sorted(HEROES), self.recent.get(t.user_id, []))
+        seats, names, heroes = [t.user_id, None], [t.name, g.name], [t.hero, g.hero]
+        if secrets.randbelow(2):
+            seats, names, heroes = seats[::-1], names[::-1], heroes[::-1]
+        info = {"skill": g.skill, "country": g.country, "mmr": g.mmr, "trophies": g.trophies}
+        lm = await self._create(t.mode, seats, names, heroes,
+                                bot_difficulty=f"g{min(99, int(g.skill * 100)):02d}{g.country}", ghost=info)
+        await self._emit(lm, lambda seat: {"t": "match.state", **self.view(lm, seat)})
+        return lm
+
+    def _think(self, lm: LiveMatch, first_in_turn: bool) -> float:
+        if lm.ghost is None:
+            return self.bot_think
+        seat = lm.match.turn_player
+        p = lm.match.players[seat]
+        can = not lm.match.ability_used and p.energy >= lm.match.rules.cost_for(p.hero)
+        return self.ghost_pace * ghosts.think_seconds(lm.bot_rng, first_in_turn, can, lm.match.rules.turn_seconds)
+
     # ------------------------------------------------------------ queue
     async def queue_join(self, user: User, mode: str, hero: str) -> dict:
         self._ensure_free(user.id)
@@ -297,7 +383,8 @@ class MatchService:
         await self._check_hero(user.id, hero)
         self.mm.join(Ticket(user_id=user.id, mode=mode, mmr=user.mmr, hero=hero,
                             name=user.first_name or "Гравець", joined_at=self.clock(),
-                            rtt_ms=self.rtt.get(user.id, 0), last_opponent=self.last_opponent.get(user.id)))
+                            rtt_ms=self.rtt.get(user.id, 0), last_opponent=self.last_opponent.get(user.id),
+                            meta={"ghost_after": ghosts.wait_seconds(len(self.mm.queue) + 1)}))
         return {"t": "queue.joined", "mode": mode}
 
     def queue_leave(self, user_id: int) -> dict:
@@ -367,7 +454,7 @@ class MatchService:
         now = self.clock()
         lm.turn_seen = lm.match.turn_number
         lm.deadline = now + delay + lm.match.rules.turn_seconds
-        lm.bot_ready_at = now + delay + self.bot_think
+        lm.bot_ready_at = now + delay + self._think(lm, True)
 
     # ------------------------------------------------------------- commands
     async def client_command(self, user_id: int, msg: dict) -> dict:
@@ -391,6 +478,18 @@ class MatchService:
                         and all(isinstance(v, int) and not isinstance(v, bool) for v in a + b)):
                     raise CommandError("bad_cells")
                 cmd = Command("swap", seat, tuple(a), tuple(b))
+            elif t == "match.tap":
+                a = msg.get("a")
+                if not (isinstance(a, list) and len(a) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in a)):
+                    raise CommandError("bad_cells")
+                cmd = Command("tap", seat, tuple(a))
+            elif t == "match.hammer":
+                a = msg.get("a")
+                if not (isinstance(a, list) and len(a) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in a)):
+                    raise CommandError("bad_cells")
+                cmd = Command("hammer", seat, tuple(a))
+            elif t == "match.shuffle":
+                cmd = Command("shuffle", seat)
             elif t == "match.ability":
                 cmd = Command("ability", seat)
             elif t == "match.forfeit":
@@ -410,7 +509,10 @@ class MatchService:
         async with lm.lock:
             if lm.match.finished or lm.seats[lm.match.turn_player] is not None:
                 return
-            cmd = choose_command(lm.match, lm.match.turn_player, lm.bot_difficulty or "normal", lm.bot_rng)
+            if lm.ghost is not None:
+                cmd = choose_human(lm.match, lm.match.turn_player, lm.ghost["skill"], lm.bot_rng)
+            else:
+                cmd = choose_command(lm.match, lm.match.turn_player, lm.bot_difficulty or "normal", lm.bot_rng)
             await self._apply_locked(lm, cmd)
 
     async def _apply(self, lm: LiveMatch, cmd: Command) -> None:
@@ -426,7 +528,7 @@ class MatchService:
             self._new_turn(lm, delay=anim + 0.6)
         else:
             lm.deadline += anim
-            lm.bot_ready_at = self.clock() + anim + self.bot_think
+            lm.bot_ready_at = self.clock() + anim + self._think(lm, False)
         async with self.db.sessions() as s:
             await s.execute(update(MatchRecord).where(MatchRecord.id == lm.id).values(
                 commands=[c.to_json() for c in lm.match.commands],
@@ -447,6 +549,49 @@ class MatchService:
                 and_(MatchRecord.p0_user_id == b, MatchRecord.p1_user_id == a)))
         return int(await s.scalar(q) or 0)
 
+    async def _win_bonuses(self, s, user: User, lm: LiveMatch, seat: int, outcome: str, table: dict,
+                           counts: bool, granted: dict) -> dict:
+        """Win streak and first-wins-of-the-day bonuses. Only counted ranked/quick PvP results
+        move them, so bots, friends and handed wins cannot be farmed. Coins go through the ledger
+        with their own idempotency keys; `granted` gets the totals."""
+        if lm.mode not in ("ranked", "quick") or not counts:
+            return {"streak": user.win_streak, "daily_wins": self._daily_wins(user)}
+        if outcome == "loss":
+            user.win_streak = 0
+            return {"streak": 0, "daily_wins": self._daily_wins(user)}
+        if outcome != "win":
+            return {"streak": user.win_streak, "daily_wins": self._daily_wins(user)}
+        user.win_streak += 1
+        user.best_streak = max(user.best_streak, user.win_streak)
+        today = utcnow().strftime("%Y-%m-%d")
+        if user.daily_wins_day != today:
+            user.daily_wins_day, user.daily_wins = today, 0
+        user.daily_wins += 1
+        base = int(table.get("coins", 0))
+        out = {"streak": user.win_streak, "daily_wins": user.daily_wins}
+
+        async def add(cur: str, amount: int, reason: str, key: str) -> None:
+            if amount <= 0:
+                return
+            e = await apply_delta(s, user, cur, amount, reason, lm.id, f"match:{lm.id}:{seat}:{key}", floor=0)
+            if e is not None:
+                granted[cur] = granted.get(cur, 0) + e.delta
+                out[key] = out.get(key, 0) + e.delta
+
+        pct = streak_bonus_percent(user.win_streak)
+        if pct:
+            out["streak_percent"] = pct
+            await add("coins", base * pct // 100, "win_streak", "streak_coins")
+        if user.daily_wins <= DAILY_WIN_BONUS_COUNT:
+            await add("coins", base, "daily_win", "daily_coins")
+            if user.daily_wins == DAILY_WIN_BONUS_COUNT:
+                await add("crystals", DAILY_WIN_LAST_CRYSTALS, "daily_win", "daily_crystals")
+        return out
+
+    @staticmethod
+    def _daily_wins(user: User) -> int:
+        return user.daily_wins if user.daily_wins_day == utcnow().strftime("%Y-%m-%d") else 0
+
     async def _finish(self, lm: LiveMatch) -> None:
         m = lm.match
         lm.finished_at = self.clock()
@@ -464,9 +609,18 @@ class MatchService:
                 if early_forfeit:
                     flags.append("early_forfeit")
                 pair_limited = False
-                if lm.mode in ("ranked", "quick") and not any(c.type in ("swap", "ability") for c in m.commands):
+                if lm.mode in ("ranked", "quick") and not any(c.type in ("swap", "tap", "ability") for c in m.commands):
                     flags.append("no_moves")
-                if lm.mode == "ranked":
+                if lm.mode == "ranked" and lm.ghost is not None:
+                    if "no_moves" not in flags and not early_forfeit:
+                        seat = lm.seats.index(next(u for u in lm.seats if u is not None))
+                        u = users[lm.seats[seat]]
+                        sc = 0.5 if m.winner is None else (1.0 if m.winner == seat else 0.0)
+                        rating_delta[seat] = elo_delta(u.mmr, lm.ghost["mmr"], sc, u.ranked_played)
+                        u.mmr = max(0, u.mmr + rating_delta[seat])
+                        u.ranked_played += 1
+                        u.ranked_won += int(m.winner == seat)
+                elif lm.mode == "ranked":
                     if await self._pair_games_24h(s, lm.seats[0], lm.seats[1], lm.id) >= RANKED_PAIR_LIMIT_24H:
                         pair_limited = True
                         flags.append("pair_limit")
@@ -483,6 +637,8 @@ class MatchService:
                     if uid is None:
                         continue
                     outcome = "draw" if m.winner is None else ("win" if m.winner == seat else "loss")
+                    if lm.mode in ("ranked", "quick"):
+                        self.recent[uid] = (self.recent.get(uid, []) + [outcome])[-5:]
                     table = dict(REWARDS[f"{lm.mode}_{outcome}"])
                     if pair_limited:
                         table = {}  # no rewards: protects against win trading
@@ -501,13 +657,28 @@ class MatchService:
                                               f"match:{lm.id}:{seat}:{cur}", floor=0)
                         if e is not None:
                             granted[cur] = e.delta
+                    if lm.mode == "training" and outcome == "win" and "no_moves" not in flags and not early_forfeit:
+                        boss = BOSS_BY_NAME.get(lm.names[1 - seat])
+                        if boss is not None:
+                            for cur, amount in boss["reward"].items():
+                                e = await apply_delta(s, user, cur, amount, "first_boss_win", lm.id,
+                                                      f"first_boss:{uid}:{boss['id']}:{cur}", floor=0)
+                                if e is not None:
+                                    granted[cur] = granted.get(cur, 0) + e.delta
                     p = m.players[seat]
                     counts = not (pair_limited or "no_moves" in flags or (early_forfeit and outcome == "win"))
+                    # a friend who came through an invite link: both get their gift after the friend's first real match
+                    if counts and user.referrer_id is not None and any(
+                            c.type in ("swap", "tap", "ability") and c.player == seat for c in m.commands):
+                        for cur, amount in (await invites.reward_after_match(s, user, lm.id)).items():
+                            granted[cur] = granted.get(cur, 0) + amount
+                    user.best_trophies = max(user.best_trophies, user.trophies)
+                    bonus = await self._win_bonuses(s, user, lm, seat, outcome, table, counts, granted)
                     progress = await on_match_finished(
                         s, user, match_id=lm.id, mode=lm.mode, hero=m.heroes[seat], outcome=outcome,
                         stats={"destroyed": p.destroyed, "specials": p.specials_made, "abilities": p.abilities},
                         counts=counts)
-                    lm.rewards[seat] = {"outcome": outcome, "granted": granted,
+                    lm.rewards[seat] = {"outcome": outcome, "granted": granted, "bonus": bonus,
                                         "rating_delta": rating_delta[seat] if lm.mode == "ranked" else None,
                                         "flags": flags, "progress": progress}
                 rec.status = "finished"

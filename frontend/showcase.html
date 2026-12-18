@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GEM CLASH — вітрина анімацій</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 20%, #5a2fb0, #241056 70%); font-family: system-ui, sans-serif; color: #fff; overflow: hidden; }
+      #cap { text-align: center; padding: 22px 12px 8px; }
+      #t { font-size: 30px; font-weight: 900; letter-spacing: .5px; text-shadow: 0 3px 0 #2b0f45, 0 0 18px rgba(255, 210, 80, .5); color: #ffe66a; }
+      #s { font-size: 18px; font-weight: 700; opacity: .92; margin-top: 6px; text-shadow: 0 2px 0 #2b0f45; }
+      #n { font-size: 13px; opacity: .6; margin-top: 4px; }
+      #board { width: min(94vw, 560px); height: min(94vw, 560px); margin: 8px auto; border-radius: 22px; background:
+        repeating-conic-gradient(#2a1760 0 25%, #1f1150 0 50%) 0 0 / calc(200% / 7) calc(200% / 7); box-shadow: 0 0 0 5px #2b0f45, 0 12px 40px rgba(0,0,0,.5); }
+    </style>
+  </head>
+  <body>
+    <div id="cap"><div id="t">GEM CLASH</div><div id="s"></div><div id="n"></div></div>
+    <div id="board"></div>
+    <script type="module" src="/src/showcase.ts"></script>
+  </body>
+</html>

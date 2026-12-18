@@ -23,6 +23,8 @@ type WebApp = {
   HapticFeedback?: Haptic;
   onEvent(name: string, cb: () => void): void;
   openTelegramLink?: (url: string) => void;
+  openLink?: (url: string) => void;
+  openInvoice?: (url: string, cb?: (status: "paid" | "cancelled" | "failed" | "pending") => void) => void;
   initDataUnsafe?: { start_param?: string };
 };
 
@@ -91,13 +93,34 @@ export function startParam(): string | null {
   return p && /^[A-Za-z0-9_-]{1,64}$/.test(p) ? p : null;
 }
 
-const BOT = import.meta.env.VITE_BOT_USERNAME as string | undefined;
+const BOT = (import.meta.env.VITE_BOT_USERNAME as string | undefined) || "GemClash_bot";
 const APP = import.meta.env.VITE_APP_NAME as string | undefined;
 
 /** Link a friend can open to join a duel, or null when the bot is not configured. */
 export function duelLink(code: string): string | null {
-  if (!BOT) return null;
-  return APP ? `https://t.me/${BOT}/${APP}?startapp=duel_${code}` : `https://t.me/${BOT}?start=duel_${code}`;
+  return appLink(`duel_${code}`);
+}
+
+/** Direct link that opens the game itself (the bot's Main Mini App) with a start payload. */
+export function appLink(payload: string): string {
+  return APP ? `https://t.me/${BOT}/${APP}?startapp=${payload}` : `https://t.me/${BOT}?startapp=${payload}`;
+}
+
+/** Open an outside link (WhatsApp, Viber...) from inside Telegram or a browser. */
+export function openOutside(url: string) {
+  if (tg?.openLink) tg.openLink(url);
+  else window.open(url, "_blank", "noopener");
+}
+
+/** The phone's own share sheet (any messenger); false when the webview has none. */
+export async function systemShare(url: string, text: string): Promise<boolean> {
+  if (!navigator.share) return false;
+  try {
+    await navigator.share({ text, url });
+    return true;
+  } catch (e) {
+    return (e as Error)?.name === "AbortError";
+  }
 }
 
 export function shareLink(url: string, text: string): boolean {
