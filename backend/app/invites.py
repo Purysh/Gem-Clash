@@ -30,7 +30,10 @@ def code_for(user_id: int) -> str:
 
 def parse(start_param: str | None) -> int | None:
     m = _REF.match(start_param or "")
-    return int(m.group(1), 36) if m else None
+    if not m:
+        return None
+    n = int(m.group(1), 36)
+    return n if n < 2**31 else None  # users.id is a 32-bit integer: a forged huge id must not break sign-in
 
 
 async def attach(s: AsyncSession, user: User, start_param: str | None) -> None:

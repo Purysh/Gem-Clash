@@ -231,6 +231,7 @@ export function App() {
           onTutorial={() => setScreen({ name: "tutorial" })}
           onOpenRoad={() => setRoadOpen(true)}
           onOpenJourney={() => setJourneyOpen(true)}
+          onOpenStrikes={() => setTab("heroes")}
         />
       )}
       {screen.name === "home" && panel && (

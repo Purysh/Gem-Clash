@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Me } from "../api";
 import { haptic } from "../telegram";
-import { Ava8, PlayerBar, ui, type PanelId } from "./MenuChrome";
+import { PlayerBar, ui, type PanelId } from "./MenuChrome";
 import { Puppet } from "./Puppet";
 import { api, type Journey } from "../api";
 import { BOSSES } from "./bosses";
@@ -15,6 +15,7 @@ type Props = {
   onClearError: () => void;
   onOpenRoad: () => void;
   onOpenJourney: () => void;
+  onOpenStrikes: () => void;
   onPanel: (p: PanelId) => void;
   onPlay: (mode: PlayMode, hero: string, difficulty: string) => void;
   onTutorial: () => void;
@@ -31,7 +32,11 @@ const TIPS = [
 ];
 
 /** Arena (menu v8): the owner's GPT picture one to one. The player in the middle of the fair, one main button. */
-export function Home({ me, online, error, onClearError, onOpenRoad, onOpenJourney, onPanel, onPlay, onTutorial }: Props) {
+const STRIKE_NAMES: Record<string, string> = {
+  volt: "Розряд", inferno: "Полум'я", frost: "Мороз", forest: "Листопад", cosmos: "Чорна діра", king: "Золотий дощ",
+};
+
+export function Home({ me, online, error, onClearError, onOpenRoad, onOpenJourney, onOpenStrikes, onPanel, onPlay, onTutorial }: Props) {
   const [starting, setStarting] = useState(false);
   const [tip, setTip] = useState(0);
   useEffect(() => {
@@ -65,8 +70,9 @@ export function Home({ me, online, error, onClearError, onOpenRoad, onOpenJourne
       </button>
 
       <section className="hero8">
-        <button className="me8" aria-label="Змінити аватарку" onClick={() => onPanel("avatar")}>
-          {me.avatar ? <Ava8 me={me} /> : <img className="full" src={ui("portrait")} alt="" draggable={false} />}
+        <button className="me8 strike9" aria-label="Твій удар" onClick={() => { haptic("tap"); onOpenStrikes(); }}>
+          <span className="ring9"><img src={ui(`sk_${me.selected_hero}`)} alt="" draggable={false} /><i className="fx8" /></span>
+          <span className="nm9 ts">{STRIKE_NAMES[me.selected_hero] ?? "Твій удар"}</span>
         </button>
         {journey && nextBoss && (
           <button className="boss8" aria-label="Мандрівка" onClick={() => { haptic("tap"); onOpenJourney(); }}>
